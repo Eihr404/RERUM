@@ -95,17 +95,17 @@ Un paso se considera terminado cuando:
 
 ### Paso 0.4 — Configuración de la aplicación
 
-- [ ] Crear `appsettings.json` y `appsettings.Development.json` sin secretos.
-- [ ] Configurar `ConnectionStrings:Rerum` por variable de entorno.
-- [ ] Configurar `Jwt` o token opaco, expiración y sesión única.
-- [ ] Configurar carpeta de imágenes, raíz de documentos compartida (ruta UNC) y carpeta de respaldos.
-- [ ] Configurar `BAJA_FISICA_HORAS=48`.
-- [ ] Configurar `PRESTAMOS:HoraLimite=17:30` y la clave `HORA_LIMITE_PRESTAMO` en `CONFIGURACION`.
-- [ ] Configurar zona horaria `America/Guayaquil`.
-- [ ] Configurar Serilog o logging estructurado.
-- [ ] Configurar middleware de errores.
-- [ ] Configurar CORS solo si se usa un cliente que lo requiera (WPF no lo necesita).
-- [ ] Verificar que la API arranca y responde un health check.
+- [x] Crear `appsettings.json` y `appsettings.Development.json` sin secretos.
+- [x] Configurar `ConnectionStrings:Rerum` por variable de entorno (la clave existe vacía en `appsettings.json`).
+- [x] Configurar token opaco, expiración (`Auth:TokenHoras=8`) e inactividad (`Auth:InactividadMinutos=30`); la sesión única se implementa en el Paso 1.3.
+- [x] Configurar carpeta de imágenes, raíz de documentos compartida (ruta UNC) y carpeta de respaldos; en desarrollo se usa `storage/`.
+- [x] Configurar `BajaFisica:Horas=48`.
+- [x] Configurar `Prestamos:HoraLimite=17:30` y la clave `HORA_LIMITE_PRESTAMO` en `CONFIGURACION`.
+- [x] Configurar zona horaria `America/Guayaquil`.
+- [x] Configurar logging estructurado en JSON por consola (sin dependencia externa).
+- [x] Configurar middleware de errores con `ProblemDetails`.
+- [x] No configurar CORS porque el cliente WPF no lo necesita.
+- [x] Verificar que la API arranca y responde un health check JSON.
 
 **Commit:** `chore(api): configuración base, logging y health check`
 

@@ -18,7 +18,7 @@
 | Documentos base | Terminados en borrador | 5 documentos creados y commiteados localmente. |
 | Solución .NET | Estructura base creada | Pasos 0.1 y 0.2 completados; compila y pasa pruebas. |
 | Base de datos | Regularizada y probada | `01_schema.sql`, `02_seed.sql` y `03_roles.sql`; 27 tablas creadas desde cero. |
-| API | No iniciada | Depende del Paso 0.4. |
+| API | Configuración base lista | Logging JSON, `ProblemDetails`, health check y carpetas; los módulos empiezan en el Paso 1. |
 | Cliente WPF | No iniciado | Depende de los módulos del Paso 1. |
 | Pruebas | Plantilla creada | Las 2 pruebas de plantilla pasan; las pruebas de negocio empiezan en el Paso 1. |
 | Módulos de Persona B | No iniciados | Autenticación, préstamos, bajas, importación y respaldos. |
@@ -166,6 +166,14 @@ Falta por hacer el paso X sobre ...
 - **Commit:** `7efb198` — `feat(db): regularizar esquema, semilla y roles`.
 - **Falta por hacer el paso 0.4 sobre configurar la API, logging, health check y carpetas.**
 
+#### 2026-12-04 — Paso 0.4: configuración de la aplicación
+
+- **Paso:** 0.4 — configuración de la API, logging, health check y carpetas.
+- **Qué se hizo:** se completaron `appsettings.json` y `appsettings.Development.json` sin secretos, con las claves de conexión, autenticación, baja física, préstamos, zona horaria, archivos, respaldos e importación. Se crearon las opciones tipadas en `Rerum.Application/Configuration/OpcionesRerum.cs` y la resolución de rutas en `Rerum.Server/Configuration/RutasAlmacenamiento.cs`. La API usa logging estructurado JSON por consola, `ProblemDetails` para errores y un health check JSON en `GET /health`. Al iniciar crea las carpetas de imágenes y respaldos; si la carpeta compartida de documentos no está disponible, registra una advertencia y continúa para poder trabajar en desarrollo. En `appsettings.Development.json` las tres carpetas se resuelven bajo `src/Rerum.Server/storage/`, que está ignorado por Git.
+- **Verificación:** `dotnet build Rerum.sln` compila con 0 advertencias y 0 errores; `dotnet format Rerum.sln --verify-no-changes` pasa; `dotnet test Rerum.sln --no-build` pasa las 2 pruebas. La API se inició en Development y `GET /health` respondió `status: ok`, creando `storage/imagenes`, `storage/documentos` y `storage/respaldos`. También se probó el arranque en Production: la UNC de ejemplo no existe, se registró la advertencia y la API siguió respondiendo. Las carpetas vacías creadas en `C:\Rerum` durante esa prueba se eliminaron.
+- **Commit:** `36f97ec` — `chore(api): configuracion base, logging y health check`.
+- **Falta por hacer el paso 0.5 sobre cargar los datos semilla y los usuarios iniciales.**
+
 ---
 
 ## 4. Próximos pasos
@@ -175,7 +183,7 @@ Falta por hacer el paso X sobre ...
 | 1 | 0.1 | Crear `Rerum.sln` y los proyectos `src/` y `tests/`. | Completado (`d62292f`). |
 | 2 | 0.2 | Crear `.gitignore`, `.editorconfig`, `Directory.Build.props` y `README.md`. | Completado (`533b6d2`). |
 | 3 | 0.3 | Regularizar el script de base de datos y probarlo desde cero. | Completado (`7efb198`). |
-| 4 | 0.4 | Configurar la API, logging, health check y carpetas. | Pendiente. |
+| 4 | 0.4 | Configurar la API, logging, health check y carpetas. | Completado (`36f97ec`). |
 | 5 | 0.5 | Cargar catálogos, áreas, administrador inicial y 369 productos. | Pendiente. |
 | 6 | 1.1 | Dominio, contratos y reglas. | Pendiente. |
 | 7 | 1.2 | Persistencia con EF Core y migraciones. | Pendiente. |
@@ -189,7 +197,7 @@ Falta por hacer el paso X sobre ...
 | 15 | 2.5 | Respaldos y restauración. | Pendiente. |
 | 16 | 2.6 | Apoyo en indicadores. | Pendiente. |
 
-**Siguiente acción concreta:** ejecutar el Paso 0.4 (configurar la API, logging, health check y carpetas). La base ya se crea desde cero; para conectarla se necesitan las credenciales locales de PostgreSQL y, más adelante, definir la cuenta del presidente. Las reglas funcionales principales ya están cerradas.
+**Siguiente acción concreta:** ejecutar el Paso 0.5 (crear el administrador inicial, la cuenta del presidente, los catálogos y cargar los 369 productos del Excel). Para conectarse a la base se necesitan las credenciales locales de PostgreSQL y los nombres reales de los usuarios; sin esos datos se usan cuentas de desarrollo marcadas como temporales. Las reglas funcionales principales ya están cerradas.
 
 ---
 
@@ -220,6 +228,7 @@ Falta por hacer el paso X sobre ...
 | `533b6d2` | `chore: configurar estilo, nulabilidad y advertencias` | Local |
 | `e1f2474` | `docs: registrar pasos 0.1 y 0.2` | Local |
 | `7efb198` | `feat(db): regularizar esquema, semilla y roles` | Local |
+| `36f97ec` | `chore(api): configuracion base, logging y health check` | Local |
 
 No se ha hecho push. La rama `develop` existe localmente; la rama de trabajo es `feature/base-documentacion`.
 
