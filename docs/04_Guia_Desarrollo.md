@@ -179,6 +179,18 @@ Comprobar el health check en la URL que indique la consola, por ejemplo:
 http://localhost:5080/health
 ```
 
+La respuesta es JSON estructurado:
+
+```json
+{
+  "status": "ok",
+  "checks": {},
+  "duracionMs": 0.8
+}
+```
+
+La API registra en consola con formato JSON y devuelve los errores no controlados como `ProblemDetails`. En desarrollo, las carpetas de imágenes, documentos y respaldos se crean bajo `src/Rerum.Server/storage/`; en producción se usan las rutas configuradas en `appsettings.json` o en variables de entorno.
+
 ### 3.8 Ejecutar el cliente WPF
 
 ```powershell

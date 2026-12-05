@@ -40,6 +40,7 @@ secrets.json
 # Respaldos y archivos generados en ejecución
 respaldos/
 backups/
+src/Rerum.Server/storage/
 *.dump
 *.backup
 *.sql.gz

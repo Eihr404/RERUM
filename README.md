@@ -54,7 +54,7 @@ Ejecutar la API:
 dotnet run --project src/Rerum.Server
 ```
 
-La API expone `GET /health` para comprobar que está viva.
+La API expone `GET /health` para comprobar que está viva. Responde JSON, registra con formato estructurado y devuelve los errores como `ProblemDetails`.
 
 ## Documentación
 
@@ -72,4 +72,4 @@ La API expone `GET /health` para comprobar que está viva.
 
 ## Estado
 
-Fase 0 — preparación. La solución y los proyectos base ya compilan; el siguiente paso es regularizar el script de base de datos.
+Fase 0 — preparación. La solución compila, la base se crea desde cero con los scripts de `database/` y la API ya tiene configuración, logging, health check y manejo de errores. El siguiente paso es cargar los datos iniciales (Paso 0.5).
