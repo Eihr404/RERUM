@@ -744,7 +744,7 @@ Para evitar conflictos:
 | Credenciales de PostgreSQL no definidas. | No se puede crear la base ni ejecutar migraciones. | La administración debe entregar usuario/contraseña o autorizar la creación local. |
 | Nombres reales de usuarios semilla. | No se pueden cargar usuarios definitivos. | La administración debe entregar nombres, cédulas, cargos y correos. |
 | Logo en SVG/PNG transparente. | No se puede cerrar la identidad visual. | La administración debe entregar el archivo. |
-| Script de base no ejecutable desde cero. | Bloquea la creación de la BD. | Regularizar el DDL antes del primer módulo. |
+| Script de base no ejecutable desde cero. | Bloqueaba la creación de la BD. | Mitigado: `database/01_schema.sql`, `02_seed.sql` y `03_roles.sql` se probaron desde cero en el Paso 0.3. |
 | Baja física de 48 horas. | Desviación del Alcance y de CA-05. | Documentar la decisión; actualizar el Alcance y dejar el valor configurable. |
 | Hora de préstamo 17:30. | Desviación del Alcance (17:00). | Documentar la decisión; actualizar RF-22; solo el presidente cambia el valor. |
 | Cuenta del presidente. | Si no existe o se desactiva, nadie puede cambiar la hora desde la app. | Crear la cuenta, marcarla con `ES_PRESIDENTE` y evitar que quede sin reemplazo. |

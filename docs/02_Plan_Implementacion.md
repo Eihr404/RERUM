@@ -489,7 +489,7 @@ El trabajo de A y B puede ejecutarse en paralelo después de la Fase 1, coordina
 |---|---|
 | Productos (A) no está listo para probar préstamos/bajas. | Datos semilla y contratos acordados; pruebas con productos de ejemplo. |
 | Credenciales de PostgreSQL. | Variables de entorno y base local de desarrollo. |
-| Script de base no ejecutable. | Paso 0.3 antes de cualquier módulo. |
+| Script de base no ejecutable. | Mitigado en el Paso 0.3: `database/01_schema.sql` se probó desde cero y es idempotente. |
 | Baja física de 48 horas (desviación del Alcance). | Mantener 48 horas configurable; actualizar el Alcance y CA-05. |
 | Hora 17:30 (desviación del Alcance). | Mantener 17:30 configurable; actualizar RF-22; solo el presidente la cambia. |
 | Documentos por ruta. | Usar ruta UNC, validar carpeta raíz, verificar existencia, marcar `NO_ENCONTRADO` y permitir actualizar la ruta; no borrar el registro. |

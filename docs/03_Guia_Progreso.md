@@ -16,11 +16,11 @@
 | Área | Estado | Observación |
 |---|---|---|
 | Documentos base | Terminados en borrador | 5 documentos creados y commiteados localmente. |
-| Solución .NET | No iniciada | Solo existen carpetas con `vacio.txt`. |
-| Base de datos | Script recibido, no ejecutable aún | Falta regularizar el DDL (Paso 0.3). |
-| API | No iniciada | Depende del Paso 0.1. |
-| Cliente WPF | No iniciado | Depende del Paso 0.1. |
-| Pruebas | No iniciadas | Dependen de la solución. |
+| Solución .NET | Estructura base creada | Pasos 0.1 y 0.2 completados; compila y pasa pruebas. |
+| Base de datos | Regularizada y probada | `01_schema.sql`, `02_seed.sql` y `03_roles.sql`; 27 tablas creadas desde cero. |
+| API | No iniciada | Depende del Paso 0.4. |
+| Cliente WPF | No iniciado | Depende de los módulos del Paso 1. |
+| Pruebas | Plantilla creada | Las 2 pruebas de plantilla pasan; las pruebas de negocio empiezan en el Paso 1. |
 | Módulos de Persona B | No iniciados | Autenticación, préstamos, bajas, importación y respaldos. |
 | Módulos de Persona A | No iniciados | Productos, inventario, proveedores, compras y alertas. |
 | Push / PR | No realizado | Solo hay commits locales; no se publica hasta cerrar un módulo completo. |
@@ -158,6 +158,14 @@ Falta por hacer el paso X sobre ...
 - **Commit:** `533b6d2` — `chore: configurar estilo, nulabilidad y advertencias`.
 - **Falta por hacer el paso 0.3 sobre regularizar la base de datos.**
 
+#### 2026-12-04 — Paso 0.3: base de datos regularizada
+
+- **Paso:** 0.3 — regularizar la base de datos y probarla desde cero.
+- **Qué se hizo:** se creó `database/01_schema.sql` con las 27 tablas, `DROP TABLE IF EXISTS ... CASCADE` idempotente, PK con identity, índices completos y los cambios de la sección 7.3 del documento de arquitectura: `SESION_USUARIO`, `AUDITORIA`, `CONFIGURACION`, `ES_PRESIDENTE`, `SOLO_LECTURA`, `DOCUMENTO` por ruta, estados de aprobación, baja física/lógica y nombres de respaldo. Se creó `database/02_seed.sql` con los 3 estados de préstamo, 17 nombres de área y 21 combinaciones área-prefijo del Excel real, y las claves `HORA_LIMITE_PRESTAMO='17:30'` y `BAJA_FISICA_HORAS='48'`. Se creó `database/03_roles.sql` con solo `r_admin` y `r_asistente`, sin usuarios ni contraseñas reales. Se corrigió la unicidad de `CATEGORIA_AREA` porque el Excel repite `BM4-JAR` en `Bodega Mz4` y `Bodega Mz5`.
+- **Verificación:** base temporal limpia en PostgreSQL 17 (puerto 55432): los tres scripts se ejecutaron con `ON_ERROR_STOP=1`; una segunda ejecución completa confirmó la idempotencia; el resultado fue 27 tablas, 21 áreas, 3 estados y 2 claves de configuración. Pruebas adicionales dentro de una transacción con `ROLLBACK`: solo un presidente, un asistente no puede ser presidente, `DOCUMENTO` exige exactamente un padre y una baja física no acepta un producto referenciado. La base temporal se eliminó al terminar.
+- **Commit:** `7efb198` — `feat(db): regularizar esquema, semilla y roles`.
+- **Falta por hacer el paso 0.4 sobre configurar la API, logging, health check y carpetas.**
+
 ---
 
 ## 4. Próximos pasos
@@ -166,7 +174,7 @@ Falta por hacer el paso X sobre ...
 |---|---|---|---|
 | 1 | 0.1 | Crear `Rerum.sln` y los proyectos `src/` y `tests/`. | Completado (`d62292f`). |
 | 2 | 0.2 | Crear `.gitignore`, `.editorconfig`, `Directory.Build.props` y `README.md`. | Completado (`533b6d2`). |
-| 3 | 0.3 | Regularizar el script de base de datos y probarlo desde cero. | Pendiente. |
+| 3 | 0.3 | Regularizar el script de base de datos y probarlo desde cero. | Completado (`7efb198`). |
 | 4 | 0.4 | Configurar la API, logging, health check y carpetas. | Pendiente. |
 | 5 | 0.5 | Cargar catálogos, áreas, administrador inicial y 369 productos. | Pendiente. |
 | 6 | 1.1 | Dominio, contratos y reglas. | Pendiente. |
@@ -181,7 +189,7 @@ Falta por hacer el paso X sobre ...
 | 15 | 2.5 | Respaldos y restauración. | Pendiente. |
 | 16 | 2.6 | Apoyo en indicadores. | Pendiente. |
 
-**Siguiente acción concreta:** ejecutar el Paso 0.3 (regularizar el script de base de datos y probarlo desde cero). Para la conexión local se necesitan las credenciales de PostgreSQL y, más adelante, definir la cuenta del presidente. Las reglas funcionales principales ya están cerradas.
+**Siguiente acción concreta:** ejecutar el Paso 0.4 (configurar la API, logging, health check y carpetas). La base ya se crea desde cero; para conectarla se necesitan las credenciales locales de PostgreSQL y, más adelante, definir la cuenta del presidente. Las reglas funcionales principales ya están cerradas.
 
 ---
 
@@ -210,6 +218,8 @@ Falta por hacer el paso X sobre ...
 | `667935d` | `docs: actualizar decisiones de la administracion` | Local |
 | `d62292f` | `chore(sln): crear estructura base de proyectos` | Local |
 | `533b6d2` | `chore: configurar estilo, nulabilidad y advertencias` | Local |
+| `e1f2474` | `docs: registrar pasos 0.1 y 0.2` | Local |
+| `7efb198` | `feat(db): regularizar esquema, semilla y roles` | Local |
 
 No se ha hecho push. La rama `develop` existe localmente; la rama de trabajo es `feature/base-documentacion`.
 
@@ -220,7 +230,6 @@ No se ha hecho push. La rama `develop` existe localmente; la rama de trabajo es 
 | Bloqueo | Impacto | Qué se necesita |
 |---|---|---|
 | Cuenta del presidente sin definir | No se puede probar el cambio de hora límite. | Definir el usuario y marcarlo con `ES_PRESIDENTE`. |
-| Script de base no ejecutable | No se puede crear la base desde cero. | Ejecutar el Paso 0.3. |
 | Carpeta compartida de documentos sin definir | No se pueden probar las rutas. | Definir la ruta UNC y permisos de lectura. |
 | Credenciales de PostgreSQL | No se puede conectar la API. | Definir usuario/clave local y del servidor. |
 | Nombres reales de usuarios | No se pueden cargar cuentas definitivas. | Datos de la administración. |

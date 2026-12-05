@@ -6,7 +6,7 @@
 **Fecha:** 2026-12-04  
 **Alcance:** preparar el equipo, ejecutar la solución y mantener las convenciones del repositorio.
 
-> Esta guía describe el entorno verificado y los pasos previstos. La solución todavía no tiene proyectos `.csproj`; los comandos de creación se ejecutan cuando se apruebe el Paso 0.1 del plan. No contiene contraseñas reales ni cadenas de conexión definitivas.
+> Esta guía describe el entorno verificado y los pasos previstos. La solución ya tiene sus proyectos `.csproj` y la base se crea desde cero con los scripts de `database/` (Pasos 0.1 a 0.3). No contiene contraseñas reales ni cadenas de conexión definitivas.
 
 ---
 
@@ -54,7 +54,7 @@ RERUM/
 └─ docs/                     Documentación del proyecto.
 ```
 
-Las carpetas existen con archivos `vacio.txt`; se reemplazan al crear los proyectos.
+La estructura ya está creada y los proyectos están referenciados en `Rerum.sln`.
 
 ---
 
