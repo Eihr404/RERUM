@@ -142,14 +142,30 @@ Falta por hacer el paso X sobre ...
 - **Commit:** `667935d` — `docs: actualizar decisiones de la administracion`.
 - **Falta por hacer el paso 0.1 sobre creación de la solución y los proyectos.**
 
+#### 2026-12-04 — Paso 0.1: solución y proyectos
+
+- **Paso:** 0.1 — crear la solución y los proyectos.
+- **Qué se hizo:** se creó `Rerum.sln` (formato clásico para compatibilidad con Visual Studio), los seis proyectos de `src/` y los dos de `tests/`; se configuraron las referencias permitidas y se eliminaron los `vacio.txt` de marcador.
+- **Verificación:** `dotnet build Rerum.sln` compila con 0 advertencias y 0 errores; `dotnet test Rerum.sln --no-build` pasa las dos pruebas de plantilla.
+- **Commit:** `d62292f` — `chore(sln): crear estructura base de proyectos`.
+- **Falta por hacer el paso 0.2 sobre configuración transversal del repositorio.**
+
+#### 2026-12-04 — Paso 0.2: estilo, nulabilidad y documentación base
+
+- **Paso:** 0.2 — configuración transversal del repositorio.
+- **Qué se hizo:** se agregaron `.gitignore`, `.editorconfig` (UTF-8 sin BOM, CRLF, estilo C#), `Directory.Build.props` (`net10.0`, `Nullable`, `TreatWarningsAsErrors`, analizadores) y `README.md` con requisitos, estructura, comandos y enlaces a `docs/`. Se reemplazó el endpoint de ejemplo por `GET /health`.
+- **Verificación:** `dotnet format Rerum.sln --verify-no-changes` pasa; `dotnet build Rerum.sln` compila con 0 advertencias y 0 errores.
+- **Commit:** `533b6d2` — `chore: configurar estilo, nulabilidad y advertencias`.
+- **Falta por hacer el paso 0.3 sobre regularizar la base de datos.**
+
 ---
 
 ## 4. Próximos pasos
 
 | Orden | Paso | Qué sigue | Estado |
 |---|---|---|---|
-| 1 | 0.1 | Crear `Rerum.sln` y los proyectos `src/` y `tests/`. | Pendiente de confirmación. |
-| 2 | 0.2 | Crear `.gitignore`, `.editorconfig`, `Directory.Build.props` y `README.md`. | Pendiente. |
+| 1 | 0.1 | Crear `Rerum.sln` y los proyectos `src/` y `tests/`. | Completado (`d62292f`). |
+| 2 | 0.2 | Crear `.gitignore`, `.editorconfig`, `Directory.Build.props` y `README.md`. | Completado (`533b6d2`). |
 | 3 | 0.3 | Regularizar el script de base de datos y probarlo desde cero. | Pendiente. |
 | 4 | 0.4 | Configurar la API, logging, health check y carpetas. | Pendiente. |
 | 5 | 0.5 | Cargar catálogos, áreas, administrador inicial y 369 productos. | Pendiente. |
@@ -165,7 +181,7 @@ Falta por hacer el paso X sobre ...
 | 15 | 2.5 | Respaldos y restauración. | Pendiente. |
 | 16 | 2.6 | Apoyo en indicadores. | Pendiente. |
 
-**Siguiente acción concreta:** definir la cuenta del presidente y las credenciales de PostgreSQL, y autorizar el Paso 0.1 (crear la solución y los proyectos). Las reglas funcionales principales ya están cerradas.
+**Siguiente acción concreta:** ejecutar el Paso 0.3 (regularizar el script de base de datos y probarlo desde cero). Para la conexión local se necesitan las credenciales de PostgreSQL y, más adelante, definir la cuenta del presidente. Las reglas funcionales principales ya están cerradas.
 
 ---
 
@@ -192,6 +208,8 @@ Falta por hacer el paso X sobre ...
 | `22bf0a9` | `docs: seguridad, codificacion y estandarizacion` | Local |
 | `f5c6ece` | `docs: guia de progreso` | Local |
 | `667935d` | `docs: actualizar decisiones de la administracion` | Local |
+| `d62292f` | `chore(sln): crear estructura base de proyectos` | Local |
+| `533b6d2` | `chore: configurar estilo, nulabilidad y advertencias` | Local |
 
 No se ha hecho push. La rama `develop` existe localmente; la rama de trabajo es `feature/base-documentacion`.
 

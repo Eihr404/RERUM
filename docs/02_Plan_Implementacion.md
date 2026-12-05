@@ -55,27 +55,27 @@ Un paso se considera terminado cuando:
 
 ### Paso 0.1 — Crear la solución y los proyectos
 
-- [ ] Crear `Rerum.sln`.
-- [ ] Crear `src/Rerum.Domain` (`classlib`).
-- [ ] Crear `src/Rerum.Application` (`classlib`).
-- [ ] Crear `src/Rerum.Infrastructure` (`classlib`).
-- [ ] Crear `src/Rerum.Contracts` (`classlib`).
-- [ ] Crear `src/Rerum.Server` (`webapi`).
-- [ ] Crear `src/Rerum.Desktop` (`wpf`).
-- [ ] Crear `tests/Rerum.UnitTests`, `tests/Rerum.IntegrationTests`, `tests/Rerum.UiTests` (si aplica).
-- [ ] Configurar referencias entre proyectos según las reglas de dependencia.
-- [ ] Verificar `dotnet build`.
+- [x] Crear `Rerum.sln`.
+- [x] Crear `src/Rerum.Domain` (`classlib`).
+- [x] Crear `src/Rerum.Application` (`classlib`).
+- [x] Crear `src/Rerum.Infrastructure` (`classlib`).
+- [x] Crear `src/Rerum.Contracts` (`classlib`).
+- [x] Crear `src/Rerum.Server` (`webapi`).
+- [x] Crear `src/Rerum.Desktop` (`wpf`).
+- [x] Crear `tests/Rerum.UnitTests`, `tests/Rerum.IntegrationTests`. `Rerum.UiTests` queda para cuando haya pantallas que probar.
+- [x] Configurar referencias entre proyectos según las reglas de dependencia.
+- [x] Verificar `dotnet build`.
 
 **Commit:** `chore(sln): crear estructura base de proyectos`
 
 ### Paso 0.2 — Configuración transversal del repositorio
 
-- [ ] Crear `.gitignore` para .NET, Visual Studio, Rider, VS Code, secretos y archivos temporales.
-- [ ] Crear `.editorconfig` con estilo C#, UTF-8, saltos de línea y reglas de formato.
-- [ ] Crear `Directory.Build.props` con `Nullable=enable`, `TreatWarningsAsErrors=true`, `LangVersion` y versión objetivo.
-- [ ] Crear `README.md` con propósito, requisitos y comandos básicos.
-- [ ] Crear `docs/` y enlazar los documentos.
-- [ ] Configurar `dotnet format` y analizadores.
+- [x] Crear `.gitignore` para .NET, Visual Studio, Rider, VS Code, secretos y archivos temporales.
+- [x] Crear `.editorconfig` con estilo C#, UTF-8, saltos de línea y reglas de formato.
+- [x] Crear `Directory.Build.props` con `Nullable=enable`, `TreatWarningsAsErrors=true`, `LangVersion` y versión objetivo.
+- [x] Crear `README.md` con propósito, requisitos y comandos básicos.
+- [x] Crear `docs/` y enlazar los documentos.
+- [x] Configurar `dotnet format` y analizadores; `dotnet format --verify-no-changes` pasa.
 
 **Commit:** `chore: configurar estilo, nulabilidad y advertencias`
 
