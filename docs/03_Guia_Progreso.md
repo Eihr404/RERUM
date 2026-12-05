@@ -139,7 +139,7 @@ Falta por hacer el paso X sobre ...
   - Respaldos: el nombre lleva fecha y hora al final; “aumentar hora” es solo el nombre, no la programación. Se usa `-` en vez de `:` por limitación de Windows.
   - Solo dos roles de base de datos; el “solo ver” es una bandera de aplicación (`SOLO_LECTURA`), no un rol nuevo.
 - **Verificación:** se revisó que no quedaran valores contradictorios de 7 días o 17:00 en los documentos (salvo como referencia histórica del Alcance).
-- **Commit:** `PENDIENTE` — `docs: actualizar decisiones de la administracion`.
+- **Commit:** `667935d` — `docs: actualizar decisiones de la administracion`.
 - **Falta por hacer el paso 0.1 sobre creación de la solución y los proyectos.**
 
 ---
@@ -191,7 +191,7 @@ Falta por hacer el paso X sobre ...
 | `47cb11f` | `docs: guia de instalacion y desarrollo` | Local |
 | `22bf0a9` | `docs: seguridad, codificacion y estandarizacion` | Local |
 | `f5c6ece` | `docs: guia de progreso` | Local |
-| Pendiente | `docs: actualizar decisiones de la administracion` | Local |
+| `667935d` | `docs: actualizar decisiones de la administracion` | Local |
 
 No se ha hecho push. La rama `develop` existe localmente; la rama de trabajo es `feature/base-documentacion`.
 
