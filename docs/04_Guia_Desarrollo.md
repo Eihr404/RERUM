@@ -91,21 +91,23 @@ Debe aparecer `10.0.400` o superior dentro de .NET 10.
 
 > **No usar las contraseñas de demostración de los documentos.** elegir una contraseña nueva y guardarla fuera del repositorio.
 
-Con `psql` como superusuario local:
+Con `psql` como superusuario local, crear primero los roles de grupo y el usuario de login:
 
 ```sql
+-- Ejecutar database/03_roles.sql como superusuario.
 CREATE ROLE rerum_app LOGIN PASSWORD 'CAMBIAR_EN_EL_EQUIPO';
 CREATE DATABASE rerum OWNER rerum_app ENCODING 'UTF8' TEMPLATE template0;
 ```
 
-Luego conectarse a la base y ejecutar el script regularizado:
+Luego conectarse a la base y ejecutar el esquema y los datos semilla:
 
 ```powershell
-psql -h localhost -p 5432 -U rerum_app -d rerum -v ON_ERROR_STOP=1 -f database/01_schema.sql
-psql -h localhost -p 5432 -U rerum_app -d rerum -v ON_ERROR_STOP=1 -f database/02_seed.sql
+psql -h localhost -p 5432 -U postgres -d rerum -v ON_ERROR_STOP=1 -f database/01_schema.sql
+psql -h localhost -p 5432 -U postgres -d rerum -v ON_ERROR_STOP=1 -f database/02_seed.sql
+psql -h localhost -p 5432 -U postgres -d rerum -v ON_ERROR_STOP=1 -f database/03_roles.sql
 ```
 
-El script actual `database/RERUM-script-BaseDeDatos.txt` **todavía no es ejecutable desde cero**; primero se regulariza en el Paso 0.3.
+`database/01_schema.sql` es el script regularizado: crea las 27 tablas desde cero, es idempotente y aplica los cambios del Paso 0.3. `database/RERUM-script-BaseDeDatos.txt` se conserva como fuente histórica, no se ejecuta.
 
 ### 3.4 Configurar la conexión sin secretos en el repositorio
 

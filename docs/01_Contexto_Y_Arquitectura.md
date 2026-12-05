@@ -495,9 +495,9 @@ Solo la cuenta con `ES_PRESIDENTE = TRUE` puede modificar
 
 **`CATEGORIA_AREA`**
 
-- `NOMBRE_AREA` único.
-- `CODIGO_PREFIJO VARCHAR(10) UNIQUE` para generar códigos nuevos (por ejemplo `SL1`, `BM4`).
-- Se conserva como una sola clasificación **Categoría/Área**; el Excel aporta las áreas.
+- `NOMBRE_AREA` se repite si un área tiene más de un prefijo (por ejemplo `Sala 3` con `SL3-JAR` y `SL3-ADM`).
+- `CODIGO_PREFIJO VARCHAR(10)` para generar códigos nuevos (por ejemplo `SL1-JAR`, `BM4-JAR`). La unicidad es por `(NOMBRE_AREA, CODIGO_PREFIJO)`, no por prefijo solo: el Excel real repite `BM4-JAR` en `Bodega Mz4` y `Bodega Mz5`.
+- Se conserva como una sola clasificación **Categoría/Área**; el Excel aporta 17 nombres de área y 21 combinaciones área-prefijo.
 
 **`PRODU_COD_PROV`**
 

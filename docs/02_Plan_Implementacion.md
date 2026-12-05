@@ -81,15 +81,15 @@ Un paso se considera terminado cuando:
 
 ### Paso 0.3 — Regularizar la base de datos
 
-- [ ] Copiar el script vigente a `database/01_schema.sql`.
-- [ ] Reescribir el bloque de `DROP` de forma idempotente y en orden correcto.
-- [ ] Completar los índices vacíos (`DETALLE_COMPRA`, `PRODUCTO`).
-- [ ] Agregar identity/secuencias a las PK.
-- [ ] Aplicar los cambios de la sección 7.3 del documento de arquitectura.
-- [ ] Crear `database/02_seed.sql` con catálogos mínimos (estados, áreas, roles, medidas, tallas).
-- [ ] Crear `database/03_roles.sql` con roles y privilegios, **sin contraseñas reales**.
-- [ ] Probar la creación desde cero en una base limpia.
-- [ ] Probar el borrado y la recreación (idempotencia).
+- [x] Copiar el script vigente a `database/01_schema.sql`.
+- [x] Reescribir el bloque de `DROP` de forma idempotente y en orden correcto.
+- [x] Completar los índices vacíos (`DETALLE_COMPRA`, `PRODUCTO`).
+- [x] Agregar identity/secuencias a las PK.
+- [x] Aplicar los cambios de la sección 7.3 del documento de arquitectura.
+- [x] Crear `database/02_seed.sql` con catálogos mínimos (estados, áreas, configuración). Medidas y tallas quedan vacías porque el Excel real no las aporta.
+- [x] Crear `database/03_roles.sql` con roles y privilegios, **sin contraseñas reales**.
+- [x] Probar la creación desde cero en una base limpia.
+- [x] Probar el borrado y la recreación (idempotencia).
 
 **Commit:** `db: regularizar esquema y hacerlo ejecutable desde cero`
 
@@ -113,7 +113,7 @@ Un paso se considera terminado cuando:
 
 - [ ] Crear un Administrador inicial con contraseña temporal y `DEBE_CAMBIAR_PASSWORD=true`.
 - [ ] Crear la cuenta del presidente y marcarla con `ES_PRESIDENTE=TRUE` (solo una).
-- [ ] Crear las áreas del Excel (17 áreas) con su prefijo.
+- [ ] Crear las áreas del Excel (17 nombres, 21 combinaciones área-prefijo) respetando los prefijos repetidos del archivo real.
 - [ ] Crear catálogos: estados de préstamo, estados de aprobación, estados de producto, tipos de baja.
 - [ ] Sembrar `CONFIGURACION`: `HORA_LIMITE_PRESTAMO='17:30'` y `BAJA_FISICA_HORAS='48'`.
 - [ ] Cargar los 369 productos del Excel (o dejar el importador listo para hacerlo).
