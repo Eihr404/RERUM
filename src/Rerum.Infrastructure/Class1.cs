@@ -1,4 +1,4 @@
-﻿namespace Rerum.Infrastructure;
+namespace Rerum.Infrastructure;
 
 public class Class1
 {

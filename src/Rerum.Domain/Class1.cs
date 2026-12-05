@@ -1,4 +1,4 @@
-﻿namespace Rerum.Domain;
+namespace Rerum.Domain;
 
 public class Class1
 {

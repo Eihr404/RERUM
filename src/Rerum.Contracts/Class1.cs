@@ -1,4 +1,4 @@
-﻿namespace Rerum.Contracts;
+namespace Rerum.Contracts;
 
 public class Class1
 {

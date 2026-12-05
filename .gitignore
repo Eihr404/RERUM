@@ -1,0 +1,58 @@
+# .NET / compilación
+bin/
+obj/
+publish/
+artifacts/
+[Dd]ebug/
+[Rr]elease/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.userprefs
+
+# Visual Studio / Rider / VS Code
+.vs/
+.idea/
+.vscode/
+*.rsuser
+*.DotSettings.user
+*.VC.db
+*.VC.opendb
+
+# Resultados de pruebas y cobertura
+TestResults/
+coverage/
+*.coverage
+*.coveragexml
+*.trx
+*.testsettings
+
+# Secretos y configuración local
+.env
+.env.*
+*.pfx
+*.pem
+*.key
+appsettings.*.local.json
+secrets.json
+
+# Respaldos y archivos generados en ejecución
+respaldos/
+backups/
+*.dump
+*.backup
+*.sql.gz
+logs/
+*.log
+
+# Archivos del sistema
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+
+# Instaladores generados
+installer/Output/
+installer/*.msi
+installer/*.exe

@@ -1,4 +1,4 @@
-﻿namespace Rerum.IntegrationTests;
+namespace Rerum.IntegrationTests;
 
 public class UnitTest1
 {

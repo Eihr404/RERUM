@@ -1,4 +1,4 @@
-﻿namespace Rerum.Application;
+namespace Rerum.Application;
 
 public class Class1
 {
