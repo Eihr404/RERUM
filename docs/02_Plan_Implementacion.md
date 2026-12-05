@@ -98,8 +98,9 @@ Un paso se considera terminado cuando:
 - [ ] Crear `appsettings.json` y `appsettings.Development.json` sin secretos.
 - [ ] Configurar `ConnectionStrings:Rerum` por variable de entorno.
 - [ ] Configurar `Jwt` o token opaco, expiración y sesión única.
-- [ ] Configurar carpeta de imágenes, documentos y respaldos.
-- [ ] Configurar `BAJA_FISICA_DIAS=7`.
+- [ ] Configurar carpeta de imágenes, raíz de documentos compartida (ruta UNC) y carpeta de respaldos.
+- [ ] Configurar `BAJA_FISICA_HORAS=48`.
+- [ ] Configurar `PRESTAMOS:HoraLimite=17:30` y la clave `HORA_LIMITE_PRESTAMO` en `CONFIGURACION`.
 - [ ] Configurar zona horaria `America/Guayaquil`.
 - [ ] Configurar Serilog o logging estructurado.
 - [ ] Configurar middleware de errores.
@@ -111,8 +112,10 @@ Un paso se considera terminado cuando:
 ### Paso 0.5 — Datos semilla y usuarios iniciales
 
 - [ ] Crear un Administrador inicial con contraseña temporal y `DEBE_CAMBIAR_PASSWORD=true`.
+- [ ] Crear la cuenta del presidente y marcarla con `ES_PRESIDENTE=TRUE` (solo una).
 - [ ] Crear las áreas del Excel (17 áreas) con su prefijo.
 - [ ] Crear catálogos: estados de préstamo, estados de aprobación, estados de producto, tipos de baja.
+- [ ] Sembrar `CONFIGURACION`: `HORA_LIMITE_PRESTAMO='17:30'` y `BAJA_FISICA_HORAS='48'`.
 - [ ] Cargar los 369 productos del Excel (o dejar el importador listo para hacerlo).
 - [ ] Verificar que no haya códigos duplicados.
 - [ ] Verificar que no haya stock negativo.
@@ -126,15 +129,18 @@ Un paso se considera terminado cuando:
 
 ### Paso 1.1 — Dominio y contratos
 
-- [ ] Definir entidades: `Usuario`, `Sesion`, `Producto`, `CategoriaArea`, `Proveedor`, `Compra`, `DetalleCompra`, `Movimiento`, `DetalleMovimiento`, `Prestamo`, `DetallePrestamo`, `Baja`, `Documento`, `Auditoria`, `Respaldo`, `Importacion`.
-- [ ] Definir enums: `RolUsuario`, `EstadoProducto`, `TipoProducto`, `EstadoAprobacion`, `EstadoPrestamo`, `TipoBaja`, `TipoMovimiento`.
+- [ ] Definir entidades: `Usuario`, `Sesion`, `Configuracion`, `Producto`, `CategoriaArea`, `Proveedor`, `Compra`, `DetalleCompra`, `Movimiento`, `DetalleMovimiento`, `Prestamo`, `DetallePrestamo`, `Baja`, `Documento`, `Auditoria`, `Respaldo`, `Importacion`.
+- [ ] Definir enums: `RolUsuario`, `EstadoProducto`, `TipoProducto`, `EstadoAprobacion`, `EstadoPrestamo`, `TipoBaja`, `TipoMovimiento`, `EstadoArchivo`.
 - [ ] Definir reglas invariantes en Domain:
   - stock no negativo;
   - activo unitario;
   - préstamo solo de activos;
-  - hora límite 17:00;
-  - baja física solo dentro de 7 días y sin relaciones;
-  - aprobación obligatoria para Asistente.
+  - hora límite 17:30, salvo fecha/hora distinta;
+  - baja física solo dentro de 48 horas y sin relaciones;
+  - aprobación obligatoria para Asistente;
+  - reposición del Asistente sin compra y sin crear producto;
+  - `SOLO_LECTURA` bloquea escrituras en la API;
+  - solo `ES_PRESIDENTE` cambia la hora límite.
 - [ ] Definir DTOs y requests/responses en `Rerum.Contracts`.
 - [ ] Definir el envoltorio de error y paginación.
 - [ ] Definir interfaces de repositorios y unidad de trabajo.
@@ -172,6 +178,8 @@ Un paso se considera terminado cuando:
 ### Paso 1.4 — Autorización y aprobaciones
 
 - [ ] Implementar autorización por rol (`r_admin`, `r_asistente`).
+- [ ] Implementar el bloqueo global de escrituras para cuentas con `SOLO_LECTURA=TRUE`.
+- [ ] Implementar la restricción de `HORA_LIMITE_PRESTAMO` solo para `ES_PRESIDENTE`.
 - [ ] Implementar políticas por módulo y por acción.
 - [ ] Implementar el servicio de aprobaciones:
   - crear solicitud;
@@ -181,7 +189,7 @@ Un paso se considera terminado cuando:
   - registrar auditoría.
 - [ ] Definir la regla: operación de Asistente → `PENDIENTE`; operación de Admin → `APROBADA` (con `ID_AUTORIZA` = mismo admin).
 - [ ] Endpoints de aprobación por módulo.
-- [ ] Pruebas de permisos: Asistente no puede crear productos, ni bajas, ni gestionar usuarios/categorías.
+- [ ] Pruebas de permisos: Asistente no puede crear productos, ni comprar, ni dar de baja, ni gestionar usuarios/categorías; una cuenta `SOLO_LECTURA` no puede escribir.
 
 **Commit:** `feat(auth): autorización por roles y flujo de aprobación`
 
@@ -205,12 +213,14 @@ Un paso se considera terminado cuando:
 **Objetivo:** administrar cuentas de Administrador y Asistente.
 
 - [ ] Backend: listar, crear, editar, activar/desactivar y resetear contraseña.
-- [ ] Validar cédula única, username único y rol válido.
+- [ ] Validar cédula única, username único y rol válido (`r_admin`, `r_asistente`).
 - [ ] Impedir que el último Administrador activo se desactive.
+- [ ] Permitir marcar una sola cuenta como `ES_PRESIDENTE`.
+- [ ] Permitir activar/desactivar `SOLO_LECTURA` en cuentas de Asistente.
 - [ ] El Asistente no puede acceder a usuarios.
 - [ ] WPF: `UsersView` con filtros por nombre, rol y estado; modal de alta/edición; confirmación de desactivación.
 - [ ] Guardar en la sesión el nombre del usuario para mostrarlo en la barra superior.
-- [ ] Pruebas: duplicados, último admin, permisos, auditoría.
+- [ ] Pruebas: duplicados, último admin, presidente único, solo lectura, permisos, auditoría.
 
 **Commit:** `feat(usuarios): CRUD y reglas de cuentas`
 
@@ -220,17 +230,20 @@ Un paso se considera terminado cuando:
 
 - [ ] Backend: crear préstamo con `ID_TRABAJADOR`, `ID_ADMIN`, fechas y detalles.
 - [ ] Validar que el producto sea activo, esté `DISPONIBLE` y no tenga préstamo abierto.
-- [ ] Calcular `FECHA_HORA_LIMITE` a las 17:00 locales del día de salida.
+- [ ] Leer `HORA_LIMITE_PRESTAMO` desde `CONFIGURACION`; por defecto **17:30**.
+- [ ] Calcular `FECHA_HORA_LIMITE` a las 17:30 locales del día de salida, salvo que se registre otra fecha/hora.
+- [ ] Si no se devuelve antes de la hora límite, mantener el préstamo como **pendiente/no devuelto** y marcarlo **atrasado** cuando la fecha límite ya pasó.
 - [ ] Si lo crea un Asistente, estado `PENDIENTE`; si lo crea un Admin, `APROBADA`.
 - [ ] Aprobar/rechazar; al aprobar, marcar el activo como `PRESTADO`.
 - [ ] Registrar devolución; marcar `DISPONIBLE`; calcular atraso.
-- [ ] Adjuntar documentos (`DOCUMENTO`).
+- [ ] Registrar documentos **solo por ruta** (`DOCUMENTO`): abrir, mostrar en carpeta, verificar y actualizar ruta.
 - [ ] Listar con filtros: estado, trabajador, código, fecha, área.
-- [ ] Endpoints: `GET/POST /prestamos`, `POST /prestamos/{id}/aprobar`, `POST /prestamos/{id}/rechazar`, `POST /prestamos/{id}/devolver`, `POST /prestamos/{id}/documentos`.
-- [ ] WPF: `PrestamosView`, modal de creación con escaneo, modal de devolución, panel de aprobación, visor de adjuntos.
-- [ ] Pruebas: doble préstamo, activo no disponible, consumible rechazado, atraso, aprobación, devolución, concurrencia.
+- [ ] Endpoints: `GET/POST /prestamos`, `POST /prestamos/{id}/aprobar`, `POST /prestamos/{id}/rechazar`, `POST /prestamos/{id}/devolver`, `POST /prestamos/{id}/documentos`, `POST /prestamos/{id}/documentos/verificar`.
+- [ ] WPF: `PrestamosView`, modal de creación con escaneo, modal de devolución, panel de aprobación y acciones de ruta.
+- [ ] Pantalla de configuración visible solo para `ES_PRESIDENTE` para cambiar la hora límite.
+- [ ] Pruebas: doble préstamo, activo no disponible, consumible rechazado, atraso tras 17:30, fecha distinta, aprobación, devolución, concurrencia, ruta inexistente.
 
-**Commit:** `feat(prestamos): registro, aprobación, devolución y adjuntos`
+**Commit:** `feat(prestamos): registro, aprobación, devolución y rutas de documentos`
 
 ### Paso 2.3 — Bajas
 
@@ -239,7 +252,7 @@ Un paso se considera terminado cuando:
 - [ ] Backend: crear baja con motivo y justificación.
 - [ ] Validar rol Administrador; el Asistente no puede.
 - [ ] Validar baja física:
-  - `BAJA_FISICA_DIAS` (7 por defecto);
+  - `BAJA_FISICA_HORAS` (48 por defecto);
   - producto sin compras, movimientos, préstamos ni relaciones;
   - guardar snapshot y eliminar el producto;
   - registrar `TIPO_BAJA='FISICA'`.
@@ -249,7 +262,7 @@ Un paso se considera terminado cuando:
 - [ ] Listar con filtros: tipo, motivo, fecha, área, usuario.
 - [ ] Endpoints: `GET/POST /bajas`, `POST /bajas/{id}/aprobar`, `POST /bajas/{id}/rechazar`.
 - [ ] WPF: `BajasView`, modal con motivo/justificación, confirmación fuerte para baja física.
-- [ ] Pruebas: dentro/fuera de 7 días, con/sin historial, rol Asistente, pérdida de préstamo, snapshot.
+- [ ] Pruebas: dentro/fuera de 48 horas, con/sin historial, rol Asistente, pérdida de préstamo, snapshot.
 
 **Commit:** `feat(bajas): baja física/lógica, aprobación e historial`
 
@@ -280,10 +293,11 @@ Un paso se considera terminado cuando:
 **Objetivo:** generar, listar, verificar y restaurar respaldos.
 
 - [ ] Implementar servicio de respaldo con `pg_dump` (formato custom o SQL).
-- [ ] Nombre: `rerum_YYYY-MM-DD_HH-mm-ss.dump` (fecha y hora exactas).
+- [ ] Nombre: `respaldo<NNN>-DD-MM-YYYY-HH-MM.dump` (fecha y hora al final). Ejemplo: `respaldo001-04-12-2026-22-15.dump`.
+- [ ] Usar `-` en lugar de `:` en la hora porque Windows no permite `:` en nombres de archivo.
 - [ ] Guardar en la carpeta configurada; crear si no existe.
-- [ ] Registrar `RESPALDO` con ruta, tamaño, fecha y usuario.
-- [ ] Listar respaldos ordenados por fecha/hora.
+- [ ] Registrar `RESPALDO` con número, ruta, tamaño, fecha y usuario.
+- [ ] Listar respaldos ordenados por número/fecha y hora.
 - [ ] Verificar el respaldo (por ejemplo, `pg_restore --list`).
 - [ ] Restaurar en una base de prueba, no sobre la base vigente.
 - [ ] Documentar el procedimiento manual de recuperación.
@@ -326,8 +340,9 @@ Estos módulos los implementa Persona A, pero Persona B depende de ellos para pr
 - [ ] Validar stock.
 - [ ] Aprobar/rechazar movimientos del Asistente.
 - [ ] Reposición de stock de productos existentes (escaneo o manual), con aprobación.
+- [ ] La reposición es un ajuste de stock: **no crea compra** y no permite crear productos.
 - [ ] Historial y filtros.
-- [ ] Adjuntos.
+- [ ] Documentos por ruta (abrir, mostrar, verificar, actualizar).
 
 ### Paso 3.3 — Proveedores
 
@@ -339,11 +354,12 @@ Estos módulos los implementa Persona A, pero Persona B depende de ellos para pr
 
 ### Paso 3.4 — Compras
 
-- [ ] Registrar compra con proveedor, fecha, monto y detalles.
+- [ ] Registrar compra con proveedor, fecha, monto y detalles. **Solo Administrador.**
+- [ ] El Asistente no ve el módulo ni puede crear compras.
 - [ ] Estado `PENDIENTE/APROBADA/RECHAZADA/ANULADA`.
 - [ ] Aprobación.
 - [ ] Al aprobar, ingresar stock y actualizar costo si corresponde.
-- [ ] Adjuntos.
+- [ ] Documentos por ruta (abrir, mostrar, verificar, actualizar).
 - [ ] Filtros.
 
 ### Paso 3.5 — Alertas
@@ -373,12 +389,14 @@ Estos módulos los implementa Persona A, pero Persona B depende de ellos para pr
 
 ### Paso 4.3 — Pruebas de seguridad
 
-- [ ] Asistente no puede crear productos, bajas, usuarios, categorías, compras ni respaldos.
+- [ ] Asistente no puede crear productos, comprar, dar de baja, gestionar usuarios/categorías ni respaldos.
 - [ ] Asistente no puede aprobar.
+- [ ] Una cuenta `SOLO_LECTURA` no puede escribir por ningún endpoint.
+- [ ] Solo `ES_PRESIDENTE` puede cambiar `HORA_LIMITE_PRESTAMO`.
 - [ ] Token inválido/expirado.
 - [ ] Fuerza bruta y bloqueo.
-- [ ] Inyección SQL y path traversal en archivos.
-- [ ] Archivos no permitidos.
+- [ ] Inyección SQL y path traversal en rutas de documentos.
+- [ ] Rutas fuera de la carpeta raíz, URLs y extensiones no permitidas.
 
 ### Paso 4.4 — Pruebas de respaldo y restauración
 
@@ -472,9 +490,11 @@ El trabajo de A y B puede ejecutarse en paralelo después de la Fase 1, coordina
 | Productos (A) no está listo para probar préstamos/bajas. | Datos semilla y contratos acordados; pruebas con productos de ejemplo. |
 | Credenciales de PostgreSQL. | Variables de entorno y base local de desarrollo. |
 | Script de base no ejecutable. | Paso 0.3 antes de cualquier módulo. |
-| Plazo de baja física (7 días vs. plazo menor mencionado). | Mantener 7 días; si se confirma otro valor, hacerlo configurable y documentar la desviación. |
-| Hora 17:00 vs. nota del presidente. | Mantener 17:00; aclarar la nota antes de cambiarla. Zona horaria única y pruebas de límite. |
-| Archivos adjuntos. | Validar tipo, tamaño y ruta; no permitir path traversal. |
+| Baja física de 48 horas (desviación del Alcance). | Mantener 48 horas configurable; actualizar el Alcance y CA-05. |
+| Hora 17:30 (desviación del Alcance). | Mantener 17:30 configurable; actualizar RF-22; solo el presidente la cambia. |
+| Documentos por ruta. | Usar ruta UNC, validar carpeta raíz, verificar existencia, marcar `NO_ENCONTRADO` y permitir actualizar la ruta; no borrar el registro. |
+| Cuenta del presidente ausente. | Crear y marcar la cuenta; documentar que sin ella no se cambia la hora desde la app. |
+| Modo solo lectura de aplicación. | Bloquear en la API; no entregar credenciales de PostgreSQL a los usuarios. |
 | Respaldos. | Probar restauración, no solo generación. |
 | Falta de nombres reales de usuarios. | Semilla con administrador temporal y actualización posterior. |
 | Logo pendiente. | Placeholder textual hasta recibir SVG/PNG. |

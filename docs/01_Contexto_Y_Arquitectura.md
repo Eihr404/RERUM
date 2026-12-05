@@ -19,7 +19,7 @@ La solución es **cliente-servidor dentro de la red local**:
 - **Cliente de escritorio:** WPF sobre .NET, con patrón MVVM y componentes reutilizables.
 - **Servidor de aplicación:** API ASP.NET Core.
 - **Base de datos:** PostgreSQL 17.
-- **Archivos:** imágenes de producto, documentos adjuntos y respaldos se guardan en el servidor; el cliente accede a través de la API.
+- **Archivos:** las imágenes de producto se suben al servidor; los documentos de movimientos y préstamos se manejan **solo como rutas** a una carpeta compartida; los respaldos se guardan en el servidor.
 
 No depende de Internet. El servidor central es el único punto de verdad; las computadoras cliente se conectan por la red local.
 
@@ -82,9 +82,11 @@ La base de datos define dos roles: `r_admin` y `r_asistente`. La aplicación usa
 | Rol | Descripción | Puede |
 |---|---|---|
 | **Administrador** (`r_admin`) | Responsable del sistema. | Todo: usuarios, productos, categorías/áreas, proveedores, compras, movimientos, préstamos, bajas, importación, respaldos y aprobaciones. |
-| **Asistente** (`r_asistente`) | Operación habitual con vistas limitadas. | Movimientos de consumibles, reposición de stock de productos existentes y préstamos. Todo queda **pendiente de aprobación** de un administrador. |
+| **Asistente** (`r_asistente`) | Operación habitual con vistas limitadas. | Movimientos de consumibles, reposición de stock de productos existentes y préstamos. Todo queda **pendiente de aprobación** de un administrador. **No compra productos, no crea productos y no da de baja.** Puede tener `SOLO_LECTURA` activado. |
 
-**Decisión confirmada:** no se implementa el rol `Auditor` de solo lectura que menciona la Declaración de Alcance. El Asistente tiene vistas limitadas y no puede borrar; la aprobación y la auditoría cubren la necesidad de control. Esta desviación se documenta en la sección 10.
+**Decisión confirmada:** a nivel de base de datos solo existen `r_admin` y `r_asistente`; **no se crea un tercer rol**. Para el “solo ver” que menciona el Alcance se usa un **modo de solo lectura a nivel de aplicación** (`ADMINISTRACION.SOLO_LECTURA`): un administrador puede activarlo en una cuenta de asistente. La API rechaza toda escritura de esa cuenta y la interfaz oculta las acciones. No es un rol de base de datos. Esta decisión se documenta en la sección 10.
+
+**Decisión confirmada:** solo la cuenta marcada como presidente (`ADMINISTRACION.ES_PRESIDENTE`) puede cambiar la hora límite por defecto de los préstamos desde la aplicación. No se crea un rol nuevo para esto.
 
 ### 4.2 Matriz de permisos
 
@@ -94,15 +96,16 @@ La base de datos define dos roles: `r_admin` y `r_asistente`. La aplicación usa
 | Gestionar usuarios | Sí | No |
 | Crear producto nuevo | Sí | No |
 | Editar producto | Sí | No |
-| Reponer stock de producto existente | Sí | Sí, pendiente de aprobación |
+| Reponer stock de producto existente | Sí | Sí, pendiente de aprobación; **sin compra** |
 | Registrar movimiento de consumible | Sí | Sí, pendiente de aprobación |
 | Registrar préstamo | Sí | Sí, pendiente de aprobación |
 | Registrar devolución | Sí | Sí, pendiente de aprobación |
 | Dar de baja | Sí | No |
 | Gestionar categorías/áreas | Sí | No (ni siquiera ve la pantalla) |
 | Gestionar proveedores | Sí | No |
-| Registrar compra | Sí | No |
+| Registrar compra | Sí | No (no ve el módulo) |
 | Aprobar o rechazar una operación | Sí | No |
+| Activar/desactivar “solo lectura” en una cuenta | Sí | No |
 | Ver indicadores | Sí | Sí, con alcance limitado |
 | Importar Excel | Sí | No |
 | Generar/restaurar respaldos | Sí | No |
@@ -121,6 +124,13 @@ Se conservan siempre:
 - `MOTIVO_RECHAZO`, cuando corresponda.
 
 Una operación rechazada no modifica stock ni disponibilidad. Una operación aprobada se aplica en una transacción.
+
+Aclaraciones confirmadas:
+
+- La **reposición** del Asistente es un ajuste de stock de un producto existente; **no es una compra** y no crea un registro en `COMPRA`.
+- El Asistente **no puede comprar** ni acceder al módulo de compras. Las compras son exclusivas del Administrador.
+- Si una cuenta tiene `SOLO_LECTURA = TRUE`, la API rechaza cualquier escritura aunque el rol sea `r_asistente`; la interfaz solo muestra consultas.
+- El cambio de `HORA_LIMITE_PRESTAMO` solo lo puede hacer la cuenta con `ES_PRESIDENTE = TRUE`.
 
 ### 4.4 Sesión única
 
@@ -141,24 +151,24 @@ Las reglas con **fuente escrita** provienen de la Declaración de Alcance, del s
 |---|---|---|---|
 | 1 | Stock no negativo | Toda operación que descuente stock se valida y se ejecuta en transacción con bloqueo. Si el saldo queda negativo, se rechaza. | Fuente escrita |
 | 2 | Entradas por compra | Un producto nuevo solo puede ingresar mediante una compra. El Asistente no crea productos. | Decisión de la administración |
-| 3 | Reposición de existentes | El Asistente puede reponer stock de un producto ya existente escaneando el código interno, el código de proveedor o ingresándolo manualmente. El mecanismo exacto (ajuste directo aprobado o compra aprobada) está **por confirmar**. | POR CONFIRMAR |
+| 3 | Reposición de existentes | El Asistente puede reponer stock de un producto ya existente escaneando el código interno, el código de proveedor o ingresándolo manualmente. La reposición es un **ajuste de stock**, no una compra, y queda pendiente de aprobación. El Asistente no puede comprar ni crear productos. | Decisión de la administración (última instrucción del presidente) |
 | 4 | Producto inexistente | Si el código no existe, no se puede reponer; se debe registrar una compra y crear el producto (Administrador). | Decisión de la administración |
-| 5 | Préstamos | Solo de activos, nunca de consumibles. La hora prevista de devolución por defecto es **17:00**, salvo que se registre otra fecha y hora (RF-22). La nota del presidente sobre las 17:30 está **por confirmar**. | Fuente escrita |
+| 5 | Préstamos | Solo de activos, nunca de consumibles. La hora prevista de devolución por defecto es **17:30** del día del préstamo, salvo que se registre una fecha y hora distintas. Si no se devuelve antes de esa hora, el préstamo sigue como **pendiente/no devuelto** y pasa a **atrasado** cuando la fecha límite ya pasó. | Decisión de la administración |
 | 6 | Préstamos simultáneos | Un activo no puede estar en dos préstamos abiertos a la vez. | Fuente escrita |
 | 7 | Devoluciones | El préstamo permanece pendiente hasta que se registre la devolución. Se distinguen pendientes, atrasados y finalizados. | Fuente escrita |
-| 8 | Baja física | El Administrador puede eliminar físicamente un producto solo dentro de los **7 días calendario** posteriores a su registro y solo si no tiene movimientos, compras, préstamos ni relaciones que deban conservarse (RF-09, RF-23, CA-05). | Fuente escrita |
-| 9 | Baja lógica | Pasados los 7 días, o si existen relaciones, solo se permite baja lógica: el producto queda inactivo y su historial se conserva. | Fuente escrita |
+| 8 | Baja física | El Administrador puede eliminar físicamente un producto solo dentro de las **48 horas** posteriores a su registro y solo si no tiene movimientos, compras, préstamos ni relaciones que deban conservarse. | Decisión de la administración (reemplaza los 7 días del Alcance) |
+| 9 | Baja lógica | Pasadas las 48 horas, o si existen relaciones, solo se permite baja lógica: el producto queda inactivo y su historial se conserva. | Decisión de la administración |
 | 10 | Asistente y bajas | El Asistente no puede dar de baja. | Decisión de la administración |
 | 11 | Códigos de barras | Se conserva el código de la columna F del Excel. Se admiten dos códigos: el interno y el del proveedor. Las etiquetas se generan en Code 128; el Code 39 histórico se acepta como referencia. | Decisión de la administración |
-| 12 | Archivos adjuntos | Movimientos y préstamos podrían tener archivos de evidencia (actas, comprobantes). La nota “Ruta Campos… en conjunto con archivos” no está aclarada. | POR CONFIRMAR |
-| 13 | Respaldos | El nombre del archivo de respaldo incluiría fecha y hora exactas para poder ordenarlos. La nota “aumentar hora en respaldos” no está aclarada. | POR CONFIRMAR |
+| 12 | Documentos por ruta | Movimientos y préstamos guardan **solo la ruta** a un archivo de evidencia (acta, comprobante) en una carpeta compartida. No se sube ni se copia el archivo. La app permite abrirlo, mostrarlo en el Explorador, verificar si existe y actualizar la ruta si cambió. | Decisión de la administración |
+| 13 | Respaldos | El nombre del archivo de respaldo incluye fecha y hora al final, por ejemplo `respaldo001-04-12-2026-22-15.dump`. “Aumentar hora” significa agregar la hora al nombre, no cambiar la frecuencia ni la programación. | Decisión de la administración |
 | 14 | Alertas | Se basan en `STOCK_MINIMO`. El plazo de entrega del proveedor (`LEAD_TIME_DIAS`) es opcional; si está configurado, puede usarse para anticipar la alerta. | Propuesta de diseño |
 | 15 | Reportes | Se exportan a Excel. No se generan PDF. | Fuente escrita |
 | 16 | Imágenes | Cada producto puede tener una imagen subida al servidor; si falta, se muestra un placeholder. | Decisión de la administración |
 | 17 | Sin Internet | La operación completa funciona en la red local. | Fuente escrita |
 | 18 | Auditoría | Toda operación sensible registra usuario, fecha, acción, entidad y valores anteriores/nuevos. | Propuesta de diseño |
 
-> **Nota sobre la baja física:** la Declaración de Alcance (RF-09, RF-23, CA-05) y `docs/EstructuraProyecto.txt` fijan **7 días calendario**. La conversación con la administración mencionó un plazo menor, pero no quedó registrado con un valor definitivo; por eso el documento trabaja con 7 días y deja el plazo como valor configurable. Cualquier cambio debe confirmarse antes de implementarlo. La nota “5 administrativos 5 y 30” tampoco se interpreta como 17:30: la fuente escrita dice 17:00.
+> **Nota sobre las desviaciones:** la administración confirmó **48 horas** para la baja física y **17:30** como hora límite de préstamo. Ambos valores reemplazan lo que decía el Alcance (7 días y 17:00). La baja física sigue siendo configurable (`BAJA_FISICA_HORAS=48`; `0` la desactiva). La hora de préstamo se guarda en `CONFIGURACION.HORA_LIMITE_PRESTAMO` y solo la cuenta marcada como presidente puede cambiarla desde la aplicación. El Alcance debe actualizarse para reflejar estas decisiones.
 
 ---
 
@@ -181,8 +191,9 @@ Las reglas con **fuente escrita** provienen de la Declaración de Alcance, del s
                                                                               │
                                                                               ▼
                                                                  ┌─────────────────────────────┐
-                                                                 │  Archivos en el servidor    │
-                                                                 │  Imágenes, adjuntos,        │
+                                                                 │  Archivos y rutas            │
+                                                                 │  Imágenes, documentos       │
+                                                                 │  (ruta compartida),         │
                                                                  │  respaldos                  │
                                                                  └─────────────────────────────┘
 ```
@@ -191,7 +202,7 @@ Las reglas con **fuente escrita** provienen de la Declaración de Alcance, del s
 
 | Proyecto | Responsabilidad |
 |---|---|
-| `Rerum.Domain` | Entidades, value objects y reglas invariantes: stock no negativo, baja física en 7 días configurable, préstamo a las 17:00, estados. |
+| `Rerum.Domain` | Entidades, value objects y reglas invariantes: stock no negativo, baja física en 48 horas configurable, préstamo a las 17:30, estados. |
 | `Rerum.Application` | Casos de uso, servicios de aplicación, validaciones, interfaces de repositorios y unidad de trabajo. Una carpeta por módulo. |
 | `Rerum.Infrastructure` | EF Core/Npgsql, configuraciones por entidad, repositorios, seguridad, hash de contraseñas, importación Excel, archivos y respaldos. |
 | `Rerum.Contracts` | DTOs, requests, responses, enums y contratos compartidos entre servidor y escritorio. |
@@ -343,26 +354,58 @@ Regla: índice único parcial sobre `ID_ADMIN` cuando `ESTADO = 'ACTIVA'`.
 | `ID_DOCUMENTO` | `INT4` | PK. |
 | `ID_MOVIMIENTO` | `INT` | FK nullable a `MOVIMIENTO`. |
 | `ID_PRESTAMO` | `INT4` | FK nullable a `PRESTAMO`. |
-| `NOMBRE_ARCHIVO` | `VARCHAR(255)` | Nombre original. |
-| `RUTA` | `TEXT` | Ruta relativa en el servidor. |
-| `TIPO_MIME` | `VARCHAR(100)` | `application/pdf`, `image/png`, etc. |
-| `TAMANO_BYTES` | `BIGINT` | Tamaño. |
-| `FECHA_SUBIDA` | `TIMESTAMPTZ` | Fecha y hora. |
-| `ID_ADMIN` | `INT4` | Usuario que adjunta. |
+| `NOMBRE_ARCHIVO` | `VARCHAR(255)` | Nombre visible del archivo. |
+| `RUTA` | `TEXT` | **Ruta relativa** dentro de la carpeta compartida configurada. No se guarda el archivo. |
+| `ESTADO_ARCHIVO` | `VARCHAR(20)` | `DISPONIBLE` o `NO_ENCONTRADO`. |
+| `FECHA_VERIFICACION` | `TIMESTAMPTZ` | Última comprobación de existencia. |
+| `DESCRIPCION` | `VARCHAR(300)` | Nota opcional (por ejemplo, “acta firmada”). |
+| `FECHA_REGISTRO` | `TIMESTAMPTZ` | Fecha y hora del registro de la ruta. |
+| `ID_ADMIN` | `INT4` | Usuario que registra la ruta. |
 
-Regla: exactamente uno de `ID_MOVIMIENTO` o `ID_PRESTAMO` debe estar presente.
+Reglas:
+
+- Exactamente uno de `ID_MOVIMIENTO` o `ID_PRESTAMO` debe estar presente.
+- `RUTA` es relativa a la raíz configurada (`\\SERVIDOR\RERUM\Documentos`); nunca se guarda una ruta absoluta del cliente.
+- No se suben archivos al servidor en esta versión.
+- Si el archivo se mueve o se elimina, el registro no se borra: se marca `NO_ENCONTRADO` y se permite actualizar la ruta.
+- La app ofrece “Abrir archivo” y “Mostrar en carpeta”; no es necesario copiar la ruta a mano.
+- Solo se permiten extensiones seguras: PDF, PNG, JPG/JPEG, WEBP, DOC/DOCX, XLS/XLSX.
 
 **`RESPALDO`** (opcional, recomendado)
 
 | Columna | Tipo | Nota |
 |---|---|---|
 | `ID_RESPALDO` | `INT4` | PK. |
-| `NOMBRE_ARCHIVO` | `VARCHAR(255)` | Incluye fecha y hora. |
+| `NUMERO` | `INT4` | Consecutivo para el nombre (`001`, `002`, …). |
+| `NOMBRE_ARCHIVO` | `VARCHAR(255)` | `respaldo001-DD-MM-YYYY-HH-MM.dump`. |
 | `RUTA` | `TEXT` | Ubicación en el servidor. |
 | `FECHA_HORA` | `TIMESTAMPTZ` | Generación. |
 | `TAMANO_BYTES` | `BIGINT` | Tamaño. |
 | `ID_ADMIN` | `INT4` | Usuario que lo generó. |
 | `VERIFICADO` | `BOOLEAN` | Si se comprobó la restauración. |
+
+Regla de nombre: fecha y hora al final, como pidió el presidente. Ejemplo:
+`respaldo001-04-12-2026-22-15.dump`. En Windows no se puede usar `:` en el
+nombre; por eso la hora se escribe con guion (`22-15`). No se cambia la
+programación ni la frecuencia del respaldo: “aumentar hora” es solo el nombre.
+
+**`CONFIGURACION`** (nueva, mínima)
+
+| Columna | Tipo | Nota |
+|---|---|---|
+| `CLAVE` | `VARCHAR(50)` | PK. Ejemplo: `HORA_LIMITE_PRESTAMO`. |
+| `VALOR` | `VARCHAR(100)` | Ejemplo: `17:30`. |
+| `DESCRIPCION` | `VARCHAR(300)` | Texto para la pantalla. |
+| `ID_ADMIN_MODIFICA` | `INT4` | FK al usuario que cambió el valor. |
+| `FECHA_HORA` | `TIMESTAMPTZ` | Última modificación. |
+
+Valores iniciales:
+
+- `HORA_LIMITE_PRESTAMO = '17:30'`.
+- `BAJA_FISICA_HORAS = '48'`.
+
+Solo la cuenta con `ES_PRESIDENTE = TRUE` puede modificar
+`HORA_LIMITE_PRESTAMO` desde la aplicación. El cambio se audita.
 
 **`IMPORTACION`** (opcional, recomendado)
 
@@ -388,6 +431,8 @@ Regla: exactamente uno de `ID_MOVIMIENTO` o `ID_PRESTAMO` debe estar presente.
 - `DEBE_CAMBIAR_PASSWORD BOOLEAN DEFAULT TRUE`.
 - `INTENTOS_FALLIDOS INT DEFAULT 0`.
 - `BLOQUEADO_HASTA TIMESTAMPTZ`.
+- `ES_PRESIDENTE BOOLEAN NOT NULL DEFAULT FALSE`: solo esta cuenta puede cambiar la hora límite de préstamo. No es un rol; se permite una sola cuenta marcada.
+- `SOLO_LECTURA BOOLEAN NOT NULL DEFAULT FALSE`: modo de solo lectura a nivel de aplicación. No crea un rol de base de datos; la API bloquea las escrituras.
 
 **`PRODUCTO`**
 
@@ -417,7 +462,9 @@ Regla: exactamente uno de `ID_MOVIMIENTO` o `ID_PRESTAMO` debe estar presente.
 **`PRESTAMO`**
 
 - `FECHA_HORA_SALIDA`, `FECHA_HORA_LIMITE`, `FECHA_HORA_DEVOLUCION` a `TIMESTAMPTZ`.
-- `FECHA_HORA_LIMITE` por defecto a las **17:00** del día de salida.
+- `FECHA_HORA_LIMITE` por defecto a las **17:30** del día de salida. El valor se lee de `CONFIGURACION.HORA_LIMITE_PRESTAMO`; solo el presidente puede cambiarlo.
+- Si el usuario registra una fecha/hora de entrega distinta, se respeta esa fecha.
+- Si no se devuelve antes de la hora límite, el préstamo sigue como **pendiente/no devuelto** y se marca **atrasado** cuando la fecha límite ya pasó. No se cierra solo.
 - Unificar el estado: usar `ID_ESTADO` (catálogo) y eliminar la duplicidad `ESTADO_PRESTAMO` o mantenerla solo como valor calculado.
 - `ID_AUTORIZA`, `ESTADO_APROBACION`, `FECHA_HORA_SOLICITUD`, `FECHA_HORA_AUTORIZACION`, `MOTIVO_RECHAZO`.
 - `PREST_D_PRODUC` con PK `(ID_PRESTAMO, CODIGO_BARRAS)`.
@@ -427,12 +474,14 @@ Regla: exactamente uno de `ID_MOVIMIENTO` o `ID_PRESTAMO` debe estar presente.
 
 - `FECHA_BAJA TIMESTAMPTZ NOT NULL`.
 - `TIPO_BAJA VARCHAR(10) NOT NULL` con `CHECK (TIPO_BAJA IN ('FISICA','LOGICA'))`.
+- La baja física solo se permite dentro de las **48 horas** posteriores a `PRODUCTO.FECHA_REGISTRO`.
 - `ID_AUTORIZA INT4 NULL`, `ESTADO_APROBACION`, fechas y motivo de rechazo.
 - `CODIGO_BARRAS` nullable para permitir la baja física; agregar `CODIGO_BARRAS_SNAPSHOT VARCHAR(50) NOT NULL` y `NOMBRE_PRODUCTO_SNAPSHOT VARCHAR(300) NOT NULL` para conservar el historial.
 - `FECHA_REGISTRO_PRODUCTO TIMESTAMPTZ` o consulta a `PRODUCTO.FECHA_REGISTRO` al validar.
 
 **`COMPRA`**
 
+- Solo un Administrador puede registrar compras. El Asistente no ve el módulo.
 - `FECHA` se mantiene como fecha de compra; agregar `FECHA_HORA_SOLICITUD` y `FECHA_HORA_AUTORIZACION`.
 - `ESTADO_COMPRA VARCHAR(20) NOT NULL DEFAULT 'PENDIENTE'` con `CHECK (ESTADO_COMPRA IN ('PENDIENTE','APROBADA','RECHAZADA','ANULADA'))`.
 - FK de `ID_AUTORIZA` a `ADMINISTRACION`.
@@ -470,19 +519,19 @@ Regla: exactamente uno de `ID_MOVIMIENTO` o `ID_PRESTAMO` debe estar presente.
 - Los eventos se guardan en `TIMESTAMPTZ` (UTC en la base).
 - La aplicación muestra y calcula en `America/Guayaquil` (UTC-5).
 - Las fechas sin hora (adquisición, fabricación, caducidad) pueden seguir en `DATE`.
-- La hora límite de préstamo se calcula a las **17:00** locales del día de salida.
+- La hora límite de préstamo se calcula a las **17:30** locales del día de salida, salvo que se registre otra fecha/hora.
 
 #### 7.3.5 Regla de baja física
 
 La validación se hace en el servidor, dentro de una transacción:
 
 1. El usuario debe ser Administrador.
-2. `now() - PRODUCTO.FECHA_REGISTRO <= BAJA_FISICA_DIAS` (por defecto 7).
+2. `now() - PRODUCTO.FECHA_REGISTRO <= BAJA_FISICA_HORAS` (por defecto 48).
 3. El producto no debe tener compras, movimientos, préstamos ni otras relaciones que deban conservarse.
 4. Si se permite, se registra la baja con `TIPO_BAJA='FISICA'`, se guarda el snapshot y se elimina el producto.
 5. Si no se permite, se registra `TIPO_BAJA='LOGICA'` y el producto pasa a `ESTADO='BAJA'`.
 
-`BAJA_FISICA_DIAS=0` desactiva la baja física; en ese caso todo es lógico.
+`BAJA_FISICA_HORAS=0` desactiva la baja física; en ese caso todo es lógico.
 
 ### 7.4 Mapeo del Excel real
 
@@ -576,14 +625,28 @@ Datos confirmados:
 - Si no hay imagen, se muestra un placeholder.
 - Formatos permitidos: PNG, JPG/JPEG, WEBP; tamaño máximo definido en la configuración.
 
-### 8.6 Pantallas principales
+### 8.6 Documentos por ruta (movimientos y préstamos)
+
+La administración decidió **no subir archivos**: solo se guarda la ruta a un archivo que vive en una carpeta compartida del servidor. Para que sea práctico y limpio:
+
+- Carpeta raíz configurada, por ejemplo `\\SERVIDOR\RERUM\Documentos`. Se usa una ruta UNC, no una letra de unidad (`Z:`), porque cada equipo puede mapear letras distintas.
+- En la base se guarda una **ruta relativa** (por ejemplo `2026\actas\acta-001.pdf`). La app arma la ruta completa con la raíz configurada.
+- Cada registro muestra dos acciones: **Abrir archivo** (abre el archivo con su programa predeterminado) y **Mostrar en carpeta** (abre el Explorador con el archivo seleccionado). El presidente no copia rutas a mano.
+- Botón **Verificar** en la pantalla de documentos: recorre las rutas, comprueba si el archivo existe y actualiza `ESTADO_ARCHIVO` (`DISPONIBLE` / `NO_ENCONTRADO`) y `FECHA_VERIFICACION`.
+- Si el archivo se movió o se eliminó, el registro **no se borra**. Se muestra “Archivo no encontrado” y el Administrador puede **actualizar la ruta** o quitar la referencia. El historial del movimiento/préstamo se conserva.
+- Si la carpeta compartida no está disponible, se muestra un mensaje claro y no se bloquea el resto del sistema.
+- Solo se abren extensiones seguras (PDF, imágenes y documentos de Office). No se abren ejecutables, scripts, accesos directos ni archivos comprimidos.
+- La app valida que la ruta resuelta esté dentro de la carpeta raíz configurada; no acepta rutas con `..`, URLs ni rutas absolutas arbitrarias.
+- Si más adelante se quiere subir/copiar el archivo al servidor, queda como mejora futura; no se implementa ahora.
+
+### 8.7 Pantallas principales
 
 - Inicio / panel.
 - Productos.
 - Inventario y movimientos.
 - Préstamos y devoluciones.
 - Bajas.
-- Compras.
+- Compras (solo Administrador).
 - Proveedores.
 - Categorías y áreas.
 - Alertas.
@@ -594,7 +657,7 @@ Datos confirmados:
 - Auditoría.
 - Configuración y accesibilidad.
 
-Cada pantalla debe respetar el rol: el Asistente no ve categorías/áreas, usuarios, auditoría, importación ni respaldos.
+Cada pantalla debe respetar el rol: el Asistente no ve compras, categorías/áreas, usuarios, auditoría, importación ni respaldos. Una cuenta con `SOLO_LECTURA` ve las pantallas permitidas, pero sin botones de escritura.
 
 ---
 
@@ -660,15 +723,17 @@ Para evitar conflictos:
 
 | Tema | Alcance / versión anterior | Decisión / estado | Motivo / impacto |
 |---|---|---|---|
-| Rol Auditor | RF-03 pide Usuarios y Auditor de solo lectura. | Solo Administrador y Asistente. | La administración definió dos roles; el Asistente tiene vistas limitadas y no borra. Se documenta la desviación. |
-| Baja física | 7 días calendario (RF-09, RF-23, CA-05). | **7 días** por ahora; el plazo queda configurable (`BAJA_FISICA_DIAS`). Un plazo menor mencionado en conversación no está confirmado. | Se respeta la fuente escrita; cualquier cambio se valida antes de implementar. |
-| Hora de préstamo | 17:00 por defecto (RF-22). | **17:00** por ahora. La nota “5 administrativos 5 y 30” está **por confirmar**. | No se interpreta una nota ambigua como cambio de requisito. |
-| Entradas de stock | Solo por compra. | Producto nuevo: compra. Producto existente: reposición por escaneo o manual; mecanismo **por confirmar**. | El Asistente puede reponer sin crear productos; falta definir si descuenta stock directamente o pasa por compra. |
-| Archivos | No estaban en el alcance original. | **Por confirmar** si se adjuntan archivos o solo se guardan rutas. | La nota “Ruta Campos… en conjunto con archivos” no está aclarada. |
-| Nombre de respaldo | Fecha. | Fecha y hora exactas (propuesta). La nota “aumentar hora en respaldos” está **por confirmar**. | Poder ordenar los respaldos por antigüedad; falta aclarar si se refiere a horario o frecuencia. |
+| Rol Auditor | RF-03 pide Usuarios y Auditor de solo lectura. | Dos roles de base de datos: Administrador y Asistente. El “solo ver” se implementa como **modo de solo lectura de aplicación** (`SOLO_LECTURA`), no como rol de base de datos. | Se cumple la necesidad de consulta sin crear un tercer rol. |
+| Baja física | 7 días calendario (RF-09, RF-23, CA-05). | **48 horas** configurable (`BAJA_FISICA_HORAS=48`); después, solo baja lógica. | Decisión de la administración; reemplaza los 7 días. Actualizar el Alcance y CA-05. |
+| Hora de préstamo | 17:00 por defecto (RF-22). | **17:30** por defecto, salvo fecha/hora distinta. Solo la cuenta del presidente puede cambiar el valor. | Decisión de la administración; reemplaza las 17:00. Actualizar RF-22. |
+| Entradas de stock | Solo por compra. | Producto nuevo: compra (solo Administrador). Producto existente: reposición directa del Asistente, con aprobación y **sin compra**. | El Asistente repone, no compra. |
+| Archivos | No estaban en el alcance original. | **Solo rutas** a una carpeta compartida; sin subir ni copiar archivos. La app abre, muestra en carpeta, verifica y permite actualizar la ruta. | Simple y práctico; no depende de una herramienta nueva. |
+| Nombre de respaldo | Fecha. | Fecha y hora al final: `respaldo001-DD-MM-YYYY-HH-MM.dump`. “Aumentar hora” es solo el nombre; no cambia la programación. | Se puede ordenar por fecha/hora. En Windows se usa `-` en lugar de `:` porque `:` no es válido en nombres de archivo. |
 | Categorías/áreas | El prototipo muestra ambas. | Una sola clasificación `CATEGORIA_AREA` con las áreas del Excel. | El Excel solo trae área; se evita inventar categorías. |
 | Cantidad de activos | Columna B del Excel. | 1 por fila/código. | Cada activo es una unidad física con código propio. |
 | Logo | JPG con fondo negro. | SVG/PNG transparente entregado por la administración. | Adaptación a sidebar claro/oscuro y licencias de fuentes. |
+| Presidente | No existía en el Alcance. | Cuenta de Administrador marcada con `ES_PRESIDENTE`; solo ella cambia la hora límite de préstamo. | Se evita crear un rol nuevo y se limita un cambio sensible. |
+| Solo lectura | El Alcance pedía un Auditor. | Bandera `SOLO_LECTURA` en la cuenta de Asistente; la API bloquea escrituras. | No se crea un rol de base de datos; el control es de aplicación. |
 
 ---
 
@@ -680,8 +745,11 @@ Para evitar conflictos:
 | Nombres reales de usuarios semilla. | No se pueden cargar usuarios definitivos. | La administración debe entregar nombres, cédulas, cargos y correos. |
 | Logo en SVG/PNG transparente. | No se puede cerrar la identidad visual. | La administración debe entregar el archivo. |
 | Script de base no ejecutable desde cero. | Bloquea la creación de la BD. | Regularizar el DDL antes del primer módulo. |
-| Plazo de baja física (7 días vs. plazo menor mencionado). | Desviación del alcance y de CA-05. | Mantener 7 días; si la administración confirma otro valor, hacerlo configurable y documentarlo. |
-| Hora de préstamo (17:00 vs. nota del presidente). | Cálculos de atrasos. | Mantener 17:00; aclarar la nota “5 administrativos 5 y 30” antes de cambiarla. |
+| Baja física de 48 horas. | Desviación del Alcance y de CA-05. | Documentar la decisión; actualizar el Alcance y dejar el valor configurable. |
+| Hora de préstamo 17:30. | Desviación del Alcance (17:00). | Documentar la decisión; actualizar RF-22; solo el presidente cambia el valor. |
+| Cuenta del presidente. | Si no existe o se desactiva, nadie puede cambiar la hora desde la app. | Crear la cuenta, marcarla con `ES_PRESIDENTE` y evitar que quede sin reemplazo. |
+| Modo solo lectura de aplicación. | No está impuesto por un rol de base de datos. | La API bloquea escrituras; los usuarios no reciben credenciales de PostgreSQL. Documentar el límite. |
+| Documentos por ruta. | Si la carpeta compartida no está disponible, el archivo se mueve o se elimina. | Usar ruta UNC, botón Verificar, estado `NO_ENCONTRADO` y actualización de ruta; no borrar el registro. |
 | Zona horaria. | Cálculos de fechas y atrasos. | Usar `America/Guayaquil` y `TIMESTAMPTZ`. |
 | Escáner de códigos. | Lectura de Code 128 / Code 39. | Confirmar modelo y modo teclado (HID). |
 | Servidor y red. | Despliegue. | Definir IP fija, nombre local y carpeta de respaldos. |
@@ -699,7 +767,7 @@ Para evitar conflictos:
 | CA-02 | Productos | Registro, edición, desactivación y código único. |
 | CA-03 | Préstamos | Préstamo y devolución con responsable, fecha, hora y disponibilidad. |
 | CA-04 | Bajas | Justificación e historial conservados. |
-| CA-05 | Bajas | Baja física solo dentro del plazo configurado y sin relaciones; bloqueo fuera de plazo. |
+| CA-05 | Bajas | Baja física solo dentro de las 48 horas configuradas y sin relaciones; bloqueo fuera de plazo. |
 | CA-06 | Alertas | Productos bajo stock mínimo. |
 | CA-07 | Indicadores | Consumo y compras por producto, área y período; exportación a Excel. |
 | CA-08 | Concurrencia / sesiones | Sin saldos negativos, duplicados ni sesiones simultáneas. |
@@ -717,3 +785,6 @@ Para evitar conflictos:
 - **Aprobación:** revisión de una operación creada por un Asistente por parte de un Administrador.
 - **Sesión única:** una cuenta no puede operar desde dos equipos a la vez.
 - **Snapshot:** copia de datos clave (código, nombre) que se conserva aunque el registro original se elimine.
+- **Presidente:** cuenta de Administrador marcada con `ES_PRESIDENTE`; puede cambiar la hora límite de préstamo. No es un rol de base de datos.
+- **Modo solo lectura:** bandera de aplicación (`SOLO_LECTURA`) que impide escrituras a una cuenta; no crea un rol de PostgreSQL.
+- **Ruta gestionada:** ruta relativa a una carpeta compartida; la app la resuelve, verifica y abre, pero no copia el archivo.

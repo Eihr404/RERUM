@@ -35,27 +35,26 @@
 |---|---|---|
 | Arquitectura | WPF + ASP.NET Core API + PostgreSQL, cliente-servidor en LAN. | Acta, Alcance, `ConversacionDivision.txt`. |
 | Roles | `r_admin` y `r_asistente`. | Script de base y decisión de la administración. |
-| Asistente | No crea productos, no da de baja, no gestiona usuarios/categorías/proveedores/compras/respaldos; sus operaciones requieren aprobación. | Decisión de la administración. |
-| Entradas de producto nuevo | Solo por compra. | Decisión de la administración. |
+| Asistente | No crea productos, **no compra**, no da de baja, no gestiona usuarios/categorías/proveedores/compras/respaldos; sus operaciones requieren aprobación. | Decisión de la administración. |
+| Reposición del Asistente | Ajuste directo de stock de un producto existente; **no es compra**; queda pendiente de aprobación. | Última instrucción del presidente. |
+| Entradas de producto nuevo | Solo por compra, registrada por un Administrador. | Decisión de la administración. |
 | Código canónico | Columna F del Excel. | Excel real. |
 | Códigos de barras | Code 128 para etiquetas nuevas; Code 39 histórico aceptado. | Decisión de la administración. |
 | Cantidad de activos | 1 por fila/código; 369 unidades. | Análisis del Excel. |
 | Imágenes | Se suben desde la app; ruta relativa en `PRODUCTO.IMAGEN`; placeholder si falta. | Decisión de la administración. |
+| Documentos | Solo rutas a una carpeta compartida; abrir, mostrar en carpeta, verificar y actualizar ruta. Sin subir archivos. | Decisión de la administración. |
 | Logo | SVG/PNG transparente entregado por la administración. | Decisión de la administración. |
 | Reportes | Exportación a Excel; sin PDF. | Declaración de Alcance. |
-| Baja física | 7 días calendario, configurable. | RF-09, RF-23, CA-05 y `EstructuraProyecto.txt`. |
-| Hora de préstamo | 17:00 por defecto. | RF-22 y `EstructuraProyecto.txt`. |
+| Baja física | 48 horas, configurable. | Decisión de la administración (reemplaza los 7 días del Alcance). |
+| Hora de préstamo | 17:30 por defecto, salvo fecha/hora distinta. Solo el presidente la cambia. | Decisión de la administración (reemplaza las 17:00). |
+| Respaldos | El nombre lleva fecha y hora al final: `respaldo001-DD-MM-YYYY-HH-MM.dump`. | Decisión de la administración. |
+| Rol Auditor | Solo dos roles de base de datos; “solo ver” es una bandera de aplicación (`SOLO_LECTURA`). | Decisión de la administración. |
 
 ### 2.2 Pendientes de confirmación
 
 | Tema | Estado | Qué falta |
 |---|---|---|
-| Baja física: 7 días vs. plazo menor mencionado | POR CONFIRMAR | La administración debe confirmar si mantiene 7 días o autoriza otro valor. |
-| Hora de préstamo: 17:00 vs. nota “5 administrativos 5 y 30” | POR CONFIRMAR | Aclarar si la nota cambia la hora o es otra regla. |
-| Reposición del Asistente | POR CONFIRMAR | Definir si es ajuste directo aprobado o compra aprobada. |
-| Archivos adjuntos y “Ruta Campos” | POR CONFIRMAR | Definir si se adjuntan archivos o solo se guardan rutas. |
-| “Aumentar hora en respaldos” | POR CONFIRMAR | Definir si es horario, frecuencia o retención. |
-| Rol Auditor | Descartado por la administración | Documentar la desviación del Alcance. |
+| Cuenta del presidente | PENDIENTE | Definir el usuario que tendrá `ES_PRESIDENTE=TRUE`. |
 | Credenciales de PostgreSQL | PENDIENTE | La administración o el equipo deben definir usuario/clave. |
 | Nombres reales de usuarios | PENDIENTE | La administración debe entregar nombres, cédulas y cargos. |
 | Logo definitivo | PENDIENTE | La administración debe entregar SVG/PNG transparente. |
@@ -93,7 +92,7 @@ Falta por hacer el paso X sobre ...
 
 - **Paso:** documentación base, previa al Paso 0.1.
 - **Qué se hizo:** se creó `docs/01_Contexto_Y_Arquitectura.md` con contexto, alcance, roles, reglas, arquitectura, modelo de datos, Excel, interfaz, división de trabajo, desviaciones, riesgos y criterios de aceptación.
-- **Verificación:** se corrigieron los valores de baja física y hora de préstamo para que coincidan con las fuentes escritas (7 días y 17:00). Las notas ambiguas quedaron marcadas **POR CONFIRMAR**.
+- **Verificación:** en ese momento se usaron los valores escritos (7 días y 17:00) y las notas ambiguas quedaron **POR CONFIRMAR**. La entrada del 2026-12-04 “Actualización de decisiones de la administración” reemplaza esos valores por 48 horas y 17:30.
 - **Commit:** `6255163` — `docs: contexto, alcance y arquitectura`.
 - **Falta por hacer el paso 0.1 sobre creación de la solución y los proyectos.**
 
@@ -129,6 +128,20 @@ Falta por hacer el paso X sobre ...
 - **Commit:** `f5c6ece` — `docs: guia de progreso`.
 - **Falta por hacer el paso 0.1 sobre creación de la solución y los proyectos.**
 
+#### 2026-12-04 — Actualización de decisiones de la administración
+
+- **Paso:** documentación base, previa al Paso 0.1.
+- **Qué se hizo:** se actualizaron los cinco documentos con las decisiones confirmadas:
+  - Hora límite de préstamo: **17:30** por defecto, salvo fecha/hora distinta; si no se devuelve, queda pendiente y luego atrasado. Solo la cuenta con `ES_PRESIDENTE` puede cambiarla.
+  - Baja física: **48 horas** en lugar de 7 días.
+  - El Asistente **no compra**; solo repone stock de productos existentes, con aprobación y sin crear compra.
+  - Documentos: **solo rutas** a una carpeta compartida, con abrir, mostrar en carpeta, verificar y actualizar ruta. Sin subir archivos.
+  - Respaldos: el nombre lleva fecha y hora al final; “aumentar hora” es solo el nombre, no la programación. Se usa `-` en vez de `:` por limitación de Windows.
+  - Solo dos roles de base de datos; el “solo ver” es una bandera de aplicación (`SOLO_LECTURA`), no un rol nuevo.
+- **Verificación:** se revisó que no quedaran valores contradictorios de 7 días o 17:00 en los documentos (salvo como referencia histórica del Alcance).
+- **Commit:** `PENDIENTE` — `docs: actualizar decisiones de la administracion`.
+- **Falta por hacer el paso 0.1 sobre creación de la solución y los proyectos.**
+
 ---
 
 ## 4. Próximos pasos
@@ -152,7 +165,7 @@ Falta por hacer el paso X sobre ...
 | 15 | 2.5 | Respaldos y restauración. | Pendiente. |
 | 16 | 2.6 | Apoyo en indicadores. | Pendiente. |
 
-**Siguiente acción concreta:** confirmar con la administración las decisiones pendientes de la sección 2.2 y autorizar el Paso 0.1. Mientras no se confirmen, no se implementan cambios en esas reglas.
+**Siguiente acción concreta:** definir la cuenta del presidente y las credenciales de PostgreSQL, y autorizar el Paso 0.1 (crear la solución y los proyectos). Las reglas funcionales principales ya están cerradas.
 
 ---
 
@@ -178,6 +191,7 @@ Falta por hacer el paso X sobre ...
 | `47cb11f` | `docs: guia de instalacion y desarrollo` | Local |
 | `22bf0a9` | `docs: seguridad, codificacion y estandarizacion` | Local |
 | `f5c6ece` | `docs: guia de progreso` | Local |
+| Pendiente | `docs: actualizar decisiones de la administracion` | Local |
 
 No se ha hecho push. La rama `develop` existe localmente; la rama de trabajo es `feature/base-documentacion`.
 
@@ -187,8 +201,9 @@ No se ha hecho push. La rama `develop` existe localmente; la rama de trabajo es 
 
 | Bloqueo | Impacto | Qué se necesita |
 |---|---|---|
-| Decisiones pendientes de la sección 2.2 | No se puede cerrar el modelo de datos definitivo. | Confirmación de la administración. |
+| Cuenta del presidente sin definir | No se puede probar el cambio de hora límite. | Definir el usuario y marcarlo con `ES_PRESIDENTE`. |
 | Script de base no ejecutable | No se puede crear la base desde cero. | Ejecutar el Paso 0.3. |
+| Carpeta compartida de documentos sin definir | No se pueden probar las rutas. | Definir la ruta UNC y permisos de lectura. |
 | Credenciales de PostgreSQL | No se puede conectar la API. | Definir usuario/clave local y del servidor. |
 | Nombres reales de usuarios | No se pueden cargar cuentas definitivas. | Datos de la administración. |
 | Logo definitivo | No se puede cerrar la interfaz. | SVG/PNG transparente. |

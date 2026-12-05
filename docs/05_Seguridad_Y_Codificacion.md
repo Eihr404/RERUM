@@ -29,8 +29,13 @@
 
 | Rol | Descripción | Restricciones |
 |---|---|---|
-| `r_admin` | Administrador. | Todo, incluidas aprobaciones, usuarios, respaldos e importación. |
-| `r_asistente` | Operación habitual. | Sin usuarios, sin bajas, sin creación de productos, sin categorías/áreas, sin proveedores, sin compras, sin respaldos, sin importación, sin auditoría. Sus operaciones quedan pendientes de aprobación. |
+| `r_admin` | Administrador. | Todo, incluidas aprobaciones, usuarios, respaldos e importación. Una sola cuenta puede marcarse `ES_PRESIDENTE` para cambiar la hora límite de préstamo. |
+| `r_asistente` | Operación habitual. | Sin usuarios, sin bajas, sin creación de productos, sin categorías/áreas, sin proveedores, **sin compras**, sin respaldos, sin importación, sin auditoría. Puede reponer stock de productos existentes y registrar préstamos/movimientos, siempre pendientes de aprobación. Puede tener `SOLO_LECTURA=TRUE`. |
+
+Además de los dos roles, existen dos banderas de **aplicación** (no son roles de base de datos):
+
+- `ES_PRESIDENTE`: solo esta cuenta de Administrador cambia `HORA_LIMITE_PRESTAMO`. Debe existir exactamente una.
+- `SOLO_LECTURA`: cuando está activa, la API rechaza toda escritura de esa cuenta y la interfaz oculta los botones de acción. Se usa para el “solo ver” del Alcance sin crear un tercer rol.
 
 ### 2.2 Roles de PostgreSQL
 
@@ -59,7 +64,7 @@ Reglas adicionales:
 - La API se conecta con un rol de login dedicado (`rerum_app`), no con un superusuario.
 - Los roles de grupo se asignan según la operación; no se comparten contraseñas.
 - El script de roles no contiene contraseñas reales.
-- Si en el futuro se aprueba un rol de solo lectura, se le concede únicamente `SELECT`.
+- No se crea un tercer rol de base de datos. El “solo ver” se implementa con la bandera de aplicación `SOLO_LECTURA`, validada en la API.
 
 ### 2.3 Verificación obligatoria en el servidor
 
@@ -168,25 +173,35 @@ Reglas:
 
 ---
 
-## 7. Archivos, imágenes y adjuntos
+## 7. Archivos, imágenes y documentos por ruta
 
-Si se confirma la funcionalidad de adjuntos (sección 18):
+### 7.1 Imágenes de producto
+
+Son el único archivo que se **sube** al servidor:
 
 - Guardar fuera de la carpeta pública del servidor.
 - Nombre generado por el servidor (UUID), no el nombre original.
 - Guardar el nombre original solo como metadato.
 - Validar extensión **y** contenido real (magic bytes).
-- Permitidos: PDF, PNG, JPG/JPEG, WEBP.
+- Permitidos: PNG, JPG/JPEG, WEBP.
 - Tamaño máximo configurable; rechazar archivos mayores.
-- No permitir ejecutables, scripts ni archivos comprimidos.
 - No ejecutar ni interpretar el archivo subido.
-- Validar que la ruta final esté dentro de la carpeta permitida (evitar `..`).
-- Limitar el tipo MIME declarado y verificar el real.
-- Registrar quién sube, cuándo y a qué operación pertenece.
-- Servir los archivos con autenticación y autorización, no por URL pública.
-- Analizar malware si la administración lo requiere; como mínimo, no ejecutar.
+- Servir con autenticación y autorización, no por URL pública.
+- Redimensionado opcional para no guardar fotos gigantes.
 
-Para imágenes de producto: mismas reglas, con límite de tamaño y redimensionado opcional.
+### 7.2 Documentos de movimientos y préstamos (solo ruta)
+
+La administración decidió **no subir ni copiar** estos archivos: solo se guarda una ruta a una carpeta compartida.
+
+- La raíz se configura con una ruta **UNC** (por ejemplo `\\SERVIDOR\RERUM\Documentos`), nunca una letra de unidad (`Z:`).
+- En la base se guarda una **ruta relativa**; la app la resuelve contra la raíz configurada.
+- Antes de abrir, verificar que el archivo exista. Si no existe, mostrar “Archivo no encontrado”, marcar `ESTADO_ARCHIVO='NO_ENCONTRADO'` y ofrecer actualizar la ruta.
+- Si el archivo se mueve o se elimina, **no se borra el registro**; se conserva el historial de la operación.
+- Validar que la ruta resuelta esté dentro de la raíz configurada. Rechazar `..`, rutas absolutas arbitrarias, URLs y rutas de red distintas.
+- Solo abrir extensiones seguras: PDF, PNG, JPG/JPEG, WEBP, DOC/DOCX, XLS/XLSX. No abrir ejecutables, scripts, accesos directos (`.lnk`) ni archivos comprimidos.
+- Las acciones “Abrir archivo” y “Mostrar en carpeta” usan APIs del sistema con la ruta validada; no se ejecuta el archivo como programa.
+- Si la carpeta compartida no está disponible, informar y no bloquear el resto del sistema.
+- Registrar quién registra o cambia la ruta y cuándo.
 
 ---
 
@@ -219,7 +234,8 @@ Para imágenes de producto: mismas reglas, con límite de tamaño y redimensiona
 ## 10. Respaldos y restauración
 
 - Respaldo con `pg_dump` en formato custom.
-- Nombre con fecha y hora: `rerum_YYYY-MM-DD_HH-mm-ss.dump`.
+- Nombre con fecha y hora al final: `respaldo<NNN>-DD-MM-YYYY-HH-MM.dump` (por ejemplo `respaldo001-04-12-2026-22-15.dump`).
+- En Windows no se puede usar `:` en el nombre; la hora se escribe con guion (`22-15`). “Aumentar hora” es solo el nombre, no la programación.
 - Carpeta separada del disco de datos si es posible.
 - Verificar el respaldo con `pg_restore --list`.
 - Probar la restauración en una base de prueba.
@@ -359,9 +375,9 @@ Reglas:
 - Fechas con hora: `TIMESTAMPTZ` en base y `DateTimeOffset` en C#.
 - Fechas sin hora: `DATE` y `DateOnly`.
 - Zona de presentación: `America/Guayaquil`.
-- Formato de intercambio: ISO 8601 (`2026-12-04T17:00:00-05:00`).
+- Formato de intercambio: ISO 8601 (`2026-12-04T17:30:00-05:00`).
 - No usar formatos ambiguos como `04/12/2026` en la API.
-- La hora límite de préstamo es 17:00, salvo confirmación de otro valor.
+- La hora límite de préstamo es **17:30** por defecto, salvo que se registre otra fecha/hora. Se lee de `CONFIGURACION.HORA_LIMITE_PRESTAMO`; solo `ES_PRESIDENTE` la cambia.
 
 ### 14.5 JSON y enums
 
@@ -400,8 +416,8 @@ Reglas:
 - ASCII, sin acentos ni `ñ`.
 - Sin espacios; usar guion bajo o guion.
 - Patrón: `modulo_descripcion_version.ext`.
-- Ejemplos: `prestamos_acta_2026-12-04.pdf`, `rerum_2026-12-04_22-30-00.dump`.
-- El nombre original del adjunto se guarda como metadato, no como nombre físico.
+- Ejemplos: `prestamos_acta_2026-12-04.pdf`, `respaldo001-04-12-2026-22-15.dump`.
+- En documentos por ruta, el archivo conserva su nombre real en la carpeta compartida; la base guarda el nombre visible y la ruta relativa.
 
 ---
 
@@ -500,11 +516,11 @@ Reglas:
 
 | Tema | Estado | Qué falta |
 |---|---|---|
-| Adjuntos en movimientos y préstamos | POR CONFIRMAR | Si se implementan archivos o solo rutas. |
+| Documentos en movimientos y préstamos | Resuelto: solo rutas | Usar ruta UNC, verificar existencia y permitir actualizar la ruta. |
 | Cifrado de respaldos | POR CONFIRMAR | Si se almacenan fuera del servidor. |
 | HTTPS en la LAN | POR CONFIRMAR | Certificado local y configuración. |
-| Rol Auditor de solo lectura | Descartado por la administración | Documentar la desviación. |
-| Plazo de baja física | 7 días por fuente escrita | Confirmar si la administración mantiene o cambia el valor. |
-| Hora de préstamo | 17:00 por fuente escrita | Aclarar la nota “5 administrativos 5 y 30”. |
+| Rol Auditor de solo lectura | Resuelto: sin tercer rol | Bandera de aplicación `SOLO_LECTURA`, validada en la API. |
+| Plazo de baja física | Resuelto: 48 horas | Configurable con `BAJA_FISICA_HORAS`; actualizar el Alcance y CA-05. |
+| Hora de préstamo | Resuelto: 17:30 | Configurable solo por `ES_PRESIDENTE`; actualizar RF-22. |
 | Retención de respaldos | POR CONFIRMAR | Días o número de copias. |
-| Análisis de malware en adjuntos | POR CONFIRMAR | Herramienta o proceso. |
+| Análisis de malware en documentos compartidos | POR CONFIRMAR | Solo se abren extensiones seguras; no se ejecutan. |

@@ -196,15 +196,19 @@ El cliente debe apuntar a la URL de la API configurada. No se conecta directo a 
 | `Api:BaseUrl` | `https://inventario.local:5001` | Cliente | URL de la API. |
 | `Auth:TokenHoras` | `8` | Sí | Expiración de sesión. |
 | `Auth:InactividadMinutos` | `30` | Sí | Cierre por inactividad. |
-| `BajaFisica:Dias` | `7` | Sí | Plazo de baja física; `0` la desactiva. |
+| `BajaFisica:Horas` | `48` | Sí | Plazo de baja física; `0` la desactiva. |
+| `Prestamos:HoraLimite` | `17:30` | Sí | Valor inicial; en ejecución se lee de `CONFIGURACION` y solo el presidente lo cambia. |
 | `ZonaHoraria` | `America/Guayaquil` | Sí | Cálculos de fechas y atrasos. |
 | `Archivos:Imagenes` | `C:\Rerum\imagenes` | Sí | Carpeta de imágenes de producto. |
-| `Archivos:Documentos` | `C:\Rerum\documentos` | Sí | Carpeta de adjuntos. |
+| `Archivos:Documentos` | `\\SERVIDOR\RERUM\Documentos` | Sí | Raíz UNC de la carpeta compartida; la base guarda rutas relativas. |
 | `Respaldos:Carpeta` | `D:\Rerum\respaldos` | Sí | Preferible en otro disco. |
+| `Respaldos:Prefijo` | `respaldo` | Sí | El nombre final es `respaldo001-DD-MM-YYYY-HH-MM.dump`. |
 | `Respaldos:RetencionDias` | `30` | No | Retención propuesta. |
 | `Importacion:Hoja` | `Inventario Fisico (2)` | Sí | Hoja del Excel real. |
 
 Las carpetas deben existir o crearse al iniciar, con permisos solo para la cuenta del servicio.
+
+La carpeta de documentos debe ser accesible desde los equipos cliente por UNC. No usar letras de unidad (`Z:`) porque cada equipo puede mapearlas distinto. La aplicación resuelve la ruta relativa contra `Archivos:Documentos` y verifica que el archivo exista antes de abrirlo.
 
 ---
 
@@ -271,16 +275,20 @@ Reglas de desarrollo:
 Generar:
 
 ```powershell
-$fecha = Get-Date -Format "yyyy-MM-dd_HH-mm-ss"
+$numero = "001"  # en producción se toma del consecutivo de RESPALDO
+$fecha = Get-Date -Format "dd-MM-yyyy-HH-mm"
+$nombre = "respaldo$numero-$fecha.dump"
 pg_dump -h localhost -p 5432 -U rerum_app -d rerum `
-  -F c -f "respaldos\rerum_$fecha.dump"
+  -F c -f "respaldos\$nombre"
 ```
 
 Verificar:
 
 ```powershell
-pg_restore --list "respaldos\rerum_2026-12-04_22-30-00.dump"
+pg_restore --list "respaldos\respaldo001-04-12-2026-22-15.dump"
 ```
+
+> En Windows no se puede usar `:` en el nombre del archivo. Por eso la hora se escribe `22-15` y no `22:15`. “Aumentar hora” significa agregar la hora al nombre; no cambia la frecuencia ni la programación del respaldo.
 
 Restaurar en una base de prueba, nunca sobre la base de trabajo:
 
