@@ -126,7 +126,7 @@ Falta por hacer el paso X sobre ...
 - **Paso:** documentación base, previa al Paso 0.1.
 - **Qué se hizo:** se creó este documento con el estado real, decisiones cerradas y pendientes, bitácora y siguientes pasos.
 - **Verificación:** los commits anteriores existen en la rama local y el árbol queda limpio al cerrar.
-- **Commit:** `PENDIENTE_DE_REGISTRAR` — `docs: guia de progreso`.
+- **Commit:** `f5c6ece` — `docs: guia de progreso`.
 - **Falta por hacer el paso 0.1 sobre creación de la solución y los proyectos.**
 
 ---
@@ -177,7 +177,7 @@ Falta por hacer el paso X sobre ...
 | `ccfde22` | `docs: plan de implementacion por fases` | Local |
 | `47cb11f` | `docs: guia de instalacion y desarrollo` | Local |
 | `22bf0a9` | `docs: seguridad, codificacion y estandarizacion` | Local |
-| Pendiente | `docs: guia de progreso` | Local |
+| `f5c6ece` | `docs: guia de progreso` | Local |
 
 No se ha hecho push. La rama `develop` existe localmente; la rama de trabajo es `feature/base-documentacion`.
 
