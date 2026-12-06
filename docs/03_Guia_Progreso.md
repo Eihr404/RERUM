@@ -16,11 +16,12 @@
 | Área | Estado | Observación |
 |---|---|---|
 | Documentos base | Terminados en borrador | 5 documentos creados y commiteados localmente. |
-| Solución .NET | Estructura base creada | Pasos 0.1 a 1.1 completados; compila y pasa pruebas. |
+| Solución .NET | Estructura base creada | Pasos 0.1 a 1.2 completados; compila y pasa pruebas. |
 | Base de datos | Regularizada, con datos iniciales | `01_schema.sql` a `05_usuarios.sql`; 27 tablas, 21 áreas, 369 productos y 2 cuentas iniciales. |
+| Persistencia | Mapeada y probada | Migración EF Core equivalente al esquema, repositorios, unidad de trabajo y auditoría automática. |
 | API | Configuración base lista | Logging JSON, `ProblemDetails`, health check y carpetas; los módulos empiezan en el Paso 1. |
 | Cliente WPF | No iniciado | Depende de los módulos del Paso 1. |
-| Pruebas | Dominio cubierto | 29 pruebas unitarias de las reglas y 1 prueba de plantilla de integración; pasan. |
+| Pruebas | Dominio y persistencia cubiertos | 29 pruebas unitarias y 6 de integración con PostgreSQL; pasan. |
 | Módulos de Persona B | No iniciados | Autenticación, préstamos, bajas, importación y respaldos. |
 | Módulos de Persona A | No iniciados | Productos, inventario, proveedores, compras y alertas. |
 | Push / PR | No realizado | Solo hay commits locales; no se publica hasta cerrar un módulo completo. |
@@ -191,6 +192,14 @@ Falta por hacer el paso X sobre ...
 - **Commit:** `b979a6f` — `feat(domain): entidades, enums y reglas base`.
 - **Falta por hacer el paso 1.2 sobre persistencia con EF Core, mapeos, migraciones y repositorios.**
 
+#### 2026-12-06 — Paso 1.2: persistencia con EF Core
+
+- **Paso:** 1.2 — `RerumDbContext`, mapeos por entidad, migración inicial, repositorios, unidad de trabajo y auditoría automática.
+- **Qué se hizo:** se agregaron `Microsoft.EntityFrameworkCore` y `Microsoft.EntityFrameworkCore.Design` 10.0.15 y `Npgsql.EntityFrameworkCore.PostgreSQL` 10.0.4. Se creó `RerumDbContext` con los 27 `DbSet`, convenciones de UTC para `TIMESTAMPTZ`, `DATE` para las fechas sin hora y supresión de índices automáticos de claves foráneas para reproducir exactamente el esquema aprobado. Se agregaron las 9 configuraciones por entidad (`Persistence/Configurations`) con tablas, columnas, tipos, `CHECK`, `UNIQUE`, índices, claves foráneas y valores por defecto. Se generó la migración inicial `20261206013632_Inicial`, se implementaron los repositorios por agregado, `UnidadDeTrabajo` con transacciones y `InterceptorAuditoria`, que registra altas, cambios y bajas en `AUDITORIA` y oculta contraseñas y tokens con `[OCULTO]`. La inyección de dependencias queda en `AgregarPersistencia`. Se reemplazó la prueba de plantilla por 6 pruebas de integración que crean una base temporal desde `RERUM_TEST_CONNECTION`.
+- **Verificación:** la migración se comparó contra `database/01_schema.sql` en una base limpia de PostgreSQL 17: 27 tablas, 72 índices (sin contar `__EFMigrationsHistory`), 13 restricciones `UNIQUE` y `producto.tipo` sin valor por defecto. Las 6 pruebas de integración cubren forma del esquema, idempotencia de la migración, CRUD y búsqueda de productos, préstamos atrasados y documentos por ruta, auditoría con datos ocultos y reversión de transacciones. `dotnet build Rerum.sln` compila con 0 advertencias y 0 errores; `dotnet format Rerum.sln --verify-no-changes` pasa; `dotnet test Rerum.sln` ejecuta 29 pruebas unitarias y 6 de integración, todas correctas. Las pruebas de integración se omiten cuando no existe `RERUM_TEST_CONNECTION`.
+- **Commit:** `9a3e167` — `feat(infra): DbContext, mapeos y repositorios`.
+- **Falta por hacer el paso 1.3 sobre autenticación con hash de contraseñas, sesión única y cambio de contraseña.**
+
 ---
 
 ## 4. Próximos pasos
@@ -203,7 +212,7 @@ Falta por hacer el paso X sobre ...
 | 4 | 0.4 | Configurar la API, logging, health check y carpetas. | Completado (`36f97ec`). |
 | 5 | 0.5 | Cargar catálogos, áreas, administrador inicial y 369 productos. | Completado (`8e27c05`). |
 | 6 | 1.1 | Dominio, contratos y reglas. | Completado (`b979a6f`). |
-| 7 | 1.2 | Persistencia con EF Core y migraciones. | Pendiente. |
+| 7 | 1.2 | Persistencia con EF Core y migraciones. | Completado (`9a3e167`). |
 | 8 | 1.3 | Autenticación y sesión única. | Pendiente. |
 | 9 | 1.4 | Autorización y aprobaciones. | Pendiente. |
 | 10 | 1.5 | Auditoría y manejo de errores. | Pendiente. |
@@ -214,7 +223,7 @@ Falta por hacer el paso X sobre ...
 | 15 | 2.5 | Respaldos y restauración. | Pendiente. |
 | 16 | 2.6 | Apoyo en indicadores. | Pendiente. |
 
-**Siguiente acción concreta:** ejecutar el Paso 1.2 (persistencia con EF Core, mapeos, migraciones y repositorios). El dominio, los contratos y las reglas ya están cerrados y probados. Para conectarse a una base real se necesitan las credenciales locales de PostgreSQL; para la cuenta presidencial definitiva, los datos reales de la administración.
+**Siguiente acción concreta:** ejecutar el Paso 1.3 (autenticación con hash de contraseñas, login, sesión única y cambio de contraseña). La persistencia, el dominio y las reglas ya están cerrados y probados. Para conectarse a una base real se necesitan las credenciales locales de PostgreSQL; para la cuenta presidencial definitiva, los datos reales de la administración.
 
 ---
 
@@ -248,6 +257,7 @@ Falta por hacer el paso X sobre ...
 | `36f97ec` | `chore(api): configuracion base, logging y health check` | Local |
 | `8e27c05` | `db(seed): catalogos, areas, productos y usuarios iniciales` | Local |
 | `b979a6f` | `feat(domain): entidades, enums y reglas base` | Local |
+| `9a3e167` | `feat(infra): DbContext, mapeos y repositorios` | Local |
 
 No se ha hecho push. La rama `develop` existe localmente; la rama de trabajo es `feature/base-documentacion`.
 

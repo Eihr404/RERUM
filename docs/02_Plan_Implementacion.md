@@ -150,14 +150,14 @@ Un paso se considera terminado cuando:
 
 ### Paso 1.2 — Persistencia
 
-- [ ] Configurar `RerumDbContext` con Npgsql.
-- [ ] Crear una configuración por entidad en `Persistence/Configurations`.
-- [ ] Mapear tablas, columnas, tipos, checks, índices y FKs.
-- [ ] Configurar `TIMESTAMPTZ` y `DATE` correctamente.
-- [ ] Configurar identity/secuencias.
-- [ ] Crear la primera migración y probarla contra una base limpia.
-- [ ] Implementar repositorios y `UnitOfWork`.
-- [ ] Configurar auditoría automática (interceptor o servicio) para operaciones sensibles.
+- [x] Configurar `RerumDbContext` con Npgsql.
+- [x] Crear una configuración por entidad en `Persistence/Configurations`.
+- [x] Mapear tablas, columnas, tipos, checks, índices y FKs.
+- [x] Configurar `TIMESTAMPTZ` y `DATE` correctamente.
+- [x] Configurar identity/secuencias.
+- [x] Crear la primera migración y probarla contra una base limpia.
+- [x] Implementar repositorios y `UnitOfWork`.
+- [x] Configurar auditoría automática (interceptor o servicio) para operaciones sensibles.
 
 **Commit:** `feat(infra): DbContext, mapeos y repositorios`
 

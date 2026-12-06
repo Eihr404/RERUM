@@ -258,16 +258,23 @@ La carpeta de documentos debe ser accesible desde los equipos cliente por UNC. N
 
 ### 5.2 Migraciones de EF Core
 
-Cuando el modelo esté mapeado:
+El proyecto `Rerum.Infrastructure` ya incluye la migración inicial `20261206013632_Inicial`, que reproduce `database/01_schema.sql`. La herramienta `dotnet-ef` está declarada como herramienta local en `.config/dotnet-tools.json` (10.0.15); restaurarla con `dotnet tool restore`.
+
+La fábrica de diseño (`RerumDbContextFactory`) toma la cadena de conexión de la variable `RERUM_CONNECTION`; si no existe, usa una cadena local de respaldo. Nunca se guarda una contraseña en el repositorio.
 
 ```powershell
-dotnet ef migrations add NombreDescritivo `
-  --project src/Rerum.Infrastructure `
-  --startup-project src/Rerum.Server
+$env:RERUM_CONNECTION = "Host=127.0.0.1;Port=5432;Database=rerum;Username=postgres;Password=..."
 
+# Aplicar la migración existente
 dotnet ef database update `
   --project src/Rerum.Infrastructure `
-  --startup-project src/Rerum.Server
+  --startup-project src/Rerum.Infrastructure
+
+# Crear una migración nueva cuando cambie el modelo
+dotnet ef migrations add NombreDescritivo `
+  --project src/Rerum.Infrastructure `
+  --startup-project src/Rerum.Infrastructure `
+  --output-dir Persistence/Migrations
 ```
 
 Reglas:
@@ -276,8 +283,20 @@ Reglas:
 - No editar migraciones ya aplicadas en otra máquina.
 - Probar siempre contra una base limpia.
 - Revisar el SQL generado antes de aplicarlo en el servidor.
+- Si cambia el mapeo, regenerar la migración inicial en lugar de editarla a mano.
 
-### 5.3 Codificación de la base
+### 5.3 Pruebas de integración con PostgreSQL
+
+Las pruebas de `Rerum.IntegrationTests` crean una base temporal, aplican la migración y la eliminan al terminar. Requieren una base de mantenimiento accesible en la variable `RERUM_TEST_CONNECTION`; si la variable no existe, las pruebas de persistencia se omiten.
+
+```powershell
+$env:RERUM_TEST_CONNECTION = "Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres;Password=..."
+dotnet test Rerum.sln
+```
+
+Las pruebas cubren la forma del esquema, la idempotencia de la migración, repositorios, unidad de trabajo, auditoría con datos ocultos y consultas de préstamos atrasados.
+
+### 5.4 Codificación de la base
 
 - Base de datos `UTF8`.
 - `client_encoding = 'UTF8'`.
