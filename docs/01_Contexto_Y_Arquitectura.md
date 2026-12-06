@@ -2,11 +2,11 @@
 
 **Proyecto:** RERUM — Sistema de inventario del Conjunto Habitacional Dos Hemisferios  
 **Repositorio:** `https://github.com/Eihr404/RERUM.git`  
-**Rama de trabajo:** `feature/base-documentacion` (desde `develop`)  
+**Rama de trabajo:** `feature/base-transversal` (paso 1.2.1)
 **Versión del documento:** 1.0 — borrador para revisión  
 **Fecha:** 2026-12-04
 
-> Este documento no contiene código de aplicación. Describe el contexto, las reglas de negocio confirmadas, la arquitectura, el modelo de datos y la división de trabajo. Las decisiones marcadas **CONFIRMADO** provienen de la conversación con la administración y de los documentos del proyecto. Las marcadas **POR CONFIRMAR** siguen abiertas y no deben implementarse por suposición.
+> Este documento no contiene código de aplicación. Describe el contexto, las reglas de negocio confirmadas, la arquitectura, el modelo de datos y la organización del desarrollo. Las decisiones marcadas **CONFIRMADO** provienen de la conversación con la administración y de los documentos del proyecto. Las marcadas **POR CONFIRMAR** siguen abiertas y no deben implementarse por suposición.
 
 ---
 
@@ -661,34 +661,9 @@ Cada pantalla debe respetar el rol: el Asistente no ve compras, categorías/áre
 
 ---
 
-## 9. División de trabajo
+## 9. Organización del desarrollo
 
-La conversación de división propone que cada persona haga módulos completos de punta a punta (aplicación, servidor y escritorio) para reducir choques de archivos. La persona usuaria de este repositorio es **Persona B**.
-
-### 9.1 Asignación
-
-| Persona A | Persona B |
-|---|---|
-| Productos | Autenticación y usuarios |
-| Inventario | Préstamos y devoluciones |
-| Proveedores | Bajas |
-| Compras | Importación Excel |
-| Alertas | Respaldos y restauración |
-| Apoyo en indicadores | Apoyo en indicadores |
-
-**Compartido al final:** indicadores, integración, pruebas de aceptación, instalador, manuales y documentación de seguridad.
-
-### 9.2 Orden recomendado para Persona B
-
-1. Autenticación, usuarios, roles, sesión única y auditoría.
-2. Base transversal de aprobaciones.
-3. Préstamos y devoluciones.
-4. Bajas.
-5. Importación Excel.
-6. Respaldos y restauración.
-7. Apoyo en indicadores e integración.
-
-La dependencia principal es que Productos (A) debe existir para probar préstamos, bajas e importación. Mientras tanto, B puede usar datos semilla y contratos acordados.
+Un solo desarrollador es responsable de los módulos completos, desde la persistencia hasta API, WPF y pruebas. Seguir la secuencia del [plan](02_Plan_Implementacion.md). La base transversal precede a los módulos funcionales. Catálogos, productos y proveedores habilitan compras e inventario. Préstamos y bajas reutilizan productos, trabajadores, permisos, auditoría y aprobaciones.
 
 ### 9.3 Contratos compartidos
 
@@ -707,14 +682,14 @@ Para evitar conflictos:
 - `DbContext`: configuraciones por entidad en archivos separados.
 - `Program.cs`: cada módulo registra sus servicios en un método propio (`AddInventario()`, `AddPrestamos()`, etc.).
 - Menú principal: cada módulo agrega su entrada en un archivo de configuración de navegación.
-- No editar el mismo archivo de migración al mismo tiempo; coordinar.
+- Conservar las migraciones aplicadas y crear cambios incrementales.
 
 ### 9.5 Git
 
-- Rama estable: `develop`.
+- Rama estable: `main`. Comprobar la rama autorizada antes de editar.
 - Ramas de trabajo: `feature/<modulo>` y `fix/<tema>`.
 - Commits locales frecuentes, incluso sin push, para permitir rollback.
-- Push, PR y merge solo cuando un módulo completo esté terminado y probado.
+- Commit, push y merge requieren autorización.
 - Mensajes de commit en formato claro: `feat(prestamos): ...`, `fix(bajas): ...`, `docs: ...`, `test: ...`.
 
 ---

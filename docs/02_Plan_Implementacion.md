@@ -4,15 +4,15 @@
 **Documento:** Plan de implementación  
 **Versión:** 1.0 — borrador para revisión  
 **Fecha:** 2026-12-04  
-**Alcance:** Persona B (autenticación/usuarios, préstamos, bajas, importación, respaldos) y dependencias con Persona A.
+**Alcance:** sistema completo a cargo de un solo desarrollador.
 
-> Este plan es una guía de ejecución. No se escribe código de aplicación hasta que la administración apruebe los documentos base. Cada paso debe terminar con pruebas, documentación breve y un commit local.
+> Este plan es una guía de ejecución. No se escribe código de aplicación hasta que la administración apruebe los documentos base. Cada paso debe terminar con pruebas y documentación breve. El commit se realiza cuando esté autorizado.
 
 ---
 
 ## 1. Principios de trabajo
 
-1. **Un paso, un commit.** Cada paso del plan se cierra con un commit local descriptivo.
+1. **Un paso, un commit.** Cada paso del plan prepara un commit local descriptivo para su autorización.
 2. **No avanzar con errores abiertos.** Si una prueba falla, se corrige antes de seguir.
 3. **No suponer reglas.** Cualquier duda funcional se consulta y se documenta.
 4. **Módulos completos.** Cada módulo incluye base de datos, dominio, aplicación, API, WPF y pruebas.
@@ -34,7 +34,7 @@ Un paso se considera terminado cuando:
 - [ ] La operación sensible genera auditoría.
 - [ ] No hay secretos, credenciales ni datos de demostración en el código.
 - [ ] La documentación y la guía de progreso se actualizaron.
-- [ ] Existe un commit local con mensaje claro.
+- [ ] Se preparó un mensaje de commit claro y se registró el commit si fue autorizado.
 
 ---
 
@@ -44,14 +44,14 @@ Un paso se considera terminado cuando:
 |---|---|---|
 | 0 | Preparación del repositorio, solución, base de datos y convenciones. | Proyecto compilable y base regularizada. |
 | 1 | Base transversal: dominio, contratos, infraestructura, autenticación, sesión, auditoría, aprobaciones. | Plataforma mínima segura. |
-| 2 | Módulos de Persona B. | Autenticación/usuarios, préstamos, bajas, importación y respaldos completos. |
-| 3 | Módulos de Persona A. | Productos, inventario, proveedores, compras y alertas. |
+| 2 | Módulos funcionales. | Operación y administración de inventario. |
+| 3 | Indicadores y reportes. | Dashboard, indicadores y exportación a Excel. |
 | 4 | Indicadores, integración y pruebas de aceptación. | Sistema completo y probado. |
 | 5 | Instalador, manuales y entrega. | Entrega instalable y documentada. |
 
 ---
 
-## 4. Fase 0 — Preparación
+## 4. Fase 0 — Preparación completada
 
 ### Paso 0.1 — Crear la solución y los proyectos
 
@@ -161,6 +161,11 @@ Un paso se considera terminado cuando:
 
 **Commit:** `feat(infra): DbContext, mapeos y repositorios`
 
+### Paso 1.2.1 — Consolidación técnica y documental
+
+- [x] Crear instrucciones permanentes en `AGENTS.md` y consolidar el plan individual.
+- [x] Registrar pendientes técnicos y funcionales y documentar la comparación de la línea base de EF Core en solo lectura.
+
 ### Paso 1.3 — Autenticación y sesión única
 
 - [ ] Implementar hash de contraseñas con un algoritmo recomendado (Argon2id o PBKDF2 con iteraciones adecuadas).
@@ -207,7 +212,7 @@ Un paso se considera terminado cuando:
 
 ---
 
-## 6. Fase 2 — Módulos de Persona B
+## 6. Fase 2 — Módulos funcionales
 
 ### Paso 2.1 — Usuarios
 
@@ -225,7 +230,53 @@ Un paso se considera terminado cuando:
 
 **Commit:** `feat(usuarios): CRUD y reglas de cuentas`
 
-### Paso 2.2 — Base de préstamos
+### Paso 2.2 — Catálogos, áreas y trabajadores
+
+- [ ] Implementar catálogos, áreas y gestión de trabajadores con los contratos y permisos existentes.
+- [ ] Verificar filtros y consultas para productos, proveedores, movimientos y préstamos.
+
+### Paso 2.3 — Productos y códigos de barras
+
+- [ ] CRUD de productos.
+- [ ] Código interno y códigos de proveedor.
+- [ ] Imagen.
+- [ ] Tipo consumible/activo.
+- [ ] Estado operativo y estado de disponibilidad.
+- [ ] Categoría/área.
+- [ ] Fechas de adquisición, fabricación y caducidad.
+- [ ] Filtros por nombre, código, área, tipo y estado.
+- [ ] Solo Administrador crea/edita.
+- [ ] Vincular el alta de productos nuevos con compras y comprobar la búsqueda por código interno y de proveedor.
+
+### Paso 2.4 — Proveedores
+
+- [ ] CRUD.
+- [ ] Código único.
+- [ ] Área/rubro.
+- [ ] Lead time opcional.
+- [ ] Filtros.
+
+### Paso 2.5 — Compras
+
+- [ ] Registrar compra con proveedor, fecha, monto y detalles. **Solo Administrador.**
+- [ ] El Asistente no ve el módulo ni puede crear compras.
+- [ ] Estado `PENDIENTE/APROBADA/RECHAZADA/ANULADA`.
+- [ ] Aprobación.
+- [ ] Al aprobar, ingresar stock y actualizar costo si corresponde.
+- [ ] Documentos por ruta (abrir, mostrar, verificar, actualizar).
+- [ ] Filtros.
+
+### Paso 2.6 — Inventario y movimientos
+
+- [ ] Registrar salida de consumibles con detalle y cantidad.
+- [ ] Validar stock.
+- [ ] Aprobar/rechazar movimientos del Asistente.
+- [ ] Reposición de stock de productos existentes (escaneo o manual), con aprobación.
+- [ ] La reposición es un ajuste de stock: **no crea compra** y no permite crear productos.
+- [ ] Historial y filtros.
+- [ ] Documentos por ruta (abrir, mostrar, verificar, actualizar).
+
+### Paso 2.7 — Préstamos y devoluciones
 
 **Objetivo:** registrar préstamos de activos, aprobarlos y devolverlos.
 
@@ -246,7 +297,7 @@ Un paso se considera terminado cuando:
 
 **Commit:** `feat(prestamos): registro, aprobación, devolución y rutas de documentos`
 
-### Paso 2.3 — Bajas
+### Paso 2.8 — Bajas
 
 **Objetivo:** dar de baja activos con justificación y control.
 
@@ -267,7 +318,7 @@ Un paso se considera terminado cuando:
 
 **Commit:** `feat(bajas): baja física/lógica, aprobación e historial`
 
-### Paso 2.4 — Importación desde Excel
+### Paso 2.9 — Importación desde Excel
 
 **Objetivo:** importar el inventario real y, más adelante, plantillas de terceros.
 
@@ -289,7 +340,14 @@ Un paso se considera terminado cuando:
 
 **Commit:** `feat(importacion): lectura, validación e importación transaccional`
 
-### Paso 2.5 — Respaldos y restauración
+### Paso 2.10 — Alertas
+
+- [ ] Productos bajo stock mínimo.
+- [ ] Panel de alertas.
+- [ ] Uso opcional de lead time.
+- [ ] Filtros por área y tipo.
+
+### Paso 2.11 — Respaldos y restauración
 
 **Objetivo:** generar, listar, verificar y restaurar respaldos.
 
@@ -308,67 +366,18 @@ Un paso se considera terminado cuando:
 
 **Commit:** `feat(respaldos): generación, verificación y restauración`
 
-### Paso 2.6 — Apoyo en indicadores
+---
 
+## 7. Fase 3 — Indicadores y reportes
+
+- [ ] Dashboard general.
+- [ ] Indicadores de consumo, compras e inventario.
 - [ ] Consultas de consumo por producto, área y período.
 - [ ] Exportación a Excel.
 - [ ] Filtros y vistas guardadas.
 - [ ] Pruebas de totales y filtros.
 
 **Commit:** `feat(indicadores): consultas y exportación Excel`
-
----
-
-## 7. Fase 3 — Módulos de Persona A (referencia e integración)
-
-Estos módulos los implementa Persona A, pero Persona B depende de ellos para probar préstamos, bajas e importación. Se documentan para acordar contratos.
-
-### Paso 3.1 — Productos
-
-- [ ] CRUD de productos.
-- [ ] Código interno y códigos de proveedor.
-- [ ] Imagen.
-- [ ] Tipo consumible/activo.
-- [ ] Estado operativo y estado de disponibilidad.
-- [ ] Categoría/área.
-- [ ] Fechas de adquisición, fabricación y caducidad.
-- [ ] Filtros por nombre, código, área, tipo y estado.
-- [ ] Solo Administrador crea/edita.
-
-### Paso 3.2 — Inventario y movimientos
-
-- [ ] Registrar salida de consumibles con detalle y cantidad.
-- [ ] Validar stock.
-- [ ] Aprobar/rechazar movimientos del Asistente.
-- [ ] Reposición de stock de productos existentes (escaneo o manual), con aprobación.
-- [ ] La reposición es un ajuste de stock: **no crea compra** y no permite crear productos.
-- [ ] Historial y filtros.
-- [ ] Documentos por ruta (abrir, mostrar, verificar, actualizar).
-
-### Paso 3.3 — Proveedores
-
-- [ ] CRUD.
-- [ ] Código único.
-- [ ] Área/rubro.
-- [ ] Lead time opcional.
-- [ ] Filtros.
-
-### Paso 3.4 — Compras
-
-- [ ] Registrar compra con proveedor, fecha, monto y detalles. **Solo Administrador.**
-- [ ] El Asistente no ve el módulo ni puede crear compras.
-- [ ] Estado `PENDIENTE/APROBADA/RECHAZADA/ANULADA`.
-- [ ] Aprobación.
-- [ ] Al aprobar, ingresar stock y actualizar costo si corresponde.
-- [ ] Documentos por ruta (abrir, mostrar, verificar, actualizar).
-- [ ] Filtros.
-
-### Paso 3.5 — Alertas
-
-- [ ] Productos bajo stock mínimo.
-- [ ] Panel de alertas.
-- [ ] Uso opcional de lead time.
-- [ ] Filtros por área y tipo.
 
 ---
 
@@ -415,7 +424,7 @@ Estos módulos los implementa Persona A, pero Persona B depende de ellos para pr
 
 ---
 
-## 9. Fase 5 — Entrega
+## 9. Fase 5 — Instaladores, manuales y entrega
 
 - [ ] Instalador del servidor (servicio/API + configuración).
 - [ ] Instalador del cliente WPF.
@@ -475,12 +484,11 @@ Estos módulos los implementa Persona A, pero Persona B depende de ellos para pr
 |---|---|
 | Fase 0 — Preparación | 3–5 días |
 | Fase 1 — Base transversal | 5–8 días |
-| Fase 2 — Módulos B | 12–18 días |
-| Fase 3 — Módulos A | 12–18 días |
+| Fases 2 y 3 — Módulos funcionales e indicadores | Por reestimar según la secuencia individual. |
 | Fase 4 — Integración y aceptación | 5–8 días |
 | Fase 5 — Entrega | 3–5 días |
 
-El trabajo de A y B puede ejecutarse en paralelo después de la Fase 1, coordinando contratos y archivos compartidos.
+Completar los módulos según sus dependencias y validar cada paso antes de solicitar la aprobación del siguiente.
 
 ---
 
@@ -488,7 +496,7 @@ El trabajo de A y B puede ejecutarse en paralelo después de la Fase 1, coordina
 
 | Dependencia / riesgo | Mitigación |
 |---|---|
-| Productos (A) no está listo para probar préstamos/bajas. | Datos semilla y contratos acordados; pruebas con productos de ejemplo. |
+| Préstamos y bajas dependen de productos. | Datos semilla y contratos acordados; pruebas con productos de ejemplo. |
 | Credenciales de PostgreSQL. | Variables de entorno y base local de desarrollo. |
 | Script de base no ejecutable. | Mitigado en el Paso 0.3: `database/01_schema.sql` se probó desde cero y es idempotente. |
 | Baja física de 48 horas (desviación del Alcance). | Mantener 48 horas configurable; actualizar el Alcance y CA-05. |

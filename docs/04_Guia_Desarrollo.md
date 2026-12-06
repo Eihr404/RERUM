@@ -65,18 +65,16 @@ La estructura ya está creada y los proyectos están referenciados en `Rerum.sln
 ```powershell
 git clone https://github.com/Eihr404/RERUM.git
 cd RERUM
-git checkout develop
-git checkout -b feature/mi-modulo
+git status --short --branch
 ```
 
 Reglas de ramas:
 
 - `main`: versión estable.
-- `develop`: integración.
 - `feature/<modulo>`: trabajo de un módulo.
 - `fix/<tema>`: correcciones.
 
-No se hace push ni merge hasta que un módulo completo esté probado.
+Verifica la rama autorizada antes de editar. En el paso 1.2.1 es `feature/base-transversal`. Si difiere, detente e informa. Commit, push, merge y cambio de rama requieren autorización.
 
 ### 3.2 Verificar el SDK
 
@@ -253,37 +251,57 @@ La carpeta de documentos debe ser accesible desde los equipos cliente por UNC. N
 | `database/04_productos.sql` | 369 productos del Excel real, una unidad por código. |
 | `database/05_usuarios.sql` | Cuentas temporales de administrador y presidente. |
 | `scripts/Generar-HashPassword.ps1` | Hash PBKDF2 para las contraseñas temporales. |
-| `database/backup.ps1` | Respaldo con `pg_dump` (previsto en el Paso 2.5). |
-| `database/restore.ps1` | Restauración controlada (prevista en el Paso 2.5). |
+| `database/backup.ps1` | Respaldo con `pg_dump` (previsto en el Paso 2.11). |
+| `database/restore.ps1` | Restauración controlada (prevista en el Paso 2.11). |
 
 ### 5.2 Migraciones de EF Core
 
 El proyecto `Rerum.Infrastructure` ya incluye la migración inicial `20261206013632_Inicial`, que reproduce `database/01_schema.sql`. La herramienta `dotnet-ef` está declarada como herramienta local en `.config/dotnet-tools.json` (10.0.15); restaurarla con `dotnet tool restore`.
 
-La fábrica de diseño (`RerumDbContextFactory`) toma la cadena de conexión de la variable `RERUM_CONNECTION`; si no existe, usa una cadena local de respaldo. Nunca se guarda una contraseña en el repositorio.
+La fábrica de diseño usa `RERUM_CONNECTION` y tiene una configuración local de respaldo. Configura el acceso autorizado fuera del repositorio. En tiempo de ejecución la clave prevista es `ConnectionStrings:Rerum`. El registro de persistencia en la API sigue pendiente.
+
+#### Comprobación de la línea base en solo lectura
+
+El paso 1.2.1 confirmó que SQL y la inicial definen los mismos 27 nombres de tabla. El snapshot registra EF Core 10.0.15 y las identidades Npgsql. El contexto carga los mapeos por ensamblado y desactiva los índices implícitos de FK. La equivalencia del esquema instalado y el historial actual quedan por comprobar.
+
+1. Genera el SQL inicial para revisión con la herramienta local ya disponible. Este comando genera texto.
 
 ```powershell
-$env:RERUM_CONNECTION = "Host=127.0.0.1;Port=5432;Database=rerum;Username=postgres;Password=..."
-
-# Aplicar la migración existente
-dotnet ef database update `
-  --project src/Rerum.Infrastructure `
-  --startup-project src/Rerum.Infrastructure
-
-# Crear una migración nueva cuando cambie el modelo
-dotnet ef migrations add NombreDescritivo `
-  --project src/Rerum.Infrastructure `
-  --startup-project src/Rerum.Infrastructure `
-  --output-dir Persistence/Migrations
+dotnet ef migrations script 0 20261206013632_Inicial --project src/Rerum.Infrastructure --startup-project src/Rerum.Infrastructure
 ```
 
-Reglas:
+2. Abre una conexión autorizada con un servicio libpq configurado fuera del repositorio. Sustituye el nombre del servicio por el que corresponda. Usa la sesión interactiva para comprobar que el destino sea `rerum` y que la transacción esté en solo lectura. En la consola interactiva, ejecuta el segundo `SELECT` solo cuando el primero confirme la existencia del historial.
 
-- Una migración por cambio coherente.
-- No editar migraciones ya aplicadas en otra máquina.
-- Probar siempre contra una base limpia.
-- Revisar el SQL generado antes de aplicarlo en el servidor.
-- Si cambia el mapeo, regenerar la migración inicial en lugar de editarla a mano.
+```powershell
+psql -X -v ON_ERROR_STOP=1 "service=rerum_metadatos dbname=rerum"
+```
+
+```sql
+BEGIN READ ONLY;
+SELECT current_database(), current_setting('transaction_read_only'),
+       to_regclass('public."__EFMigrationsHistory"') AS historial;
+SELECT "MigrationId", "ProductVersion"
+FROM public."__EFMigrationsHistory"
+ORDER BY "MigrationId";
+ROLLBACK;
+```
+
+3. Desde un directorio fuera del repositorio, exporta únicamente el DDL. Usa una referencia aislada ya provisionada con la inicial. Si no existe, compara manualmente la exportación de `rerum` con el SQL del primer paso hasta que se autorice preparar la referencia.
+
+```powershell
+pg_dump --schema-only --schema=public --no-owner --no-privileges --exclude-table='public."__EFMigrationsHistory"' --file=rerum-esquema.sql "service=rerum_metadatos dbname=rerum"
+pg_dump --schema-only --schema=public --no-owner --no-privileges --exclude-table='public."__EFMigrationsHistory"' --file=rerum-referencia.sql "service=rerum_referencia"
+git diff --no-index -- rerum-referencia.sql rerum-esquema.sql
+```
+
+Compara columnas, tipos, nulabilidad, valores por defecto, identidades, secuencias, PK, FK y acciones de borrado, restricciones e índices con sus predicados. Distingue diferencias de orden y cabeceras de cambios de estructura. Revisa por separado los propietarios y privilegios visibles con `\dp public.*` y la pertenencia a roles con `\du`, frente a `03_roles.sql`. Limita las consultas a metadatos y al historial de EF Core.
+
+#### Decisión posterior a la comprobación
+
+- Si el historial ya registra la inicial y el esquema coincide, úsala como punto de partida.
+- Si falta la inicial y el esquema es equivalente, ensaya en una copia el reconocimiento de la línea base. Si hay diferencias, prepara primero una reconciliación específica.
+- Reconciliar el historial o aplicar DDL requiere aprobación independiente. La inicial crea tablas y el script idempotente de EF decide qué ejecutar según el historial. Reserva `01_schema.sql` para bases desechables por sus operaciones `DROP`.
+- Crea una migración incremental por cambio coherente. Conserva las ya aplicadas, revisa el SQL y prueba en una base limpia y en una copia representativa. Separa la cuenta de mantenimiento del rol operativo y el aprovisionamiento de roles y semillas del historial del esquema.
 
 ### 5.3 Pruebas de integración con PostgreSQL
 

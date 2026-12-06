@@ -4,8 +4,8 @@
 **Documento:** Bitácora y estado del avance  
 **Versión:** 1.0 — borrador para revisión  
 **Fecha:** 2026-12-05  
-**Rama actual:** `feature/base-documentacion` (desde `develop`)  
-**Responsable de este seguimiento:** Persona B — Paula Daniela Pozo Rivera
+**Rama del paso 1.2.1:** `feature/base-transversal`
+**Responsable del seguimiento:** desarrollador único.
 
 > Esta guía es la fuente de verdad del avance real. Cada paso terminado se registra aquí con lo que se hizo y con la frase **“falta por hacer el paso X sobre …”**. Si un paso no está en esta guía, no se considera terminado.
 
@@ -22,8 +22,7 @@
 | API | Configuración base lista | Logging JSON, `ProblemDetails`, health check y carpetas; los módulos empiezan en el Paso 1. |
 | Cliente WPF | No iniciado | Depende de los módulos del Paso 1. |
 | Pruebas | Dominio y persistencia cubiertos | 29 pruebas unitarias y 6 de integración con PostgreSQL; pasan. |
-| Módulos de Persona B | No iniciados | Autenticación, préstamos, bajas, importación y respaldos. |
-| Módulos de Persona A | No iniciados | Productos, inventario, proveedores, compras y alertas. |
+| Módulos funcionales | Pendientes | Secuencia 2.1 a 2.11 del plan. |
 | Push / PR | No realizado | Solo hay commits locales; no se publica hasta cerrar un módulo completo. |
 
 ---
@@ -202,28 +201,49 @@ Falta por hacer el paso X sobre ...
 
 ---
 
+#### 2026-12-06 — Paso 1.2.1: consolidación técnica y documental
+
+- **Paso:** 1.2.1 — instrucciones del agente, plan individual y revisión de migraciones.
+- **Qué se hizo:** se creó `AGENTS.md` y se documentaron la hoja de ruta, los pendientes y la comprobación de la línea base.
+- **Verificación:** revisión estática de SQL, migración, snapshot y configuración EF Core. Compilaron los ocho proyectos con cero errores y advertencias. Pasaron las 29 pruebas unitarias. La comprobación en vivo y las pruebas de integración quedaron pendientes por falta de conexiones autorizadas en esta ejecución.
+- **Referencia previamente verificada:** PostgreSQL 17.9, base `rerum`, rol operativo `rerum_app`, 27 tablas instaladas por SQL, 369 productos con códigos únicos, 21 categorías/áreas, dos cuentas iniciales, API local en `http://localhost:5246` con control de vida satisfactorio y WPF ejecutable. Las seis pruebas de integración aprobadas corresponden a esa verificación previa.
+- **Commit:** pendiente de autorización.
+
+---
+
 ## 4. Próximos pasos
 
-| Orden | Paso | Qué sigue | Estado |
-|---|---|---|---|
-| 1 | 0.1 | Crear `Rerum.sln` y los proyectos `src/` y `tests/`. | Completado (`d62292f`). |
-| 2 | 0.2 | Crear `.gitignore`, `.editorconfig`, `Directory.Build.props` y `README.md`. | Completado (`533b6d2`). |
-| 3 | 0.3 | Regularizar el script de base de datos y probarlo desde cero. | Completado (`7efb198`). |
-| 4 | 0.4 | Configurar la API, logging, health check y carpetas. | Completado (`36f97ec`). |
-| 5 | 0.5 | Cargar catálogos, áreas, administrador inicial y 369 productos. | Completado (`8e27c05`). |
-| 6 | 1.1 | Dominio, contratos y reglas. | Completado (`b979a6f`). |
-| 7 | 1.2 | Persistencia con EF Core y migraciones. | Completado (`9a3e167`). |
-| 8 | 1.3 | Autenticación y sesión única. | Pendiente. |
-| 9 | 1.4 | Autorización y aprobaciones. | Pendiente. |
-| 10 | 1.5 | Auditoría y manejo de errores. | Pendiente. |
-| 11 | 2.1 | Usuarios. | Pendiente. |
-| 12 | 2.2 | Préstamos y devoluciones. | Pendiente. |
-| 13 | 2.3 | Bajas. | Pendiente. |
-| 14 | 2.4 | Importación Excel. | Pendiente. |
-| 15 | 2.5 | Respaldos y restauración. | Pendiente. |
-| 16 | 2.6 | Apoyo en indicadores. | Pendiente. |
+| Fase | Secuencia |
+|---|---|
+| 0 | Preparación completada (0.1 a 0.5). |
+| 1 | 1.1 Dominio, 1.2 Persistencia y 1.2.1 Consolidación completados. Pendientes 1.3 Autenticación y sesión única, 1.4 Autorización y aprobaciones, 1.5 Auditoría y errores. |
+| 2 | 2.1 Usuarios, 2.2 Catálogos, áreas y trabajadores, 2.3 Productos y códigos de barras, 2.4 Proveedores, 2.5 Compras, 2.6 Inventario y movimientos, 2.7 Préstamos y devoluciones, 2.8 Bajas, 2.9 Importación desde Excel, 2.10 Alertas, 2.11 Respaldos y restauración. |
+| 3 | Dashboard, indicadores de consumo, compras e inventario, y exportación a Excel. |
+| 4 | Integración y aceptación. |
+| 5 | Instaladores, manuales y entrega. |
 
-**Siguiente acción concreta:** ejecutar el Paso 1.3 (autenticación con hash de contraseñas, login, sesión única y cambio de contraseña). La persistencia, el dominio y las reglas ya están cerrados y probados. Para conectarse a una base real se necesitan las credenciales locales de PostgreSQL; para la cuenta presidencial definitiva, los datos reales de la administración.
+El próximo paso funcional es 1.3, previa aprobación. La reconciliación del historial de EF Core requiere autorización independiente.
+
+### Pendientes técnicos
+
+| Pendiente | Acción futura |
+|---|---|
+| Historial EF Core | Comparar el esquema instalado mediante SQL y consultar el historial con el procedimiento de la guía de desarrollo. |
+| Registro de persistencia | Conectar `AgregarPersistencia` en la API. |
+| Concurrencia | Verificar saldos, préstamos simultáneos y efectos de aprobación dentro de transacciones con control de concurrencia. |
+| Auditoría e identidad | Obtener el actor desde la sesión autenticada. Probar atomicidad entre la operación auditada y el guardado posterior que completa identificadores. |
+| Formato de errores | Alinear `ProblemDetails` con `RespuestaError` antes de consumir errores en WPF. |
+| Alta por compra | Coordinar el alta del producto y la compra en una transacción. El detalle referencia el código mediante FK. |
+| Baja física | Verificar el límite aprobado de 48 horas y las relaciones restrictivas, incluido el detalle de compra. Preservar el historial. |
+| Transporte LAN | Confirmar HTTPS y configuración de certificado para el despliegue con cuentas reales. |
+
+### Pendientes funcionales por confirmar
+
+| Pendiente | Decisión requerida |
+|---|---|
+| Documentos de compras | El plan los menciona. El esquema solo admite movimientos y préstamos. Confirmar la asociación requerida. |
+| Trabajador en reposiciones | El contrato y el esquema lo exigen en movimientos. Confirmar cómo se asigna para reposición. |
+| Préstamos después de las 17:30 | La regla actual exige una fecha y hora alternativa. Confirmar si se mantiene o se aplica otra conducta. |
 
 ---
 
@@ -235,7 +255,7 @@ Falta por hacer el paso X sobre ...
 4. Si un paso se bloquea, se registra el bloqueo y la decisión necesaria.
 5. No se borran entradas anteriores; se agrega una nueva con la corrección.
 6. No se hace push ni merge hasta que un módulo completo esté terminado y probado.
-7. Los commits se hacen en `feature/*`; `develop` recibe el módulo al cerrarse.
+7. Registrar la rama y el commit cuando exista. Commit, push y merge requieren autorización.
 
 ---
 
@@ -259,7 +279,7 @@ Falta por hacer el paso X sobre ...
 | `b979a6f` | `feat(domain): entidades, enums y reglas base` | Local |
 | `9a3e167` | `feat(infra): DbContext, mapeos y repositorios` | Local |
 
-No se ha hecho push. La rama `develop` existe localmente; la rama de trabajo es `feature/base-documentacion`.
+La lista anterior es histórica. La rama verificada para el paso 1.2.1 es `feature/base-transversal`.
 
 ---
 
