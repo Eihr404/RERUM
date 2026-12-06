@@ -3,7 +3,7 @@
 **Proyecto:** RERUM — Sistema de inventario del Conjunto Habitacional Dos Hemisferios  
 **Documento:** Bitácora y estado del avance  
 **Versión:** 1.0 — borrador para revisión  
-**Fecha:** 2026-12-04  
+**Fecha:** 2026-12-05  
 **Rama actual:** `feature/base-documentacion` (desde `develop`)  
 **Responsable de este seguimiento:** Persona B — Paula Daniela Pozo Rivera
 
@@ -16,8 +16,8 @@
 | Área | Estado | Observación |
 |---|---|---|
 | Documentos base | Terminados en borrador | 5 documentos creados y commiteados localmente. |
-| Solución .NET | Estructura base creada | Pasos 0.1 y 0.2 completados; compila y pasa pruebas. |
-| Base de datos | Regularizada y probada | `01_schema.sql`, `02_seed.sql` y `03_roles.sql`; 27 tablas creadas desde cero. |
+| Solución .NET | Estructura base creada | Pasos 0.1 a 0.4 completados; compila y pasa pruebas. |
+| Base de datos | Regularizada, con datos iniciales | `01_schema.sql` a `05_usuarios.sql`; 27 tablas, 21 áreas, 369 productos y 2 cuentas iniciales. |
 | API | Configuración base lista | Logging JSON, `ProblemDetails`, health check y carpetas; los módulos empiezan en el Paso 1. |
 | Cliente WPF | No iniciado | Depende de los módulos del Paso 1. |
 | Pruebas | Plantilla creada | Las 2 pruebas de plantilla pasan; las pruebas de negocio empiezan en el Paso 1. |
@@ -48,7 +48,7 @@
 | Baja física | 48 horas, configurable. | Decisión de la administración (reemplaza los 7 días del Alcance). |
 | Hora de préstamo | 17:30 por defecto, salvo fecha/hora distinta. Solo el presidente la cambia. | Decisión de la administración (reemplaza las 17:00). |
 | Respaldos | El nombre lleva fecha y hora al final: `respaldo001-DD-MM-YYYY-HH-MM.dump`. | Decisión de la administración. |
-| Rol Auditor | Solo dos roles de base de datos; “solo ver” es una bandera de aplicación (`SOLO_LECTURA`). | Decisión de la administración. |
+| Rol Auditor | Solo dos roles de base de datos; “solo ver” es una bandera de aplicación (`SOLO_LECTURA`) que un administrador puede activar en una cuenta de asistente. La cuenta presidencial no puede quedar en solo lectura porque debe poder cambiar la hora límite. | Decisión de la administración. |
 
 ### 2.2 Pendientes de confirmación
 
@@ -174,6 +174,14 @@ Falta por hacer el paso X sobre ...
 - **Commit:** `36f97ec` — `chore(api): configuracion base, logging y health check`.
 - **Falta por hacer el paso 0.5 sobre cargar los datos semilla y los usuarios iniciales.**
 
+#### 2026-12-05 — Paso 0.5: datos iniciales
+
+- **Paso:** 0.5 — catálogos, áreas, productos del Excel y usuarios iniciales.
+- **Qué se hizo:** se cargaron los 369 productos del Excel real en `database/04_productos.sql`; cada fila es una unidad física (`CANTIDAD_ACTUAL=1`) porque la columna B del Excel contiene el número del ítem en varias filas, no una cantidad. Se creó `database/05_usuarios.sql` con las cuentas provisionales `admin.inicial` y `presidente.inicial` (`DEBE_CAMBIAR_PASSWORD=TRUE`; solo la segunda con `ES_PRESIDENTE=TRUE`). Las contraseñas no se guardan en el repositorio: `scripts/Generar-HashPassword.ps1` genera el hash PBKDF2-HMAC-SHA256 con 600.000 iteraciones y sal de 128 bits, y el script SQL lo recibe por variables de `psql`. Se documentó que los estados de aprobación, los estados de producto y los tipos de baja son restricciones `CHECK` del esquema, no tablas de catálogo. La guía de desarrollo explica la secuencia completa `01` a `05` y el uso del generador de hash.
+- **Verificación:** base temporal limpia en PostgreSQL 17 (puerto 55433) con `ON_ERROR_STOP=1`: 369 productos, 369 códigos únicos, 0 duplicados, 0 productos con stock negativo, 21 áreas, 3 estados de préstamo, 2 claves de configuración, 2 usuarios y exactamente 1 presidente. Una segunda ejecución de `04_productos.sql` y `05_usuarios.sql` mantuvo 369 productos, 2 usuarios y 1 presidente. Los hashes almacenados se verificaron contra sus contraseñas temporales y rechazaron una contraseña incorrecta. `dotnet build Rerum.sln` compila con 0 advertencias y 0 errores; `dotnet format Rerum.sln --verify-no-changes` y `dotnet test Rerum.sln --no-build` pasan. La base temporal se eliminó al terminar.
+- **Commit:** `8e27c05` — `db(seed): catalogos, areas, productos y usuarios iniciales`.
+- **Falta por hacer el paso 1.1 sobre definir el dominio, los contratos y las reglas.**
+
 ---
 
 ## 4. Próximos pasos
@@ -184,7 +192,7 @@ Falta por hacer el paso X sobre ...
 | 2 | 0.2 | Crear `.gitignore`, `.editorconfig`, `Directory.Build.props` y `README.md`. | Completado (`533b6d2`). |
 | 3 | 0.3 | Regularizar el script de base de datos y probarlo desde cero. | Completado (`7efb198`). |
 | 4 | 0.4 | Configurar la API, logging, health check y carpetas. | Completado (`36f97ec`). |
-| 5 | 0.5 | Cargar catálogos, áreas, administrador inicial y 369 productos. | Pendiente. |
+| 5 | 0.5 | Cargar catálogos, áreas, administrador inicial y 369 productos. | Completado (`8e27c05`). |
 | 6 | 1.1 | Dominio, contratos y reglas. | Pendiente. |
 | 7 | 1.2 | Persistencia con EF Core y migraciones. | Pendiente. |
 | 8 | 1.3 | Autenticación y sesión única. | Pendiente. |
@@ -197,7 +205,7 @@ Falta por hacer el paso X sobre ...
 | 15 | 2.5 | Respaldos y restauración. | Pendiente. |
 | 16 | 2.6 | Apoyo en indicadores. | Pendiente. |
 
-**Siguiente acción concreta:** ejecutar el Paso 0.5 (crear el administrador inicial, la cuenta del presidente, los catálogos y cargar los 369 productos del Excel). Para conectarse a la base se necesitan las credenciales locales de PostgreSQL y los nombres reales de los usuarios; sin esos datos se usan cuentas de desarrollo marcadas como temporales. Las reglas funcionales principales ya están cerradas.
+**Siguiente acción concreta:** ejecutar el Paso 1.1 (definir el dominio, los contratos y las reglas). La Fase 0 quedó cerrada: la base se crea desde cero con los scripts `01` a `05`, tiene los 369 productos del Excel y las cuentas iniciales con contraseñas temporales. Para el Paso 1.2 se necesitarán las credenciales locales de PostgreSQL; para la cuenta presidencial definitiva, los datos reales de la administración. Las reglas funcionales principales ya están cerradas.
 
 ---
 
@@ -229,6 +237,7 @@ Falta por hacer el paso X sobre ...
 | `e1f2474` | `docs: registrar pasos 0.1 y 0.2` | Local |
 | `7efb198` | `feat(db): regularizar esquema, semilla y roles` | Local |
 | `36f97ec` | `chore(api): configuracion base, logging y health check` | Local |
+| `8e27c05` | `db(seed): catalogos, areas, productos y usuarios iniciales` | Local |
 
 No se ha hecho push. La rama `develop` existe localmente; la rama de trabajo es `feature/base-documentacion`.
 
@@ -238,7 +247,7 @@ No se ha hecho push. La rama `develop` existe localmente; la rama de trabajo es 
 
 | Bloqueo | Impacto | Qué se necesita |
 |---|---|---|
-| Cuenta del presidente sin definir | No se puede probar el cambio de hora límite. | Definir el usuario y marcarlo con `ES_PRESIDENTE`. |
+| Cuenta del presidente sin definir | Existe `presidente.inicial` provisional; falta la cuenta real. | Definir el usuario real y marcarlo con `ES_PRESIDENTE`. |
 | Carpeta compartida de documentos sin definir | No se pueden probar las rutas. | Definir la ruta UNC y permisos de lectura. |
 | Credenciales de PostgreSQL | No se puede conectar la API. | Definir usuario/clave local y del servidor. |
 | Nombres reales de usuarios | No se pueden cargar cuentas definitivas. | Datos de la administración. |

@@ -111,17 +111,17 @@ Un paso se considera terminado cuando:
 
 ### Paso 0.5 — Datos semilla y usuarios iniciales
 
-- [ ] Crear un Administrador inicial con contraseña temporal y `DEBE_CAMBIAR_PASSWORD=true`.
-- [ ] Crear la cuenta del presidente y marcarla con `ES_PRESIDENTE=TRUE` (solo una).
-- [ ] Crear las áreas del Excel (17 nombres, 21 combinaciones área-prefijo) respetando los prefijos repetidos del archivo real.
-- [ ] Crear catálogos: estados de préstamo, estados de aprobación, estados de producto, tipos de baja.
-- [ ] Sembrar `CONFIGURACION`: `HORA_LIMITE_PRESTAMO='17:30'` y `BAJA_FISICA_HORAS='48'`.
-- [ ] Cargar los 369 productos del Excel (o dejar el importador listo para hacerlo).
-- [ ] Verificar que no haya códigos duplicados.
-- [ ] Verificar que no haya stock negativo.
-- [ ] Documentar los nombres reales de usuarios pendientes.
+- [x] Crear un Administrador inicial con contraseña temporal y `DEBE_CAMBIAR_PASSWORD=true` (`admin.inicial`, datos provisionales).
+- [x] Crear la cuenta del presidente y marcarla con `ES_PRESIDENTE=TRUE` (solo una): `presidente.inicial`.
+- [x] Crear las áreas del Excel (17 nombres, 21 combinaciones área-prefijo) respetando los prefijos repetidos del archivo real (`02_seed.sql`).
+- [x] Definir los catálogos: tabla `ESTADO_PRESTAMO` y valores restringidos con `CHECK` para estados de aprobación, estados de producto y tipos de baja.
+- [x] Sembrar `CONFIGURACION`: `HORA_LIMITE_PRESTAMO='17:30'` y `BAJA_FISICA_HORAS='48'`.
+- [x] Cargar los 369 productos del Excel en `04_productos.sql`; cada fila es una unidad física (`CANTIDAD_ACTUAL=1`).
+- [x] Verificar que no haya códigos duplicados (369 cargados, 369 únicos, 0 duplicados).
+- [x] Verificar que no haya stock negativo (0 productos; suma de cantidades = 369).
+- [x] Documentar los nombres reales de usuarios pendientes y usar cuentas provisionales marcadas como temporales.
 
-**Commit:** `db(seed): catálogos, áreas y datos iniciales`
+**Commit:** `db(seed): catálogos, áreas, productos y usuarios iniciales`
 
 ---
 
