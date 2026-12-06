@@ -54,7 +54,7 @@ RERUM/
 └─ docs/                     Documentación del proyecto.
 ```
 
-La estructura ya está creada y los proyectos están referenciados en `Rerum.sln`.
+La estructura ya está creada y los proyectos están referenciados en `Rerum.sln`. `Rerum.Domain` contiene las entidades, enums, value objects y reglas del Paso 1.1; `Rerum.Contracts` contiene los DTOs, el envoltorio de error y la paginación; `Rerum.Application` contiene las interfaces de repositorios y la unidad de trabajo.
 
 ---
 

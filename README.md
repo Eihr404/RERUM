@@ -72,4 +72,4 @@ La API expone `GET /health` para comprobar que está viva. Responde JSON, regist
 
 ## Estado
 
-Fase 0 — preparación completada. La solución compila, la base se crea desde cero con los scripts de `database/`, la API tiene configuración, logging, health check y manejo de errores, y ya están cargados los 369 productos del Excel y las cuentas iniciales. El siguiente paso es el dominio y los contratos (Paso 1.1).
+Fase 1 — dominio y contratos completados. La solución compila, la base se crea desde cero con los scripts de `database/`, la API tiene configuración, logging, health check y manejo de errores, y ya están cargados los 369 productos del Excel y las cuentas iniciales. El dominio contiene las entidades, enums, reglas y contratos del Paso 1.1. El siguiente paso es la persistencia con EF Core (Paso 1.2).

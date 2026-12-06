@@ -129,9 +129,9 @@ Un paso se considera terminado cuando:
 
 ### Paso 1.1 — Dominio y contratos
 
-- [ ] Definir entidades: `Usuario`, `Sesion`, `Configuracion`, `Producto`, `CategoriaArea`, `Proveedor`, `Compra`, `DetalleCompra`, `Movimiento`, `DetalleMovimiento`, `Prestamo`, `DetallePrestamo`, `Baja`, `Documento`, `Auditoria`, `Respaldo`, `Importacion`.
-- [ ] Definir enums: `RolUsuario`, `EstadoProducto`, `TipoProducto`, `EstadoAprobacion`, `EstadoPrestamo`, `TipoBaja`, `TipoMovimiento`, `EstadoArchivo`.
-- [ ] Definir reglas invariantes en Domain:
+- [x] Definir entidades: `Usuario`, `SesionUsuario`, `Configuracion`, `Producto`, `CategoriaArea`, `Proveedor`, `Compra`, `DetalleCompra`, `Movimiento`, `DetalleMovimiento`, `Prestamo`, `DetallePrestamo`, `Baja`, `Documento`, `Auditoria`, `Respaldo`, `Importacion`; además `AreaProveedor`, `AreaTrabajo`, `EstadoPrestamo`, `Medida`, `Talla` y `Trabajador`.
+- [x] Definir enums: `RolUsuario`, `EstadoSesion`, `EstadoProducto`, `EstadoOperativoProducto`, `TipoProducto`, `EstadoAprobacion`, `EstadoPrestamoCodigo`, `TipoBaja`, `TipoMovimiento`, `EstadoArchivo`, `EstadoCompra` y `EstadoImportacion`.
+- [x] Definir reglas invariantes en Domain:
   - stock no negativo;
   - activo unitario;
   - préstamo solo de activos;
@@ -141,9 +141,10 @@ Un paso se considera terminado cuando:
   - reposición del Asistente sin compra y sin crear producto;
   - `SOLO_LECTURA` bloquea escrituras en la API;
   - solo `ES_PRESIDENTE` cambia la hora límite.
-- [ ] Definir DTOs y requests/responses en `Rerum.Contracts`.
-- [ ] Definir el envoltorio de error y paginación.
-- [ ] Definir interfaces de repositorios y unidad de trabajo.
+- [x] Definir DTOs y requests/responses en `Rerum.Contracts` (usuarios, catálogos, productos, compras, movimientos, préstamos, bajas, documentos, respaldos, importaciones y aprobaciones).
+- [x] Definir el envoltorio de error y paginación (`RespuestaError`, `RespuestaPaginada<T>`, `SolicitudPaginacion`).
+- [x] Definir interfaces de repositorios y unidad de trabajo (`IRepositorio`, repositorios por agregado e `IUnidadDeTrabajo`).
+- [x] Agregar value objects `RutaDocumento` y `NombreRespaldo`, y 29 pruebas unitarias de las reglas.
 
 **Commit:** `feat(domain): entidades, enums y reglas base`
 

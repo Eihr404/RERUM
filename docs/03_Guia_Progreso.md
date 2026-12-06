@@ -16,11 +16,11 @@
 | Área | Estado | Observación |
 |---|---|---|
 | Documentos base | Terminados en borrador | 5 documentos creados y commiteados localmente. |
-| Solución .NET | Estructura base creada | Pasos 0.1 a 0.4 completados; compila y pasa pruebas. |
+| Solución .NET | Estructura base creada | Pasos 0.1 a 1.1 completados; compila y pasa pruebas. |
 | Base de datos | Regularizada, con datos iniciales | `01_schema.sql` a `05_usuarios.sql`; 27 tablas, 21 áreas, 369 productos y 2 cuentas iniciales. |
 | API | Configuración base lista | Logging JSON, `ProblemDetails`, health check y carpetas; los módulos empiezan en el Paso 1. |
 | Cliente WPF | No iniciado | Depende de los módulos del Paso 1. |
-| Pruebas | Plantilla creada | Las 2 pruebas de plantilla pasan; las pruebas de negocio empiezan en el Paso 1. |
+| Pruebas | Dominio cubierto | 29 pruebas unitarias de las reglas y 1 prueba de plantilla de integración; pasan. |
 | Módulos de Persona B | No iniciados | Autenticación, préstamos, bajas, importación y respaldos. |
 | Módulos de Persona A | No iniciados | Productos, inventario, proveedores, compras y alertas. |
 | Push / PR | No realizado | Solo hay commits locales; no se publica hasta cerrar un módulo completo. |
@@ -54,12 +54,13 @@
 
 | Tema | Estado | Qué falta |
 |---|---|---|
-| Cuenta del presidente | PENDIENTE | Definir el usuario que tendrá `ES_PRESIDENTE=TRUE`. |
+| Cuenta del presidente | PROVISIONAL | Existe `presidente.inicial`; falta la cuenta real con `ES_PRESIDENTE=TRUE`. |
 | Credenciales de PostgreSQL | PENDIENTE | La administración o el equipo deben definir usuario/clave. |
 | Nombres reales de usuarios | PENDIENTE | La administración debe entregar nombres, cédulas y cargos. |
 | Logo definitivo | PENDIENTE | La administración debe entregar SVG/PNG transparente. |
 | Escáner de códigos | PENDIENTE | Confirmar modelo y modo HID. |
 | Servidor y red | PENDIENTE | Definir IP fija, nombre local y carpeta de respaldos. |
+| Préstamo registrado después de las 17:30 | PENDIENTE | Hoy, sin una fecha/hora distinta, el sistema rechaza el préstamo porque las 17:30 del mismo día ya pasaron. Confirmar si debe pasar automáticamente al día siguiente. |
 
 ---
 
@@ -182,6 +183,14 @@ Falta por hacer el paso X sobre ...
 - **Commit:** `8e27c05` — `db(seed): catalogos, areas, productos y usuarios iniciales`.
 - **Falta por hacer el paso 1.1 sobre definir el dominio, los contratos y las reglas.**
 
+#### 2026-12-05 — Paso 1.1: dominio y contratos
+
+- **Paso:** 1.1 — entidades, enums, reglas invariantes, DTOs e interfaces de repositorios.
+- **Qué se hizo:** se modelaron 27 entidades equivalentes a las 27 tablas (`Usuario`, `SesionUsuario`, `Auditoria`, `Configuracion`, `Producto`, `CategoriaArea`, `Proveedor`, `Compra`, `DetalleCompra`, `Movimiento`, `DetalleMovimiento`, `Prestamo`, `DetallePrestamo`, `Baja`, `Documento`, `Respaldo`, `Importacion`, catálogos y relaciones). Se crearon 12 enums con sus códigos de base y los value objects `RutaDocumento` (solo rutas relativas dentro de la carpeta compartida) y `NombreRespaldo` (formato `respaldoNNN-DD-MM-YYYY-HH-MM.dump`). Las reglas quedaron en Domain: stock no negativo, activo unitario, préstamo solo de activos, hora límite 17:30 o la fecha/hora indicada, baja física dentro de 48 horas y sin relaciones, aprobación obligatoria del Asistente, reposición de stock sin compra ni producto nuevo, bloqueo de escritura para `SOLO_LECTURA` y cambio de hora límite solo para `ES_PRESIDENTE`. En `Rerum.Contracts` se definieron los DTOs y requests/responses por módulo, `RespuestaError`, `RespuestaPaginada<T>` y `SolicitudPaginacion`. En `Rerum.Application` se definieron `IRepositorio`, los repositorios por agregado y `IUnidadDeTrabajo`.
+- **Verificación:** `dotnet build Rerum.sln` compila con 0 advertencias y 0 errores; `dotnet format Rerum.sln --verify-no-changes` pasa; `dotnet test Rerum.sln --no-build` ejecuta 29 pruebas unitarias de dominio y contratos, todas correctas, más la prueba de plantilla de integración. Las pruebas cubren stock, activo unitario, préstamo de activos, 17:30, baja física de 48 horas, aprobación del Asistente, solo lectura, presidente, rutas y nombres de respaldo.
+- **Commit:** `b979a6f` — `feat(domain): entidades, enums y reglas base`.
+- **Falta por hacer el paso 1.2 sobre persistencia con EF Core, mapeos, migraciones y repositorios.**
+
 ---
 
 ## 4. Próximos pasos
@@ -193,7 +202,7 @@ Falta por hacer el paso X sobre ...
 | 3 | 0.3 | Regularizar el script de base de datos y probarlo desde cero. | Completado (`7efb198`). |
 | 4 | 0.4 | Configurar la API, logging, health check y carpetas. | Completado (`36f97ec`). |
 | 5 | 0.5 | Cargar catálogos, áreas, administrador inicial y 369 productos. | Completado (`8e27c05`). |
-| 6 | 1.1 | Dominio, contratos y reglas. | Pendiente. |
+| 6 | 1.1 | Dominio, contratos y reglas. | Completado (`b979a6f`). |
 | 7 | 1.2 | Persistencia con EF Core y migraciones. | Pendiente. |
 | 8 | 1.3 | Autenticación y sesión única. | Pendiente. |
 | 9 | 1.4 | Autorización y aprobaciones. | Pendiente. |
@@ -205,7 +214,7 @@ Falta por hacer el paso X sobre ...
 | 15 | 2.5 | Respaldos y restauración. | Pendiente. |
 | 16 | 2.6 | Apoyo en indicadores. | Pendiente. |
 
-**Siguiente acción concreta:** ejecutar el Paso 1.1 (definir el dominio, los contratos y las reglas). La Fase 0 quedó cerrada: la base se crea desde cero con los scripts `01` a `05`, tiene los 369 productos del Excel y las cuentas iniciales con contraseñas temporales. Para el Paso 1.2 se necesitarán las credenciales locales de PostgreSQL; para la cuenta presidencial definitiva, los datos reales de la administración. Las reglas funcionales principales ya están cerradas.
+**Siguiente acción concreta:** ejecutar el Paso 1.2 (persistencia con EF Core, mapeos, migraciones y repositorios). El dominio, los contratos y las reglas ya están cerrados y probados. Para conectarse a una base real se necesitan las credenciales locales de PostgreSQL; para la cuenta presidencial definitiva, los datos reales de la administración.
 
 ---
 
@@ -238,6 +247,7 @@ Falta por hacer el paso X sobre ...
 | `7efb198` | `feat(db): regularizar esquema, semilla y roles` | Local |
 | `36f97ec` | `chore(api): configuracion base, logging y health check` | Local |
 | `8e27c05` | `db(seed): catalogos, areas, productos y usuarios iniciales` | Local |
+| `b979a6f` | `feat(domain): entidades, enums y reglas base` | Local |
 
 No se ha hecho push. La rama `develop` existe localmente; la rama de trabajo es `feature/base-documentacion`.
 
