@@ -1,0 +1,60 @@
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Rerum.Application.Configuration;
+using Rerum.Server.Configuration;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Logging.ClearProviders();
+builder.Logging.AddJsonConsole(options =>
+{
+    options.IncludeScopes = true;
+    options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
+    options.UseUtcTimestamp = true;
+});
+
+builder.Services.AddProblemDetails();
+builder.Services.AddHealthChecks();
+
+builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection(AuthOptions.SectionName));
+builder.Services.Configure<BajaFisicaOptions>(builder.Configuration.GetSection(BajaFisicaOptions.SectionName));
+builder.Services.Configure<PrestamosOptions>(builder.Configuration.GetSection(PrestamosOptions.SectionName));
+builder.Services.Configure<ArchivosOptions>(builder.Configuration.GetSection(ArchivosOptions.SectionName));
+builder.Services.Configure<RespaldosOptions>(builder.Configuration.GetSection(RespaldosOptions.SectionName));
+builder.Services.Configure<ImportacionOptions>(builder.Configuration.GetSection(ImportacionOptions.SectionName));
+
+var rutas = RutasAlmacenamiento.DesdeConfiguracion(builder.Configuration, builder.Environment.ContentRootPath);
+builder.Services.AddSingleton(rutas);
+
+builder.Services.AddOpenApi();
+
+var app = builder.Build();
+
+InicializadorAlmacenamiento.Preparar(rutas, app.Logger);
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
+
+app.UseExceptionHandler();
+
+app.MapHealthChecks("/health", new HealthCheckOptions
+{
+    ResponseWriter = static (contexto, reporte) =>
+    {
+        contexto.Response.ContentType = "application/json; charset=utf-8";
+        return contexto.Response.WriteAsJsonAsync(new
+        {
+            status = reporte.Status == HealthStatus.Healthy ? "ok" : "error",
+            checks = reporte.Entries.ToDictionary(
+                entrada => entrada.Key,
+                entrada => entrada.Value.Status.ToString()),
+            duracionMs = Math.Round(reporte.TotalDuration.TotalMilliseconds, 1)
+        });
+    }
+});
+
+app.Run();
+
+public partial class Program { }

@@ -1,0 +1,501 @@
+# RERUM — Plan de implementación paso a paso
+
+**Proyecto:** RERUM — Sistema de inventario del Conjunto Habitacional Dos Hemisferios  
+**Documento:** Plan de implementación  
+**Versión:** 1.0 — borrador para revisión  
+**Fecha:** 2026-12-04  
+**Alcance:** Persona B (autenticación/usuarios, préstamos, bajas, importación, respaldos) y dependencias con Persona A.
+
+> Este plan es una guía de ejecución. No se escribe código de aplicación hasta que la administración apruebe los documentos base. Cada paso debe terminar con pruebas, documentación breve y un commit local.
+
+---
+
+## 1. Principios de trabajo
+
+1. **Un paso, un commit.** Cada paso del plan se cierra con un commit local descriptivo.
+2. **No avanzar con errores abiertos.** Si una prueba falla, se corrige antes de seguir.
+3. **No suponer reglas.** Cualquier duda funcional se consulta y se documenta.
+4. **Módulos completos.** Cada módulo incluye base de datos, dominio, aplicación, API, WPF y pruebas.
+5. **Seguridad desde el inicio.** Roles, aprobaciones, auditoría, hash de contraseñas y validación de entrada no se dejan para el final.
+6. **Todo por filtros y accesible.** Las listas nacen con filtros, paginación y tipografía grande.
+7. **Sin secretos en el repositorio.** Contraseñas, cadenas de conexión y tokens van en variables de entorno o user secrets.
+8. **Documentar lo que falta.** Al cerrar un paso, la guía de progreso indica qué se hizo y qué paso sigue.
+
+---
+
+## 2. Definición de “terminado” (Definition of Done)
+
+Un paso se considera terminado cuando:
+
+- [ ] El código compila sin advertencias tratadas como error.
+- [ ] Las pruebas unitarias y de integración del paso pasan.
+- [ ] La funcionalidad se probó manualmente en WPF contra la API.
+- [ ] Los permisos por rol están aplicados en servidor y cliente.
+- [ ] La operación sensible genera auditoría.
+- [ ] No hay secretos, credenciales ni datos de demostración en el código.
+- [ ] La documentación y la guía de progreso se actualizaron.
+- [ ] Existe un commit local con mensaje claro.
+
+---
+
+## 3. Fases del proyecto
+
+| Fase | Contenido | Resultado |
+|---|---|---|
+| 0 | Preparación del repositorio, solución, base de datos y convenciones. | Proyecto compilable y base regularizada. |
+| 1 | Base transversal: dominio, contratos, infraestructura, autenticación, sesión, auditoría, aprobaciones. | Plataforma mínima segura. |
+| 2 | Módulos de Persona B. | Autenticación/usuarios, préstamos, bajas, importación y respaldos completos. |
+| 3 | Módulos de Persona A. | Productos, inventario, proveedores, compras y alertas. |
+| 4 | Indicadores, integración y pruebas de aceptación. | Sistema completo y probado. |
+| 5 | Instalador, manuales y entrega. | Entrega instalable y documentada. |
+
+---
+
+## 4. Fase 0 — Preparación
+
+### Paso 0.1 — Crear la solución y los proyectos
+
+- [x] Crear `Rerum.sln`.
+- [x] Crear `src/Rerum.Domain` (`classlib`).
+- [x] Crear `src/Rerum.Application` (`classlib`).
+- [x] Crear `src/Rerum.Infrastructure` (`classlib`).
+- [x] Crear `src/Rerum.Contracts` (`classlib`).
+- [x] Crear `src/Rerum.Server` (`webapi`).
+- [x] Crear `src/Rerum.Desktop` (`wpf`).
+- [x] Crear `tests/Rerum.UnitTests`, `tests/Rerum.IntegrationTests`. `Rerum.UiTests` queda para cuando haya pantallas que probar.
+- [x] Configurar referencias entre proyectos según las reglas de dependencia.
+- [x] Verificar `dotnet build`.
+
+**Commit:** `chore(sln): crear estructura base de proyectos`
+
+### Paso 0.2 — Configuración transversal del repositorio
+
+- [x] Crear `.gitignore` para .NET, Visual Studio, Rider, VS Code, secretos y archivos temporales.
+- [x] Crear `.editorconfig` con estilo C#, UTF-8, saltos de línea y reglas de formato.
+- [x] Crear `Directory.Build.props` con `Nullable=enable`, `TreatWarningsAsErrors=true`, `LangVersion` y versión objetivo.
+- [x] Crear `README.md` con propósito, requisitos y comandos básicos.
+- [x] Crear `docs/` y enlazar los documentos.
+- [x] Configurar `dotnet format` y analizadores; `dotnet format --verify-no-changes` pasa.
+
+**Commit:** `chore: configurar estilo, nulabilidad y advertencias`
+
+### Paso 0.3 — Regularizar la base de datos
+
+- [x] Copiar el script vigente a `database/01_schema.sql`.
+- [x] Reescribir el bloque de `DROP` de forma idempotente y en orden correcto.
+- [x] Completar los índices vacíos (`DETALLE_COMPRA`, `PRODUCTO`).
+- [x] Agregar identity/secuencias a las PK.
+- [x] Aplicar los cambios de la sección 7.3 del documento de arquitectura.
+- [x] Crear `database/02_seed.sql` con catálogos mínimos (estados, áreas, configuración). Medidas y tallas quedan vacías porque el Excel real no las aporta.
+- [x] Crear `database/03_roles.sql` con roles y privilegios, **sin contraseñas reales**.
+- [x] Probar la creación desde cero en una base limpia.
+- [x] Probar el borrado y la recreación (idempotencia).
+
+**Commit:** `db: regularizar esquema y hacerlo ejecutable desde cero`
+
+### Paso 0.4 — Configuración de la aplicación
+
+- [x] Crear `appsettings.json` y `appsettings.Development.json` sin secretos.
+- [x] Configurar `ConnectionStrings:Rerum` por variable de entorno (la clave existe vacía en `appsettings.json`).
+- [x] Configurar token opaco, expiración (`Auth:TokenHoras=8`) e inactividad (`Auth:InactividadMinutos=30`); la sesión única se implementa en el Paso 1.3.
+- [x] Configurar carpeta de imágenes, raíz de documentos compartida (ruta UNC) y carpeta de respaldos; en desarrollo se usa `storage/`.
+- [x] Configurar `BajaFisica:Horas=48`.
+- [x] Configurar `Prestamos:HoraLimite=17:30` y la clave `HORA_LIMITE_PRESTAMO` en `CONFIGURACION`.
+- [x] Configurar zona horaria `America/Guayaquil`.
+- [x] Configurar logging estructurado en JSON por consola (sin dependencia externa).
+- [x] Configurar middleware de errores con `ProblemDetails`.
+- [x] No configurar CORS porque el cliente WPF no lo necesita.
+- [x] Verificar que la API arranca y responde un health check JSON.
+
+**Commit:** `chore(api): configuración base, logging y health check`
+
+### Paso 0.5 — Datos semilla y usuarios iniciales
+
+- [x] Crear un Administrador inicial con contraseña temporal y `DEBE_CAMBIAR_PASSWORD=true` (`admin.inicial`, datos provisionales).
+- [x] Crear la cuenta del presidente y marcarla con `ES_PRESIDENTE=TRUE` (solo una): `presidente.inicial`.
+- [x] Crear las áreas del Excel (17 nombres, 21 combinaciones área-prefijo) respetando los prefijos repetidos del archivo real (`02_seed.sql`).
+- [x] Definir los catálogos: tabla `ESTADO_PRESTAMO` y valores restringidos con `CHECK` para estados de aprobación, estados de producto y tipos de baja.
+- [x] Sembrar `CONFIGURACION`: `HORA_LIMITE_PRESTAMO='17:30'` y `BAJA_FISICA_HORAS='48'`.
+- [x] Cargar los 369 productos del Excel en `04_productos.sql`; cada fila es una unidad física (`CANTIDAD_ACTUAL=1`).
+- [x] Verificar que no haya códigos duplicados (369 cargados, 369 únicos, 0 duplicados).
+- [x] Verificar que no haya stock negativo (0 productos; suma de cantidades = 369).
+- [x] Documentar los nombres reales de usuarios pendientes y usar cuentas provisionales marcadas como temporales.
+
+**Commit:** `db(seed): catálogos, áreas, productos y usuarios iniciales`
+
+---
+
+## 5. Fase 1 — Base transversal
+
+### Paso 1.1 — Dominio y contratos
+
+- [x] Definir entidades: `Usuario`, `SesionUsuario`, `Configuracion`, `Producto`, `CategoriaArea`, `Proveedor`, `Compra`, `DetalleCompra`, `Movimiento`, `DetalleMovimiento`, `Prestamo`, `DetallePrestamo`, `Baja`, `Documento`, `Auditoria`, `Respaldo`, `Importacion`; además `AreaProveedor`, `AreaTrabajo`, `EstadoPrestamo`, `Medida`, `Talla` y `Trabajador`.
+- [x] Definir enums: `RolUsuario`, `EstadoSesion`, `EstadoProducto`, `EstadoOperativoProducto`, `TipoProducto`, `EstadoAprobacion`, `EstadoPrestamoCodigo`, `TipoBaja`, `TipoMovimiento`, `EstadoArchivo`, `EstadoCompra` y `EstadoImportacion`.
+- [x] Definir reglas invariantes en Domain:
+  - stock no negativo;
+  - activo unitario;
+  - préstamo solo de activos;
+  - hora límite 17:30, salvo fecha/hora distinta;
+  - baja física solo dentro de 48 horas y sin relaciones;
+  - aprobación obligatoria para Asistente;
+  - reposición del Asistente sin compra y sin crear producto;
+  - `SOLO_LECTURA` bloquea escrituras en la API;
+  - solo `ES_PRESIDENTE` cambia la hora límite.
+- [x] Definir DTOs y requests/responses en `Rerum.Contracts` (usuarios, catálogos, productos, compras, movimientos, préstamos, bajas, documentos, respaldos, importaciones y aprobaciones).
+- [x] Definir el envoltorio de error y paginación (`RespuestaError`, `RespuestaPaginada<T>`, `SolicitudPaginacion`).
+- [x] Definir interfaces de repositorios y unidad de trabajo (`IRepositorio`, repositorios por agregado e `IUnidadDeTrabajo`).
+- [x] Agregar value objects `RutaDocumento` y `NombreRespaldo`, y 29 pruebas unitarias de las reglas.
+
+**Commit:** `feat(domain): entidades, enums y reglas base`
+
+### Paso 1.2 — Persistencia
+
+- [x] Configurar `RerumDbContext` con Npgsql.
+- [x] Crear una configuración por entidad en `Persistence/Configurations`.
+- [x] Mapear tablas, columnas, tipos, checks, índices y FKs.
+- [x] Configurar `TIMESTAMPTZ` y `DATE` correctamente.
+- [x] Configurar identity/secuencias.
+- [x] Crear la primera migración y probarla contra una base limpia.
+- [x] Implementar repositorios y `UnitOfWork`.
+- [x] Configurar auditoría automática (interceptor o servicio) para operaciones sensibles.
+
+**Commit:** `feat(infra): DbContext, mapeos y repositorios`
+
+### Paso 1.3 — Autenticación y sesión única
+
+- [ ] Implementar hash de contraseñas con un algoritmo recomendado (Argon2id o PBKDF2 con iteraciones adecuadas).
+- [ ] Implementar login con usuario/contraseña.
+- [ ] Validar `ESTADO_ADMIN`, bloqueo e intentos fallidos.
+- [ ] Crear sesión con token opaco; guardar solo el hash.
+- [ ] Aplicar la regla de una sola sesión activa.
+- [ ] Implementar logout, expiración por inactividad y revocación por Administrador.
+- [ ] Implementar cambio de contraseña obligatorio.
+- [ ] Registrar login/logout en auditoría.
+- [ ] Endpoints: `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/change-password`.
+- [ ] Pruebas: credenciales válidas/inválidas, cuenta inactiva, bloqueo, segunda sesión, expiración.
+
+**Commit:** `feat(auth): login, sesión única y cambio de contraseña`
+
+### Paso 1.4 — Autorización y aprobaciones
+
+- [ ] Implementar autorización por rol (`r_admin`, `r_asistente`).
+- [ ] Implementar el bloqueo global de escrituras para cuentas con `SOLO_LECTURA=TRUE`.
+- [ ] Implementar la restricción de `HORA_LIMITE_PRESTAMO` solo para `ES_PRESIDENTE`.
+- [ ] Implementar políticas por módulo y por acción.
+- [ ] Implementar el servicio de aprobaciones:
+  - crear solicitud;
+  - aprobar;
+  - rechazar;
+  - consultar pendientes;
+  - registrar auditoría.
+- [ ] Definir la regla: operación de Asistente → `PENDIENTE`; operación de Admin → `APROBADA` (con `ID_AUTORIZA` = mismo admin).
+- [ ] Endpoints de aprobación por módulo.
+- [ ] Pruebas de permisos: Asistente no puede crear productos, ni comprar, ni dar de baja, ni gestionar usuarios/categorías; una cuenta `SOLO_LECTURA` no puede escribir.
+
+**Commit:** `feat(auth): autorización por roles y flujo de aprobación`
+
+### Paso 1.5 — Auditoría y errores
+
+- [ ] Registrar en `AUDITORIA` las acciones sensibles.
+- [ ] Guardar `DATOS_ANTES` y `DATOS_DESPUES` en JSONB.
+- [ ] Middleware de errores con códigos y mensajes claros, sin stack trace al cliente.
+- [ ] Logging estructurado con correlación por request.
+- [ ] No registrar contraseñas, tokens ni datos sensibles.
+- [ ] Pruebas de auditoría y errores.
+
+**Commit:** `feat(infra): auditoría y manejo uniforme de errores`
+
+---
+
+## 6. Fase 2 — Módulos de Persona B
+
+### Paso 2.1 — Usuarios
+
+**Objetivo:** administrar cuentas de Administrador y Asistente.
+
+- [ ] Backend: listar, crear, editar, activar/desactivar y resetear contraseña.
+- [ ] Validar cédula única, username único y rol válido (`r_admin`, `r_asistente`).
+- [ ] Impedir que el último Administrador activo se desactive.
+- [ ] Permitir marcar una sola cuenta como `ES_PRESIDENTE`.
+- [ ] Permitir activar/desactivar `SOLO_LECTURA` en cuentas de Asistente.
+- [ ] El Asistente no puede acceder a usuarios.
+- [ ] WPF: `UsersView` con filtros por nombre, rol y estado; modal de alta/edición; confirmación de desactivación.
+- [ ] Guardar en la sesión el nombre del usuario para mostrarlo en la barra superior.
+- [ ] Pruebas: duplicados, último admin, presidente único, solo lectura, permisos, auditoría.
+
+**Commit:** `feat(usuarios): CRUD y reglas de cuentas`
+
+### Paso 2.2 — Base de préstamos
+
+**Objetivo:** registrar préstamos de activos, aprobarlos y devolverlos.
+
+- [ ] Backend: crear préstamo con `ID_TRABAJADOR`, `ID_ADMIN`, fechas y detalles.
+- [ ] Validar que el producto sea activo, esté `DISPONIBLE` y no tenga préstamo abierto.
+- [ ] Leer `HORA_LIMITE_PRESTAMO` desde `CONFIGURACION`; por defecto **17:30**.
+- [ ] Calcular `FECHA_HORA_LIMITE` a las 17:30 locales del día de salida, salvo que se registre otra fecha/hora.
+- [ ] Si no se devuelve antes de la hora límite, mantener el préstamo como **pendiente/no devuelto** y marcarlo **atrasado** cuando la fecha límite ya pasó.
+- [ ] Si lo crea un Asistente, estado `PENDIENTE`; si lo crea un Admin, `APROBADA`.
+- [ ] Aprobar/rechazar; al aprobar, marcar el activo como `PRESTADO`.
+- [ ] Registrar devolución; marcar `DISPONIBLE`; calcular atraso.
+- [ ] Registrar documentos **solo por ruta** (`DOCUMENTO`): abrir, mostrar en carpeta, verificar y actualizar ruta.
+- [ ] Listar con filtros: estado, trabajador, código, fecha, área.
+- [ ] Endpoints: `GET/POST /prestamos`, `POST /prestamos/{id}/aprobar`, `POST /prestamos/{id}/rechazar`, `POST /prestamos/{id}/devolver`, `POST /prestamos/{id}/documentos`, `POST /prestamos/{id}/documentos/verificar`.
+- [ ] WPF: `PrestamosView`, modal de creación con escaneo, modal de devolución, panel de aprobación y acciones de ruta.
+- [ ] Pantalla de configuración visible solo para `ES_PRESIDENTE` para cambiar la hora límite.
+- [ ] Pruebas: doble préstamo, activo no disponible, consumible rechazado, atraso tras 17:30, fecha distinta, aprobación, devolución, concurrencia, ruta inexistente.
+
+**Commit:** `feat(prestamos): registro, aprobación, devolución y rutas de documentos`
+
+### Paso 2.3 — Bajas
+
+**Objetivo:** dar de baja activos con justificación y control.
+
+- [ ] Backend: crear baja con motivo y justificación.
+- [ ] Validar rol Administrador; el Asistente no puede.
+- [ ] Validar baja física:
+  - `BAJA_FISICA_HORAS` (48 por defecto);
+  - producto sin compras, movimientos, préstamos ni relaciones;
+  - guardar snapshot y eliminar el producto;
+  - registrar `TIPO_BAJA='FISICA'`.
+- [ ] Si no cumple, baja lógica: `ESTADO='BAJA'`, conservar historial.
+- [ ] Soportar baja por pérdida de un activo prestado: cerrar el préstamo con motivo “Cerrado por pérdida”, sin devolución física ficticia.
+- [ ] Aprobación si corresponde; auditoría.
+- [ ] Listar con filtros: tipo, motivo, fecha, área, usuario.
+- [ ] Endpoints: `GET/POST /bajas`, `POST /bajas/{id}/aprobar`, `POST /bajas/{id}/rechazar`.
+- [ ] WPF: `BajasView`, modal con motivo/justificación, confirmación fuerte para baja física.
+- [ ] Pruebas: dentro/fuera de 48 horas, con/sin historial, rol Asistente, pérdida de préstamo, snapshot.
+
+**Commit:** `feat(bajas): baja física/lógica, aprobación e historial`
+
+### Paso 2.4 — Importación desde Excel
+
+**Objetivo:** importar el inventario real y, más adelante, plantillas de terceros.
+
+- [ ] Elegir librería de Excel (ClosedXML, licencia MIT, o equivalente).
+- [ ] Leer la hoja `Inventario Fisico (2)`.
+- [ ] Validar columnas A–H y filas 4–371.
+- [ ] Validar campos obligatorios: descripción, área, código.
+- [ ] Validar códigos únicos y formato `PREFIJO-XXXX`.
+- [ ] Normalizar cantidad a 1 para activos.
+- [ ] Crear áreas faltantes con su prefijo.
+- [ ] Detectar duplicados y errores; mostrar vista previa.
+- [ ] Importar en una transacción; si falla, no dejar datos a medias.
+- [ ] Registrar `IMPORTACION` con totales y errores.
+- [ ] Asignar imagen placeholder.
+- [ ] Endpoints: `POST /importacion/preview`, `POST /importacion/confirmar`, `GET /importacion/historial`.
+- [ ] WPF: asistente de importación (seleccionar archivo, vista previa, confirmar, resultado).
+- [ ] Pruebas: archivo real, archivo con errores, duplicados, rollback, idempotencia.
+- [ ] **Futuro:** plantilla para hojas de terceros; no implementar ahora.
+
+**Commit:** `feat(importacion): lectura, validación e importación transaccional`
+
+### Paso 2.5 — Respaldos y restauración
+
+**Objetivo:** generar, listar, verificar y restaurar respaldos.
+
+- [ ] Implementar servicio de respaldo con `pg_dump` (formato custom o SQL).
+- [ ] Nombre: `respaldo<NNN>-DD-MM-YYYY-HH-MM.dump` (fecha y hora al final). Ejemplo: `respaldo001-04-12-2026-22-15.dump`.
+- [ ] Usar `-` en lugar de `:` en la hora porque Windows no permite `:` en nombres de archivo.
+- [ ] Guardar en la carpeta configurada; crear si no existe.
+- [ ] Registrar `RESPALDO` con número, ruta, tamaño, fecha y usuario.
+- [ ] Listar respaldos ordenados por número/fecha y hora.
+- [ ] Verificar el respaldo (por ejemplo, `pg_restore --list`).
+- [ ] Restaurar en una base de prueba, no sobre la base vigente.
+- [ ] Documentar el procedimiento manual de recuperación.
+- [ ] Endpoints: `GET /respaldos`, `POST /respaldos`, `POST /respaldos/{id}/verificar`, `POST /respaldos/{id}/restaurar-prueba`.
+- [ ] WPF: `RespaldosView` con lista, botón “Generar respaldo”, estado y confirmación.
+- [ ] Pruebas: generar, verificar, restaurar en base de prueba, archivo inválido, espacio insuficiente.
+
+**Commit:** `feat(respaldos): generación, verificación y restauración`
+
+### Paso 2.6 — Apoyo en indicadores
+
+- [ ] Consultas de consumo por producto, área y período.
+- [ ] Exportación a Excel.
+- [ ] Filtros y vistas guardadas.
+- [ ] Pruebas de totales y filtros.
+
+**Commit:** `feat(indicadores): consultas y exportación Excel`
+
+---
+
+## 7. Fase 3 — Módulos de Persona A (referencia e integración)
+
+Estos módulos los implementa Persona A, pero Persona B depende de ellos para probar préstamos, bajas e importación. Se documentan para acordar contratos.
+
+### Paso 3.1 — Productos
+
+- [ ] CRUD de productos.
+- [ ] Código interno y códigos de proveedor.
+- [ ] Imagen.
+- [ ] Tipo consumible/activo.
+- [ ] Estado operativo y estado de disponibilidad.
+- [ ] Categoría/área.
+- [ ] Fechas de adquisición, fabricación y caducidad.
+- [ ] Filtros por nombre, código, área, tipo y estado.
+- [ ] Solo Administrador crea/edita.
+
+### Paso 3.2 — Inventario y movimientos
+
+- [ ] Registrar salida de consumibles con detalle y cantidad.
+- [ ] Validar stock.
+- [ ] Aprobar/rechazar movimientos del Asistente.
+- [ ] Reposición de stock de productos existentes (escaneo o manual), con aprobación.
+- [ ] La reposición es un ajuste de stock: **no crea compra** y no permite crear productos.
+- [ ] Historial y filtros.
+- [ ] Documentos por ruta (abrir, mostrar, verificar, actualizar).
+
+### Paso 3.3 — Proveedores
+
+- [ ] CRUD.
+- [ ] Código único.
+- [ ] Área/rubro.
+- [ ] Lead time opcional.
+- [ ] Filtros.
+
+### Paso 3.4 — Compras
+
+- [ ] Registrar compra con proveedor, fecha, monto y detalles. **Solo Administrador.**
+- [ ] El Asistente no ve el módulo ni puede crear compras.
+- [ ] Estado `PENDIENTE/APROBADA/RECHAZADA/ANULADA`.
+- [ ] Aprobación.
+- [ ] Al aprobar, ingresar stock y actualizar costo si corresponde.
+- [ ] Documentos por ruta (abrir, mostrar, verificar, actualizar).
+- [ ] Filtros.
+
+### Paso 3.5 — Alertas
+
+- [ ] Productos bajo stock mínimo.
+- [ ] Panel de alertas.
+- [ ] Uso opcional de lead time.
+- [ ] Filtros por área y tipo.
+
+---
+
+## 8. Fase 4 — Integración y aceptación
+
+### Paso 4.1 — Integración de módulos
+
+- [ ] Menú principal con todas las pantallas.
+- [ ] Navegación por rol.
+- [ ] Contratos estables entre módulos.
+- [ ] Pruebas de extremo a extremo.
+
+### Paso 4.2 — Pruebas de concurrencia
+
+- [ ] Dos clientes intentan prestar el mismo activo.
+- [ ] Dos clientes descuentan el mismo consumible.
+- [ ] Dos sesiones de la misma cuenta.
+- [ ] Verificar transacciones y bloqueos.
+
+### Paso 4.3 — Pruebas de seguridad
+
+- [ ] Asistente no puede crear productos, comprar, dar de baja, gestionar usuarios/categorías ni respaldos.
+- [ ] Asistente no puede aprobar.
+- [ ] Una cuenta `SOLO_LECTURA` no puede escribir por ningún endpoint.
+- [ ] Solo `ES_PRESIDENTE` puede cambiar `HORA_LIMITE_PRESTAMO`.
+- [ ] Token inválido/expirado.
+- [ ] Fuerza bruta y bloqueo.
+- [ ] Inyección SQL y path traversal en rutas de documentos.
+- [ ] Rutas fuera de la carpeta raíz, URLs y extensiones no permitidas.
+
+### Paso 4.4 — Pruebas de respaldo y restauración
+
+- [ ] Generar respaldo.
+- [ ] Verificar.
+- [ ] Restaurar en base de prueba.
+- [ ] Comparar datos clave.
+
+### Paso 4.5 — Aceptación con la administración
+
+- [ ] Recorrer CA-01 a CA-09.
+- [ ] Registrar observaciones.
+- [ ] Corregir y volver a probar.
+- [ ] Firmar acta de aceptación.
+
+---
+
+## 9. Fase 5 — Entrega
+
+- [ ] Instalador del servidor (servicio/API + configuración).
+- [ ] Instalador del cliente WPF.
+- [ ] Manual de instalación.
+- [ ] Manual de usuario.
+- [ ] Manual de respaldo y restauración.
+- [ ] Documento de seguridad y codificación.
+- [ ] Documento de pruebas.
+- [ ] Capacitación breve a la administración.
+- [ ] Entrega del repositorio y respaldos.
+
+---
+
+## 10. Plan de pruebas
+
+| Tipo | Qué se prueba | Herramienta |
+|---|---|---|
+| Unitarias | Reglas de dominio, cálculos, validaciones. | xUnit / FluentAssertions. |
+| Aplicación | Casos de uso con repositorios simulados. | xUnit + mocks. |
+| Integración | API + PostgreSQL real o base de prueba. | `WebApplicationFactory`, Npgsql. |
+| Concurrencia | Préstamos y stock simultáneos. | Pruebas paralelas. |
+| Seguridad | Roles, sesión, approvals, archivos. | Pruebas de autorización. |
+| Importación | Excel real, errores, rollback. | Archivos de prueba. |
+| Respaldos | Generar, verificar, restaurar. | `pg_dump`/`pg_restore`. |
+| UI | Flujos principales y accesibilidad. | Pruebas manuales guiadas. |
+
+**Datos de prueba:** 369 productos reales, 17 áreas, usuarios Administrador/Asistente, proveedores y compras de ejemplo.
+
+---
+
+## 11. Plan de commits
+
+| Momento | Mensaje sugerido |
+|---|---|
+| Solución creada | `chore(sln): crear estructura base de proyectos` |
+| Configuración | `chore: configurar estilo y advertencias` |
+| Base regularizada | `db: regularizar esquema ejecutable` |
+| Semilla | `db(seed): catálogos y áreas iniciales` |
+| Dominio | `feat(domain): entidades y reglas` |
+| Persistencia | `feat(infra): DbContext y repositorios` |
+| Auth | `feat(auth): login y sesión única` |
+| Permisos | `feat(auth): roles y aprobaciones` |
+| Usuarios | `feat(usuarios): CRUD y reglas` |
+| Préstamos | `feat(prestamos): registro, aprobación y devolución` |
+| Bajas | `feat(bajas): baja física/lógica` |
+| Importación | `feat(importacion): Excel transaccional` |
+| Respaldos | `feat(respaldos): generar y restaurar` |
+| Integración | `test: pruebas de aceptación` |
+
+---
+
+## 12. Estimación preliminar
+
+> Estimación de esfuerzo, ajustable según disponibilidad y retroalimentación. No representa fechas comprometidas.
+
+| Fase | Esfuerzo estimado |
+|---|---|
+| Fase 0 — Preparación | 3–5 días |
+| Fase 1 — Base transversal | 5–8 días |
+| Fase 2 — Módulos B | 12–18 días |
+| Fase 3 — Módulos A | 12–18 días |
+| Fase 4 — Integración y aceptación | 5–8 días |
+| Fase 5 — Entrega | 3–5 días |
+
+El trabajo de A y B puede ejecutarse en paralelo después de la Fase 1, coordinando contratos y archivos compartidos.
+
+---
+
+## 13. Dependencias y riesgos del plan
+
+| Dependencia / riesgo | Mitigación |
+|---|---|
+| Productos (A) no está listo para probar préstamos/bajas. | Datos semilla y contratos acordados; pruebas con productos de ejemplo. |
+| Credenciales de PostgreSQL. | Variables de entorno y base local de desarrollo. |
+| Script de base no ejecutable. | Mitigado en el Paso 0.3: `database/01_schema.sql` se probó desde cero y es idempotente. |
+| Baja física de 48 horas (desviación del Alcance). | Mantener 48 horas configurable; actualizar el Alcance y CA-05. |
+| Hora 17:30 (desviación del Alcance). | Mantener 17:30 configurable; actualizar RF-22; solo el presidente la cambia. |
+| Documentos por ruta. | Usar ruta UNC, validar carpeta raíz, verificar existencia, marcar `NO_ENCONTRADO` y permitir actualizar la ruta; no borrar el registro. |
+| Cuenta del presidente ausente. | Crear y marcar la cuenta; documentar que sin ella no se cambia la hora desde la app. |
+| Modo solo lectura de aplicación. | Bloquear en la API; no entregar credenciales de PostgreSQL a los usuarios. |
+| Respaldos. | Probar restauración, no solo generación. |
+| Falta de nombres reales de usuarios. | Semilla con administrador temporal y actualización posterior. |
+| Logo pendiente. | Placeholder textual hasta recibir SVG/PNG. |

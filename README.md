@@ -1,0 +1,75 @@
+# RERUM
+
+Sistema de inventario del **Conjunto Habitacional Dos Hemisferios**. Administra productos, compras, movimientos, préstamos, devoluciones, bajas, alertas, indicadores, importación desde Excel y respaldos de la base de datos.
+
+La solución es cliente-servidor dentro de la red local:
+
+- **Cliente de escritorio:** WPF sobre .NET 10, patrón MVVM.
+- **Servidor de aplicación:** ASP.NET Core Web API.
+- **Base de datos:** PostgreSQL 17.
+- **Archivos:** imágenes de producto en el servidor; documentos de movimientos y préstamos **solo por ruta** a una carpeta compartida.
+
+No depende de Internet.
+
+## Requisitos
+
+| Herramienta | Versión usada |
+|---|---|
+| .NET SDK | 10.0.400 |
+| Git | 2.51.0 |
+| PostgreSQL | 17.6 (`psql`, `pg_dump`, `pg_restore`) |
+
+## Estructura
+
+```text
+Rerum.sln
+src/
+  Rerum.Domain/          Entidades y reglas de negocio.
+  Rerum.Application/     Casos de uso e interfaces.
+  Rerum.Infrastructure/  EF Core, archivos, Excel, respaldos, seguridad.
+  Rerum.Contracts/       DTOs compartidos entre API y WPF.
+  Rerum.Server/          API ASP.NET Core.
+  Rerum.Desktop/         Cliente WPF.
+tests/
+  Rerum.UnitTests/
+  Rerum.IntegrationTests/
+docs/                    Documentación del proyecto.
+database/                Script de base de datos.
+installer/               Recursos de instalación.
+```
+
+Reglas de dependencia: `Desktop` solo referencia `Contracts`; `Server` referencia `Application`, `Infrastructure` y `Contracts`; `Infrastructure` referencia `Application` y `Domain`; `Application` referencia `Domain`. El escritorio no accede a PostgreSQL.
+
+## Comandos básicos
+
+```powershell
+dotnet restore
+dotnet build Rerum.sln
+dotnet test Rerum.sln
+```
+
+Ejecutar la API:
+
+```powershell
+dotnet run --project src/Rerum.Server
+```
+
+La API expone `GET /health` para comprobar que está viva. Responde JSON, registra con formato estructurado y devuelve los errores como `ProblemDetails`.
+
+## Documentación
+
+- [Contexto y arquitectura](docs/01_Contexto_Y_Arquitectura.md)
+- [Plan de implementación](docs/02_Plan_Implementacion.md)
+- [Guía de progreso](docs/03_Guia_Progreso.md)
+- [Guía de desarrollo](docs/04_Guia_Desarrollo.md)
+- [Seguridad y codificación](docs/05_Seguridad_Y_Codificacion.md)
+
+## Seguridad
+
+- No subir contraseñas, cadenas de conexión reales, certificados ni respaldos al repositorio.
+- La configuración sensible va en variables de entorno o `dotnet user-secrets`.
+- Solo existen dos roles de base de datos: `r_admin` y `r_asistente`. El modo de solo lectura y la cuenta del presidente son banderas de aplicación, no roles nuevos.
+
+## Estado
+
+Fase 1 — dominio y contratos completados. La solución compila, la base se crea desde cero con los scripts de `database/`, la API tiene configuración, logging, health check y manejo de errores, y ya están cargados los 369 productos del Excel y las cuentas iniciales. El dominio contiene las entidades, enums, reglas y contratos del Paso 1.1. El siguiente paso es la persistencia con EF Core (Paso 1.2).
