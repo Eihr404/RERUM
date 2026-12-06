@@ -121,7 +121,11 @@ public sealed class DetalleCompra
 
     public decimal PrecioUnitario { get; set; }
 
-    public decimal Monto => Cantidad * PrecioUnitario;
+    public decimal Monto
+    {
+        get => Cantidad * PrecioUnitario;
+        private set => _ = value;
+    }
 
     public void Validar()
     {
