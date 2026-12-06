@@ -99,13 +99,28 @@ CREATE ROLE rerum_app LOGIN PASSWORD 'CAMBIAR_EN_EL_EQUIPO';
 CREATE DATABASE rerum OWNER rerum_app ENCODING 'UTF8' TEMPLATE template0;
 ```
 
-Luego conectarse a la base y ejecutar el esquema y los datos semilla:
+Luego conectarse a la base y ejecutar el esquema, los catálogos y los productos del Excel:
 
 ```powershell
 psql -h localhost -p 5432 -U postgres -d rerum -v ON_ERROR_STOP=1 -f database/01_schema.sql
 psql -h localhost -p 5432 -U postgres -d rerum -v ON_ERROR_STOP=1 -f database/02_seed.sql
 psql -h localhost -p 5432 -U postgres -d rerum -v ON_ERROR_STOP=1 -f database/03_roles.sql
+psql -h localhost -p 5432 -U postgres -d rerum -v ON_ERROR_STOP=1 -f database/04_productos.sql
 ```
+
+`database/04_productos.sql` carga las 369 filas del Excel real. Cada fila es una unidad física, por eso `CANTIDAD_ACTUAL` queda en 1: la columna B del Excel no se usa porque en varias filas contiene el número del ítem (por ejemplo `Silla color beige 25` con 25), no una cantidad. Al final el script verifica que existan los 369 códigos.
+
+Por último, crear las dos cuentas temporales. Las contraseñas no se guardan en el repositorio: el script genera un hash PBKDF2-HMAC-SHA256 con 600.000 iteraciones y una sal aleatoria de 128 bits. `05_usuarios.sql` recibe esos hashes como variables de `psql`:
+
+```powershell
+$admin = .\scripts\Generar-HashPassword.ps1
+$pres  = .\scripts\Generar-HashPassword.ps1
+psql -h localhost -p 5432 -U postgres -d rerum -v ON_ERROR_STOP=1 `
+  -v admin_hash="$admin" -v presidente_hash="$pres" `
+  -f database/05_usuarios.sql
+```
+
+El script pide la contraseña sin mostrarla. Crea `admin.inicial` y `presidente.inicial`, ambas con `DEBE_CAMBIAR_PASSWORD=TRUE`; solo la segunda queda con `ES_PRESIDENTE=TRUE`. Los nombres, cédulas y teléfonos son provisionales y deben reemplazarse cuando la administración entregue los datos reales.
 
 `database/01_schema.sql` es el script regularizado: crea las 27 tablas desde cero, es idempotente y aplica los cambios del Paso 0.3. `database/RERUM-script-BaseDeDatos.txt` se conserva como fuente histórica, no se ejecuta.
 
@@ -235,8 +250,11 @@ La carpeta de documentos debe ser accesible desde los equipos cliente por UNC. N
 | `database/01_schema.sql` | Esquema regularizado e idempotente. |
 | `database/02_seed.sql` | Catálogos, áreas y datos mínimos. |
 | `database/03_roles.sql` | Roles `r_admin` y `r_asistente` y privilegios. |
-| `database/backup.ps1` | Respaldo con `pg_dump`. |
-| `database/restore.ps1` | Restauración controlada. |
+| `database/04_productos.sql` | 369 productos del Excel real, una unidad por código. |
+| `database/05_usuarios.sql` | Cuentas temporales de administrador y presidente. |
+| `scripts/Generar-HashPassword.ps1` | Hash PBKDF2 para las contraseñas temporales. |
+| `database/backup.ps1` | Respaldo con `pg_dump` (previsto en el Paso 2.5). |
+| `database/restore.ps1` | Restauración controlada (prevista en el Paso 2.5). |
 
 ### 5.2 Migraciones de EF Core
 

@@ -18,6 +18,10 @@ INSERT INTO estado_prestamo (es_pres_desc)
 VALUES ('PENDIENTE'), ('FINALIZADO'), ('ATRASADO')
 ON CONFLICT (es_pres_desc) DO NOTHING;
 
+-- Los estados de aprobación (PENDIENTE, APROBADA, RECHAZADA), los
+-- estados de producto y los tipos de baja no tienen tabla de catálogo:
+-- están restringidos con CHECK en 01_schema.sql. No se insertan filas.
+
 -- Áreas del Excel real (hoja "Inventario Fisico (2)").
 -- Se conserva el nombre tal como aparece en la columna D y el
 -- prefijo de la columna E. Dos áreas pueden compartir prefijo:

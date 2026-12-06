@@ -72,4 +72,4 @@ La API expone `GET /health` para comprobar que está viva. Responde JSON, regist
 
 ## Estado
 
-Fase 0 — preparación. La solución compila, la base se crea desde cero con los scripts de `database/` y la API ya tiene configuración, logging, health check y manejo de errores. El siguiente paso es cargar los datos iniciales (Paso 0.5).
+Fase 0 — preparación completada. La solución compila, la base se crea desde cero con los scripts de `database/`, la API tiene configuración, logging, health check y manejo de errores, y ya están cargados los 369 productos del Excel y las cuentas iniciales. El siguiente paso es el dominio y los contratos (Paso 1.1).
