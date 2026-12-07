@@ -207,10 +207,10 @@ La actividad de planificación establece criterios para el despliegue y la recup
 - [x] Aplicar la regla de una sola sesión activa. — **Paso 1.3.3:** rechaza un segundo inicio sin cerrar la sesión existente.
 - [x] Validar el token de sesión en cada petición autenticada. — **Paso 1.3.4:** `ServicioSesiones` y esquema `Sesion`; valida sesión activa, expiración absoluta e inactividad, cierra sesiones vencidas y protege `GET /auth/me`.
 - [x] Implementar logout, expiración por inactividad y revocación por Administrador. — **Paso 1.3.5:** `POST /auth/logout` cierra la sesión actual y `POST /auth/usuarios/{idUsuario}/revocar` permite al rol `r_admin` revocar las sesiones activas; la expiración se aplica al validar el token y antes de aceptar un nuevo login.
-- [ ] Implementar cambio de contraseña obligatorio.
-- [x] Registrar login/logout en auditoría. — **Pasos 1.3.3 y 1.3.5:** se auditan `LOGIN`, `LOGIN_FALLIDO`, `LOGIN_RECHAZADO`, `LOGOUT` y `SESION_REVOCADA`.
-- [ ] Endpoints: `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/change-password`. — **Paso 1.3.5:** disponibles login, logout, me y revocación administrativa; falta cambio de contraseña.
-- [ ] Pruebas: credenciales válidas/inválidas, cuenta inactiva, bloqueo, segunda sesión, expiración. — **Paso 1.3.5:** cubiertos login, bloqueo, sesión única, expiración, logout y revocación en pruebas unitarias; la matriz completa corresponde al Paso 1.3.9.
+- [x] Implementar cambio de contraseña obligatorio. — **Paso 1.3.6:** `ServicioAutenticacion.CambiarPasswordAsync`, endpoint `POST /auth/change-password` y `MiddlewarePasswordObligatoria` para bloquear otras rutas mientras `DEBE_CAMBIAR_PASSWORD` siga activo.
+- [x] Registrar login/logout en auditoría. — **Pasos 1.3.3, 1.3.5 y 1.3.6:** se auditan `LOGIN`, `LOGIN_FALLIDO`, `LOGIN_RECHAZADO`, `LOGOUT`, `SESION_REVOCADA`, `CAMBIO_PASSWORD` y `CAMBIO_PASSWORD_FALLIDO`.
+- [x] Endpoints: `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/change-password`. — **Paso 1.3.6:** todos disponibles, además de `POST /auth/usuarios/{idUsuario}/revocar`.
+- [ ] Pruebas: credenciales válidas/inválidas, cuenta inactiva, bloqueo, segunda sesión, expiración. — **Paso 1.3.6:** cubiertos login, bloqueo, sesión única, expiración, logout, revocación, cambio obligatorio de contraseña y middleware; la matriz completa de autenticación corresponde al Paso 1.3.9.
 
 **Commit:** `feat(auth): login, sesión única y cambio de contraseña`
 

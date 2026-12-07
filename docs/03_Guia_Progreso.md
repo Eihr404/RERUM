@@ -21,7 +21,7 @@
 | Persistencia | Mapeada y probada | Migración EF Core equivalente al esquema, repositorios, unidad de trabajo y auditoría automática. |
 | API | Configuración base lista | Logging JSON, `ProblemDetails`, health check y carpetas; los módulos empiezan en el Paso 1. |
 | Cliente WPF | No iniciado | Depende de los módulos del Paso 1. |
-| Pruebas | Dominio, persistencia y autenticación cubiertos | 90 pruebas unitarias (59 previas + 16 de login/tokens + 9 de validación de sesión + 6 de logout/revocación) y 13 de integración; las que requieren PostgreSQL se omiten si falta `RERUM_TEST_CONNECTION`. |
+| Pruebas | Dominio, persistencia y autenticación cubiertos | 95 pruebas unitarias (90 previas + 5 de cambio de contraseña) y 22 de integración (15 aprobadas sin BD y 7 omitidas si falta `RERUM_TEST_CONNECTION`). |
 | Módulos funcionales | Pendientes | Secuencia 2.1 a 2.11 del plan. |
 | Push / PR | No realizado | Solo hay commits locales; no se publica hasta cerrar un módulo completo. |
 
@@ -231,6 +231,14 @@ Falta por hacer el paso X sobre ...
 - **Commit:** `d769a10` — `feat(auth): logout, expiracion y revocacion de sesiones`.
 - **Falta por hacer el paso 1.3.6 sobre el cambio obligatorio de contraseña.**
 
+#### 2026-12-06 — Paso 1.3.6: cambio obligatorio de contraseña
+
+- **Paso:** 1.3.6 — cambio obligatorio de contraseña para cuentas temporales (`DEBE_CAMBIAR_PASSWORD`) y bloqueo de rutas mientras esté pendiente.
+- **Qué se hizo:** se agregaron `SolicitudCambioPassword`, `CambioPasswordFallidaException` (`MotivoFalloCambioPassword`) y `CambiarPasswordAsync` en `IServicioAutenticacion` / `ServicioAutenticacion`. El servicio valida cuenta activa, verifica la contraseña actual (auditando `CAMBIO_PASSWORD_FALLIDO` si falla), valida la política mínima mediante `IServicioPassword`, impide reutilizar la contraseña actual, actualiza `PasswordHash`, desactiva `DebeCambiarPassword` y audita `CAMBIO_PASSWORD`. En `Rerum.Server` se agregó `POST /auth/change-password` y `MiddlewarePasswordObligatoria.UsarPasswordObligatoria(app)` (registrado en `Program.cs` entre `UseAuthentication` y `UseAuthorization`), que responde `403` (`cambio_password_requerido`) en rutas generales mientras `DEBE_CAMBIAR_PASSWORD=TRUE` y permite únicamente `/auth/login`, `/auth/logout`, `/auth/me`, `/auth/change-password` y `/health`. No se modificó el esquema de PostgreSQL, los contratos compartidos ni la interfaz WPF.
+- **Verificación:** `dotnet build Rerum.sln --no-restore -m:1` compila los 8 proyectos con 0 advertencias y 0 errores; `dotnet format Rerum.sln --verify-no-changes --no-restore` pasa; `dotnet test Rerum.sln --no-build` aprueba 95 pruebas unitarias (5 nuevas sobre cambio de contraseña) y 15 de integración (incluyendo 1 prueba de rechazo `401` en `/auth/change-password` y 8 casos de `MiddlewarePasswordObligatoriaTests`), con 7 pruebas dependientes de PostgreSQL omitidas por no configurar `RERUM_TEST_CONNECTION`.
+- **Commit:** `112b14e` — `feat(auth): cambio obligatorio de contrasena`.
+- **Falta por hacer el paso 1.3.7 sobre la pantalla de login en WPF.**
+
 ---
 
 #### 2026-12-06 — Paso 1.2.1: consolidación técnica y documental
@@ -258,7 +266,7 @@ Falta por hacer el paso X sobre ...
 | 9 | 1.3.3 | Login y sesión única. | Completado (`fddc4c5`). |
 | 10 | 1.3.4 | Validación de tokens. | Completado (`1016c59`). |
 | 11 | 1.3.5 | Logout, expiración y revocación. | Completado (`d769a10`). |
-| 12 | 1.3.6 | Cambio obligatorio de contraseña. | Pendiente. |
+| 12 | 1.3.6 | Cambio obligatorio de contraseña. | Completado (`112b14e`). |
 | 13 | 1.3.7 | Pantalla de login WPF. | Pendiente. |
 | 14 | 1.3.8 | Gestión de sesión WPF. | Pendiente. |
 | 15 | 1.3.9 | Pruebas de autenticación. | Pendiente. |
@@ -272,7 +280,7 @@ Falta por hacer el paso X sobre ...
 | 23 | 2.5 | Respaldos y restauración. | Pendiente. |
 | 24 | 2.6 | Apoyo en indicadores. | Pendiente. |
 
-**Siguiente acción concreta:** ejecutar el Paso 1.3.6 (cambio obligatorio de contraseña) reutilizando `IServicioPassword`, `IUnidadDeTrabajo` y el indicador `DEBE_CAMBIAR_PASSWORD`. El logout, la expiración y la revocación ya están cerrados y probados; no se modificó el esquema, los contratos compartidos ni la interfaz WPF. Para conectarse a una base real se necesitan las credenciales locales de PostgreSQL; para la cuenta presidencial definitiva, los datos reales de la administración.
+**Siguiente acción concreta:** ejecutar el Paso 1.3.7 (pantalla de login en WPF) consumiendo `POST /auth/login` y `POST /auth/change-password` mediante el cliente HTTP hacia la API, conservando el token solo en memoria y respetando el diseño visual y de accesibilidad. Para conectarse a una base real se necesitan las credenciales locales de PostgreSQL; para la cuenta presidencial definitiva, los datos reales de la administración.
 
 ---
 
@@ -367,6 +375,7 @@ La reconciliación del historial de EF Core requiere autorización independiente
 | `fddc4c5` | `feat(auth): login y sesion unica` | Local |
 | `1016c59` | `feat(auth): validacion de tokens de sesion` | Local |
 | `d769a10` | `feat(auth): logout, expiracion y revocacion de sesiones` | Local |
+| `112b14e` | `feat(auth): cambio obligatorio de contrasena` | Local |
 
 La lista anterior es histórica. La rama verificada para el paso 1.2.1 es `feature/base-transversal`.
 
