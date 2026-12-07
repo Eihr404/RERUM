@@ -21,7 +21,7 @@
 | Persistencia | Mapeada y probada | Migración EF Core equivalente al esquema, repositorios, unidad de trabajo y auditoría automática. |
 | API | Configuración base lista | Logging JSON, `ProblemDetails`, health check y carpetas; los módulos empiezan en el Paso 1. |
 | Cliente WPF | No iniciado | Depende de los módulos del Paso 1. |
-| Pruebas | Dominio y persistencia cubiertos | 29 pruebas unitarias y 6 de integración con PostgreSQL; pasan. |
+| Pruebas | Dominio y persistencia cubiertos | 59 pruebas unitarias y 6 de integración con PostgreSQL; pasan u omiten según la conexión. |
 | Módulos de Persona B | No iniciados | Autenticación, préstamos, bajas, importación y respaldos. |
 | Módulos de Persona A | No iniciados | Productos, inventario, proveedores, compras y alertas. |
 | Push / PR | No realizado | Solo hay commits locales; no se publica hasta cerrar un módulo completo. |
@@ -200,6 +200,14 @@ Falta por hacer el paso X sobre ...
 - **Commit:** `9a3e167` — `feat(infra): DbContext, mapeos y repositorios`.
 - **Falta por hacer el paso 1.3 sobre autenticación con hash de contraseñas, sesión única y cambio de contraseña.**
 
+#### 2026-12-06 — Paso 1.3.2: generación y verificación de contraseñas
+
+- **Paso:** 1.3.2 — servicio de hashing compatible con las cuentas iniciales.
+- **Qué se hizo:** se creó `Rerum.Application/Seguridad` con `IServicioPassword`, `PoliticaPassword`, `ResultadoVerificacionPassword` y `ServicioPassword`. El servicio usa PBKDF2-HMAC-SHA256 con 600.000 iteraciones, sal aleatoria de 128 bits y hash de 256 bits, y produce el formato `PBKDF2-SHA256:<iteraciones>:<sal-base64>:<hash-base64>` que ya usan `scripts/Generar-HashPassword.ps1` y `database/05_usuarios.sql`. La verificación usa comparación en tiempo constante, acepta hashes de formatos ajenos dentro de límites defensivos, devuelve un resultado negativo ante formatos inválidos sin exponer datos y marca `NecesitaRehash` cuando las iteraciones o los tamaños no coinciden con la política actual. `ValidarPolitica` exige al menos 12 caracteres y rechaza contraseñas vacías o solo espacios. No se implementó login, tokens, sesiones ni interfaz WPF.
+- **Verificación:** se generó un hash ficticio con el script de PowerShell y el servicio lo verificó correctamente; también se comprobó que dos hashes de la misma contraseña usan sales distintas. Las 30 pruebas nuevas cubren formato, contraseña correcta e incorrecta, sal aleatoria, compatibilidad con el script, rehash por iteraciones o sal, formatos inválidos, hash nulo, iteraciones excesivas, contraseña vacía y política mínima. `dotnet build Rerum.sln` compila con 0 advertencias y 0 errores; `dotnet format Rerum.sln --verify-no-changes` pasa; `dotnet test Rerum.sln` ejecuta 59 pruebas unitarias correctas y las 6 de integración se omiten por no configurar `RERUM_TEST_CONNECTION`.
+- **Commit:** `7a3d5e7` — `feat(auth): generacion y verificacion de contrasenas`.
+- **Falta por hacer el paso 1.3.3 sobre login y sesión única.**
+
 ---
 
 ## 4. Próximos pasos
@@ -213,17 +221,25 @@ Falta por hacer el paso X sobre ...
 | 5 | 0.5 | Cargar catálogos, áreas, administrador inicial y 369 productos. | Completado (`8e27c05`). |
 | 6 | 1.1 | Dominio, contratos y reglas. | Completado (`b979a6f`). |
 | 7 | 1.2 | Persistencia con EF Core y migraciones. | Completado (`9a3e167`). |
-| 8 | 1.3 | Autenticación y sesión única. | Pendiente. |
-| 9 | 1.4 | Autorización y aprobaciones. | Pendiente. |
-| 10 | 1.5 | Auditoría y manejo de errores. | Pendiente. |
-| 11 | 2.1 | Usuarios. | Pendiente. |
-| 12 | 2.2 | Préstamos y devoluciones. | Pendiente. |
-| 13 | 2.3 | Bajas. | Pendiente. |
-| 14 | 2.4 | Importación Excel. | Pendiente. |
-| 15 | 2.5 | Respaldos y restauración. | Pendiente. |
-| 16 | 2.6 | Apoyo en indicadores. | Pendiente. |
+| 8 | 1.3.2 | Generación y verificación de contraseñas. | Completado (`7a3d5e7`). |
+| 9 | 1.3.3 | Login y sesión única. | Pendiente. |
+| 10 | 1.3.4 | Validación de tokens. | Pendiente. |
+| 11 | 1.3.5 | Logout, expiración y revocación. | Pendiente. |
+| 12 | 1.3.6 | Cambio obligatorio de contraseña. | Pendiente. |
+| 13 | 1.3.7 | Pantalla de login WPF. | Pendiente. |
+| 14 | 1.3.8 | Gestión de sesión WPF. | Pendiente. |
+| 15 | 1.3.9 | Pruebas de autenticación. | Pendiente. |
+| 16 | 1.3.10 | Cierre de autenticación. | Pendiente. |
+| 17 | 1.4 | Autorización y aprobaciones. | Pendiente. |
+| 18 | 1.5 | Auditoría y manejo de errores. | Pendiente. |
+| 19 | 2.1 | Usuarios. | Pendiente. |
+| 20 | 2.2 | Préstamos y devoluciones. | Pendiente. |
+| 21 | 2.3 | Bajas. | Pendiente. |
+| 22 | 2.4 | Importación Excel. | Pendiente. |
+| 23 | 2.5 | Respaldos y restauración. | Pendiente. |
+| 24 | 2.6 | Apoyo en indicadores. | Pendiente. |
 
-**Siguiente acción concreta:** ejecutar el Paso 1.3 (autenticación con hash de contraseñas, login, sesión única y cambio de contraseña). La persistencia, el dominio y las reglas ya están cerrados y probados. Para conectarse a una base real se necesitan las credenciales locales de PostgreSQL; para la cuenta presidencial definitiva, los datos reales de la administración.
+**Siguiente acción concreta:** ejecutar el Paso 1.3.3 (login y sesión única) reutilizando `IServicioPassword`. La generación y verificación de contraseñas ya están cerradas y probadas; no se modificaron login, tokens, sesiones ni interfaz WPF. Para conectarse a una base real se necesitan las credenciales locales de PostgreSQL; para la cuenta presidencial definitiva, los datos reales de la administración.
 
 ---
 
@@ -258,6 +274,7 @@ Falta por hacer el paso X sobre ...
 | `8e27c05` | `db(seed): catalogos, areas, productos y usuarios iniciales` | Local |
 | `b979a6f` | `feat(domain): entidades, enums y reglas base` | Local |
 | `9a3e167` | `feat(infra): DbContext, mapeos y repositorios` | Local |
+| `7a3d5e7` | `feat(auth): generacion y verificacion de contrasenas` | Local |
 
 No se ha hecho push. La rama `develop` existe localmente; la rama de trabajo es `feature/base-documentacion`.
 
