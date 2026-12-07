@@ -47,6 +47,15 @@ public interface IUnidadDeTrabajo : IAsyncDisposable
 
     Task IniciarTransaccionAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Serializa la resolución de una solicitud con la misma clave dentro de
+    /// la transacción actual.
+    /// </summary>
+    Task BloquearOperacionAsync(
+        string tipo,
+        int idSolicitud,
+        CancellationToken cancellationToken = default);
+
     Task ConfirmarTransaccionAsync(CancellationToken cancellationToken = default);
 
     Task RevertirTransaccionAsync(CancellationToken cancellationToken = default);

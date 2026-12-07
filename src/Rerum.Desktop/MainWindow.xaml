@@ -87,9 +87,18 @@
                         </Image.Style>
                     </Image>
                 <StackPanel DockPanel.Dock="Bottom" Margin="4,7,4,12">
-                    <Button IsEnabled="False" ToolTip="Disponible después de iniciar sesión" AutomationProperties.Name="Cerrar sesión"
+                    <Button Command="{Binding Sesion.CerrarSesionCommand}" ToolTip="Cerrar sesión" AutomationProperties.Name="Cerrar sesión"
                             Background="{StaticResource MarinoSecundario}" BorderBrush="{StaticResource MarinoSecundario}"
-                            Style="{StaticResource BotonSecundario}">
+                            >
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource BotonSecundario}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Sesion}" Value="{x:Null}">
+                                        <Setter Property="IsEnabled" Value="False" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE8AC;" Style="{StaticResource IconoLineal}" Foreground="{StaticResource TextoMarca}" />
                             <TextBlock Text="Cerrar sesión" Foreground="{StaticResource TextoMarca}" Margin="8,0,0,0"
@@ -189,9 +198,9 @@
                             <TextBlock Text="{Binding Conexion.Resumen}" TextWrapping="Wrap" MaxWidth="260" />
                         </Border>
                         <StackPanel Orientation="Horizontal" Margin="0,3,0,3" VerticalAlignment="Center"
-                                    AutomationProperties.Name="Perfil sin sesión">
+                                    AutomationProperties.Name="Perfil de usuario">
                             <TextBlock Text="&#xE77B;" Style="{StaticResource IconoLineal}" Foreground="{DynamicResource TextoSecundario}" />
-                            <TextBlock Text="Sin sesión" Margin="7,0,0,0" Style="{StaticResource TextoAuxiliar}" />
+                            <TextBlock Text="{Binding Sesion.NombreUsuario, TargetNullValue=Sin sesión, FallbackValue=Sin sesión}" Margin="7,0,0,0" Style="{StaticResource TextoAuxiliar}" />
                         </StackPanel>
                     </WrapPanel>
                 </DockPanel>

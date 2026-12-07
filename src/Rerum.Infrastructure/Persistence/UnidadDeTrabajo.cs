@@ -1,5 +1,9 @@
+using System.Data.Common;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Npgsql;
 using Rerum.Application.Abstractions;
+using Rerum.Application.Autenticacion;
 
 namespace Rerum.Infrastructure.Persistence;
 
@@ -88,14 +92,56 @@ public sealed class UnidadDeTrabajo : IUnidadDeTrabajo
     public IAreaTrabajoRepositorio AreasTrabajo
         => _areasTrabajo ??= new Repositorios.AreaTrabajoRepositorio(_contexto);
 
-    public Task<int> GuardarCambiosAsync(CancellationToken cancellationToken = default)
-        => _contexto.SaveChangesAsync(cancellationToken);
+    public async Task<int> GuardarCambiosAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await _contexto.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+        { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ux_sesion_usuario_activa" })
+        {
+            throw new SesionActivaConcurrenteException(ex);
+        }
+    }
 
     public async Task IniciarTransaccionAsync(CancellationToken cancellationToken = default)
     {
         _transaccion ??= await _contexto.Database
             .BeginTransactionAsync(cancellationToken)
             .ConfigureAwait(false);
+    }
+
+    public async Task BloquearOperacionAsync(
+        string tipo,
+        int idSolicitud,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(tipo);
+
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(idSolicitud);
+
+        IDbContextTransaction transaccion = _contexto.Database.CurrentTransaction
+            ?? throw new InvalidOperationException(
+                "El bloqueo de operación requiere una transacción activa.");
+
+        await _contexto.Database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+
+        await using DbCommand comando = _contexto.Database.GetDbConnection().CreateCommand();
+        comando.Transaction = transaccion.GetDbTransaction();
+        comando.CommandText = "SELECT pg_advisory_xact_lock(hashtext(@tipo), @idSolicitud)";
+
+        DbParameter parametroTipo = comando.CreateParameter();
+        parametroTipo.ParameterName = "tipo";
+        parametroTipo.Value = tipo;
+        comando.Parameters.Add(parametroTipo);
+
+        DbParameter parametroId = comando.CreateParameter();
+        parametroId.ParameterName = "idSolicitud";
+        parametroId.Value = idSolicitud;
+        comando.Parameters.Add(parametroId);
+
+        await comando.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task ConfirmarTransaccionAsync(CancellationToken cancellationToken = default)

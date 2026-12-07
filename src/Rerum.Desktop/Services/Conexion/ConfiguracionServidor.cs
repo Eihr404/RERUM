@@ -15,6 +15,15 @@ public sealed record ConfiguracionServidor
 
     public Uri DireccionBase { get; }
 
+    public static bool IntentarDesdeHttps(string? valor, [NotNullWhen(true)] out ConfiguracionServidor? configuracion)
+    {
+        configuracion = null;
+        return Uri.TryCreate(valor, UriKind.Absolute, out Uri? uri)
+            && uri.Scheme == Uri.UriSchemeHttps && uri.UserInfo.Length == 0
+            && uri.PathAndQuery == "/" && uri.Fragment.Length == 0
+            && IntentarCrear(uri.IdnHost, uri.Port, uri.Scheme, out configuracion);
+    }
+
     public static bool IntentarCrear(
         string? servidor,
         int puerto,

@@ -4,7 +4,10 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using Rerum.Contracts.Usuarios;
+using Rerum.Desktop.Modules.Autenticacion.ViewModels;
+using Rerum.Desktop.Services;
 using Rerum.Desktop.Services.Conexion;
+using Rerum.Desktop.ViewModels;
 
 namespace Rerum.Desktop.Tests;
 
@@ -187,6 +190,159 @@ public sealed class ClienteApiTests
         Assert.False(valido);
         Assert.Null(configuracion);
 #endif
+    }
+
+    [Fact]
+    public async Task ProbarOtroServidorSinGuardarloConservaElDestinoDeLaSesion()
+    {
+        var ruta = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"rerum-destino-{Guid.NewGuid():N}.json");
+        var almacen = new AlmacenConfiguracionServidor(ruta);
+        var original = Destino();
+        await almacen.GuardarAsync(original, CancellationToken.None);
+        try
+        {
+            using var cliente = CrearCliente((solicitud, _) =>
+            {
+                Assert.Equal("otro.local", solicitud.RequestUri?.Host);
+                Assert.Null(solicitud.Headers.Authorization);
+                return Task.FromResult(Respuesta(HttpStatusCode.OK, Salud));
+            });
+            var conexion = new ConexionViewModel(almacen, new ComprobadorConexion(cliente));
+            await conexion.InicializarAsync();
+            var tokenDestino = conexion.ObtenerTokenDestino(original.DireccionBase);
+            int cambios = 0;
+            conexion.DestinoCambiado += (_, _) => cambios++;
+            Assert.True(ConfiguracionServidor.IntentarCrear("otro.local", 443, "https", out var candidato));
+
+            await conexion.ProbarAsync(candidato, CancellationToken.None);
+
+            Assert.Equal(0, cambios);
+            Assert.False(tokenDestino.IsCancellationRequested);
+            Assert.Equal(original, conexion.Configuracion);
+            Assert.Equal(original, await almacen.CargarAsync());
+            conexion.Cancelar();
+        }
+        finally
+        {
+            System.IO.File.Delete(ruta);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CambiarDestinoCierraSesionSoloEnElOrigenYEsperaAntesDeGuardar(bool origenDisponible)
+    {
+        var ruta = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"rerum-destino-{Guid.NewGuid():N}.json");
+        var configuraciones = new AlmacenConfiguracionServidor(ruta);
+        var original = Destino();
+        await configuraciones.GuardarAsync(original);
+        var solicitudLogout = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var responderLogout = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int cierres = 0;
+        using var transporte = CrearCliente(async (solicitud, ct) =>
+        {
+            if (solicitud.RequestUri!.AbsolutePath == "/auth/logout")
+            {
+                Assert.Equal(original.DireccionBase.Authority, solicitud.RequestUri.Authority);
+                Assert.Equal("token-sintetico", solicitud.Headers.Authorization?.Parameter);
+                cierres++;
+                solicitudLogout.TrySetResult();
+                await responderLogout.Task.WaitAsync(ct);
+                return new HttpResponseMessage(origenDisponible ? HttpStatusCode.NoContent : HttpStatusCode.ServiceUnavailable);
+            }
+
+            Assert.Null(solicitud.Headers.Authorization);
+            if (solicitud.RequestUri.AbsolutePath == "/auth/login")
+            {
+                Assert.Equal(original.DireccionBase.Authority, solicitud.RequestUri.Authority);
+                return origenDisponible
+                    ? Respuesta(HttpStatusCode.OK, """{"token":"token-nuevo","usuario":{"usuario":"sintetico"}}""")
+                    : new HttpResponseMessage(HttpStatusCode.Conflict);
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+        });
+        var conexion = new ConexionViewModel(configuraciones, new ComprobadorConexion(transporte));
+        try
+        {
+            await conexion.InicializarAsync();
+            var tokenDestino = conexion.ObtenerTokenDestino(original.DireccionBase);
+            var almacen = new AlmacenSesionEnMemoria();
+            almacen.Establecer("token-sintetico", new UsuarioDto { Usuario = "sintetico" }, original.DireccionBase);
+            var autenticacion = new ClienteAutenticacionApi(transporte, conexion.ObtenerTokenDestino);
+            var gestor = new GestorSesionCliente(autenticacion, almacen);
+            using var sesion = new MainWindowViewModel(almacen, gestor);
+            var salidas = new List<SesionFinalizadaEventArgs>();
+            sesion.SesionFinalizada += (_, salida) => salidas.Add(salida);
+            bool aceptar = false;
+            int confirmaciones = 0;
+            var dialogo = new ConfiguracionConexionViewModel(conexion, (mensaje, noDisponible) =>
+            {
+                Assert.True(noDisponible);
+                Assert.Contains("cerrará tu sesión local", mensaje);
+                confirmaciones++;
+                return aceptar;
+            }, sesion.CambiarServidorAsync);
+
+            await dialogo.EjecutarAsync(guardar: true);
+            Assert.True(almacen.EstaAutenticado);
+            Assert.Equal(0, confirmaciones);
+
+            dialogo.Servidor = "otro.local";
+            await dialogo.EjecutarAsync(guardar: false);
+            Assert.True(almacen.EstaAutenticado);
+            Assert.Equal(0, cierres);
+            await dialogo.EjecutarAsync(guardar: true);
+            Assert.True(almacen.EstaAutenticado);
+            Assert.Equal(original, await configuraciones.CargarAsync());
+            Assert.Equal(0, cierres);
+
+            aceptar = true;
+            Task cambio = dialogo.EjecutarAsync(guardar: true);
+            await solicitudLogout.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await dialogo.EjecutarAsync(guardar: true);
+            await sesion.CerrarSesionAsync();
+            dialogo.Cancelar();
+            Assert.Empty(salidas);
+            Assert.False(tokenDestino.IsCancellationRequested);
+            Assert.Equal(original, await configuraciones.CargarAsync());
+            responderLogout.SetResult();
+            await cambio.WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Equal(1, cierres);
+            Assert.Equal(2, confirmaciones);
+            Assert.Null(almacen.Token);
+            Assert.Null(almacen.UsuarioActual);
+            Assert.True(tokenDestino.IsCancellationRequested);
+            Assert.Equal("otro.local", (await configuraciones.CargarAsync())?.DireccionBase.Host);
+            string? aviso = Assert.Single(salidas).Mensaje;
+            Assert.Contains("El servidor cambió", aviso);
+            Assert.Equal(!origenDisponible, aviso!.Contains("no confirmó", StringComparison.Ordinal));
+
+            var restaurar = new ConfiguracionConexionViewModel(conexion, (_, _) => false)
+            {
+                Servidor = original.DireccionBase.Host
+            };
+            await restaurar.EjecutarAsync(guardar: true);
+            var credenciales = new LoginRequest { Usuario = "sintetico", Password = "solo-pruebas" };
+            if (origenDisponible)
+            {
+                var login = await autenticacion.IniciarSesionAsync(original.DireccionBase, credenciales);
+                Assert.Equal("token-nuevo", login.Token);
+            }
+            else
+            {
+                var error = await Assert.ThrowsAsync<ApiClienteException>(
+                    () => autenticacion.IniciarSesionAsync(original.DireccionBase, credenciales));
+                Assert.Equal(HttpStatusCode.Conflict, error.EstadoHttp);
+            }
+        }
+        finally
+        {
+            conexion.Cancelar();
+            System.IO.File.Delete(ruta);
+        }
     }
 
     private static ConfiguracionServidor Destino()

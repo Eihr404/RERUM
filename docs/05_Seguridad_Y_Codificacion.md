@@ -97,7 +97,7 @@ Ocultar un botón en WPF **no** es control de acceso.
 - Token aleatorio de al menos 256 bits.
 - Se guarda **solo el hash** del token en `SESION_USUARIO`.
 - El token viaja en la cabecera `Authorization`.
-- Expiración absoluta y por inactividad.
+- Expiración absoluta y por inactividad. El sondeo de `GET /auth/me` valida la sesión sin renovar la última actividad. Las operaciones autenticadas que registran actividad solo actualizan sesiones aún vigentes.
 - Logout invalida el token.
 - El Administrador puede revocar una sesión.
 - Si se intenta un segundo inicio, se rechaza y se informa; no se cierra la sesión existente sin intervención.

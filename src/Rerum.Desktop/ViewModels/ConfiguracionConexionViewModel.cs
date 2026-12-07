@@ -10,22 +10,28 @@ internal sealed class ConfiguracionConexionViewModel : INotifyPropertyChanged
 {
     private const string Instruccion = "Indica el servidor y el puerto para comprobar la conexión.";
     private readonly ConexionViewModel _conexion;
+    private readonly Func<string, bool, bool> _confirmarCambio;
+    private readonly Func<Func<Task>, Task>? _cambiarConSesion;
     private CancellationTokenSource? _operacion;
+    private (Uri Destino, EstadoConexion Estado)? _ultimaPrueba;
     private string _servidor;
     private string _puerto;
     private string _protocolo;
     private string _resultado = Instruccion;
 
-    public ConfiguracionConexionViewModel(ConexionViewModel conexion)
+    public ConfiguracionConexionViewModel(ConexionViewModel conexion, Func<string, bool, bool> confirmarCambio,
+        Func<Func<Task>, Task>? cambiarConSesion = null)
     {
         _conexion = conexion;
+        _confirmarCambio = confirmarCambio;
+        _cambiarConSesion = cambiarConSesion;
         Uri? direccion = conexion.Configuracion?.DireccionBase;
         _servidor = direccion?.IdnHost ?? string.Empty;
         _puerto = (direccion?.Port ?? 443).ToString(CultureInfo.InvariantCulture);
         _protocolo = direccion?.Scheme ?? Uri.UriSchemeHttps;
         Probar = new ComandoVisual(() => _ = EjecutarAsync(guardar: false), () => Editable);
         Guardar = new ComandoVisual(() => _ = EjecutarAsync(guardar: true), () => Editable);
-        CancelarOperacion = new ComandoVisual(Cancelar, () => !Editable);
+        CancelarOperacion = new ComandoVisual(Cancelar, () => !Editable && !Guardando);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -39,6 +45,7 @@ internal sealed class ConfiguracionConexionViewModel : INotifyPropertyChanged
     public ComandoVisual Guardar { get; }
     public ComandoVisual CancelarOperacion { get; }
     public bool Editable => _operacion is null;
+    public bool Guardando { get; private set; }
 
     public string Servidor
     {
@@ -68,10 +75,21 @@ internal sealed class ConfiguracionConexionViewModel : INotifyPropertyChanged
         }
     }
 
-    public void Cancelar() => _operacion?.Cancel();
-
-    private async Task EjecutarAsync(bool guardar)
+    public void Cancelar()
     {
+        if (!Guardando)
+        {
+            _operacion?.Cancel();
+        }
+    }
+
+    internal async Task EjecutarAsync(bool guardar)
+    {
+        if (!Editable)
+        {
+            return;
+        }
+
         if (!int.TryParse(Puerto, NumberStyles.None, CultureInfo.InvariantCulture, out int puerto)
             || !ConfiguracionServidor.IntentarCrear(Servidor, puerto, Protocolo, out var configuracion))
         {
@@ -79,24 +97,51 @@ internal sealed class ConfiguracionConexionViewModel : INotifyPropertyChanged
             return;
         }
 
+        bool cambiaDestino = _conexion.Configuracion?.DireccionBase != configuracion.DireccionBase;
+        bool cerrarSesion = cambiaDestino && _cambiarConSesion is not null;
+        bool destinoNoDisponible = cambiaDestino && _ultimaPrueba is { } prueba
+            && prueba.Destino == configuracion.DireccionBase && prueba.Estado != EstadoConexion.Disponible;
         using var operacion = new CancellationTokenSource();
         _operacion = operacion;
         ActualizarComandos();
+        bool guardado = false;
         try
         {
             if (guardar)
             {
-                Resultado = "Guardando configuración…";
-                await _conexion.GuardarAsync(configuracion, operacion.Token);
-                Guardado?.Invoke(this, EventArgs.Empty);
-                return;
-            }
+                if ((cerrarSesion || destinoNoDisponible)
+                    && !_confirmarCambio(MensajeCambio(cerrarSesion, destinoNoDisponible), destinoNoDisponible))
+                {
+                    Resultado = "Cambio cancelado.";
+                    return;
+                }
 
-            Resultado = ConexionViewModel.Describir(EstadoConexion.Comprobando, configuracion);
-            EstadoConexion estado = await _conexion.ProbarAsync(configuracion, operacion.Token);
-            Resultado = ConexionViewModel.Describir(estado, configuracion);
+                operacion.Token.ThrowIfCancellationRequested();
+                Guardando = true;
+                ActualizarComandos();
+                Resultado = cerrarSesion ? "Cerrando sesión en el servidor anterior…" : "Guardando configuración…";
+                Task PersistirAsync()
+                {
+                    if (cerrarSesion)
+                    {
+                        _conexion.CancelarOperacionesDestino();
+                    }
+
+                    return _conexion.GuardarAsync(configuracion, operacion.Token);
+                }
+
+                await (cerrarSesion ? _cambiarConSesion!(PersistirAsync) : PersistirAsync());
+                guardado = true;
+            }
+            else
+            {
+                Resultado = ConexionViewModel.Describir(EstadoConexion.Comprobando, configuracion);
+                EstadoConexion estado = await _conexion.ProbarAsync(configuracion, operacion.Token);
+                _ultimaPrueba = (configuracion.DireccionBase, estado);
+                Resultado = ConexionViewModel.Describir(estado, configuracion);
+            }
         }
-        catch (OperationCanceledException) when (operacion.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
             Resultado = "Operación cancelada.";
         }
@@ -106,9 +151,25 @@ internal sealed class ConfiguracionConexionViewModel : INotifyPropertyChanged
         }
         finally
         {
+            Guardando = false;
             _operacion = null;
             ActualizarComandos();
         }
+
+        if (guardado)
+        {
+            Guardado?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private static string MensajeCambio(bool cerrarSesion, bool destinoNoDisponible)
+    {
+        string mensaje = cerrarSesion
+            ? "Cambiar de servidor cerrará tu sesión local. Si el servidor anterior no responde, su cierre remoto quedará sin confirmar. "
+            : string.Empty;
+        return mensaje + (destinoNoDisponible
+            ? "La última comprobación indicó que el destino no está disponible. Puedes cancelar o guardar de todos modos."
+            : "¿Deseas guardar el nuevo destino?");
     }
 
     private void Editar(ref string campo, string valor, [CallerMemberName] string? propiedad = null)

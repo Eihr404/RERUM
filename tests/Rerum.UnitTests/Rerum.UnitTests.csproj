@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
@@ -22,6 +22,7 @@
     <ProjectReference Include="..\..\src\Rerum.Domain\Rerum.Domain.csproj" />
     <ProjectReference Include="..\..\src\Rerum.Application\Rerum.Application.csproj" />
     <ProjectReference Include="..\..\src\Rerum.Contracts\Rerum.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\Rerum.Desktop\Rerum.Desktop.csproj" />
   </ItemGroup>
 
 </Project>
