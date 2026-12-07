@@ -20,8 +20,8 @@
 | Base de datos | Regularizada, con datos iniciales | `01_schema.sql` a `05_usuarios.sql`; 27 tablas, 21 áreas, 369 productos y 2 cuentas iniciales. |
 | Persistencia | Mapeada y probada | Migración EF Core equivalente al esquema, repositorios, unidad de trabajo y auditoría automática. |
 | API | Configuración base lista | Logging JSON, `ProblemDetails`, health check y carpetas; los módulos empiezan en el Paso 1. |
-| Cliente WPF | Inicio de sesión implementado | Pantalla de login y cambio obligatorio de contraseña en `Rerum.Desktop` (Paso 1.3.7). |
-| Pruebas | Dominio, persistencia, autenticación y login WPF cubiertos | 115 pruebas unitarias (95 previas + 20 de cliente HTTP y `LoginViewModel`) y 22 de integración (15 aprobadas sin BD y 7 omitidas si falta `RERUM_TEST_CONNECTION`). |
+| Cliente WPF | Autenticación y sesión implementadas | Login, cambio obligatorio y gestión de sesión en `Rerum.Desktop` (Pasos 1.3.7 y 1.3.8). |
+| Pruebas | Dominio, persistencia, autenticación y WPF cubiertos | 124 pruebas unitarias (115 previas + 9 de gestión de sesión WPF) y 22 de integración (15 aprobadas sin BD y 7 omitidas si falta `RERUM_TEST_CONNECTION`). |
 | Módulos funcionales | Pendientes | Secuencia 2.1 a 2.11 del plan. |
 | Push / PR | No realizado | Solo hay commits locales; no se publica hasta cerrar un módulo completo. |
 
@@ -247,6 +247,14 @@ Falta por hacer el paso X sobre ...
 - **Commit:** `5ccdd09` — `feat(wpf): pantalla de login y cambio obligatorio`.
 - **Falta por hacer el paso 1.3.8 sobre la gestión de sesión en WPF.**
 
+#### 2026-12-06 — Paso 1.3.8: gestión de sesión en WPF
+
+- **Paso:** 1.3.8 — verificación de sesión vigente, cierre controlado, manejo de `401` y estado de cuenta en `Rerum.Desktop`.
+- **Qué se hizo:** se amplió `IClienteAutenticacionApi` / `ClienteAutenticacionApi` con `ObtenerSesionActualAsync` (`GET /auth/me`) y se creó `IGestorSesionCliente` / `GestorSesionCliente` para verificar vigencia de sesión contra el servidor, actualizar la identidad en `IAlmacenSesion`, limpiar el token en memoria ante respuestas `401` (`MotivoCierreSesion.ExpiradaORevocada`) y ejecutar `POST /auth/logout` en cierres manuales o al cerrar la ventana principal. Se implementó `MainWindowViewModel` (con badges de rol, `Presidente` y `Solo lectura`, aviso de solo lectura, hora de última verificación en zona `America/Guayaquil` y comandos `VerificarSesionCommand` / `CerrarSesionCommand`), se actualizó `MainWindow` con verificación periódica mediante `DispatcherTimer` y se integró en `App.xaml.cs` el ciclo de retorno automático a `LoginView` cuando la sesión cierra o expira. No se modificaron el esquema, los contratos compartidos ni `Program.cs`.
+- **Verificación:** `dotnet build Rerum.sln --no-restore -m:1` compila los 8 proyectos con 0 advertencias y 0 errores; `dotnet format Rerum.sln --verify-no-changes --no-restore` pasa; `dotnet test Rerum.sln --no-build` aprueba 124 pruebas unitarias (9 nuevas en `ClienteAutenticacionApiTests` y `GestorSesionClienteTests`) y 15 de integración, con 7 pruebas dependientes de PostgreSQL omitidas por no configurar `RERUM_TEST_CONNECTION`. La validación interactiva de WPF contra la API y PostgreSQL reales queda pendiente para el entorno local con base configurada.
+- **Commit:** `0fff78d` — `feat(wpf): gestion de sesion, cierre y reingreso`.
+- **Falta por hacer el paso 1.3.9 sobre las pruebas de autenticación.**
+
 ---
 
 #### 2026-12-06 — Paso 1.2.1: consolidación técnica y documental
@@ -276,7 +284,7 @@ Falta por hacer el paso X sobre ...
 | 11 | 1.3.5 | Logout, expiración y revocación. | Completado (`d769a10`). |
 | 12 | 1.3.6 | Cambio obligatorio de contraseña. | Completado (`112b14e`). |
 | 13 | 1.3.7 | Pantalla de login WPF. | Completado (`5ccdd09`). |
-| 14 | 1.3.8 | Gestión de sesión WPF. | Pendiente. |
+| 14 | 1.3.8 | Gestión de sesión WPF. | Completado (`0fff78d`). |
 | 15 | 1.3.9 | Pruebas de autenticación. | Pendiente. |
 | 16 | 1.3.10 | Cierre de autenticación. | Pendiente. |
 | 17 | 1.4 | Autorización y aprobaciones. | Pendiente. |
@@ -288,7 +296,7 @@ Falta por hacer el paso X sobre ...
 | 23 | 2.5 | Respaldos y restauración. | Pendiente. |
 | 24 | 2.6 | Apoyo en indicadores. | Pendiente. |
 
-**Siguiente acción concreta:** ejecutar el Paso 1.3.8 (gestión de sesión WPF) agregando cierre de sesión controlado (`POST /auth/logout`), verificación de sesión activa (`GET /auth/me`), manejo de token vencido/revocado (`401`) con retorno al login, y visualización de estado de cuenta (`SOLO_LECTURA` y rol) en la ventana principal. Para probar en vivo contra PostgreSQL se necesitan las credenciales locales; para la cuenta presidencial definitiva, los datos reales de la administración.
+**Siguiente acción concreta:** ejecutar el Paso 1.3.9 (pruebas de autenticación) completando la matriz de pruebas de extremo a extremo (credenciales válidas/inválidas, cuenta inactiva, bloqueo por intentos fallidos, segunda sesión bloqueada, expiración absoluta e inactividad, logout, revocación y cambio obligatorio de contraseña). Para probar contra PostgreSQL real se requieren las credenciales locales; para la cuenta presidencial definitiva, los datos reales de la administración.
 
 ---
 
@@ -385,6 +393,7 @@ La reconciliación del historial de EF Core requiere autorización independiente
 | `d769a10` | `feat(auth): logout, expiracion y revocacion de sesiones` | Local |
 | `112b14e` | `feat(auth): cambio obligatorio de contrasena` | Local |
 | `5ccdd09` | `feat(wpf): pantalla de login y cambio obligatorio` | Local |
+| `0fff78d` | `feat(wpf): gestion de sesion, cierre y reingreso` | Local |
 
 La lista anterior es histórica. La rama verificada para el paso 1.2.1 es `feature/base-transversal`.
 
