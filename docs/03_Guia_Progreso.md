@@ -268,7 +268,7 @@ Falta por hacer el paso X sobre ...
 - **Paso:** 1.3.10 — revisión de seguridad, documentación de evidencia y cierre de autenticación.
 - **Qué se hizo:** se revisó el flujo de autenticación y sesión única contra las secciones 13 y 15 de `docs/05_Seguridad_Y_Codificacion.md`, incluidos endpoints, políticas de contraseña, manejo de token, cambio obligatorio y evidencia de auditoría. Se registró el informe en `docs/seguridad/revision-autenticacion.md`. No se modificaron código, contratos compartidos, `Program.cs` ni esquema; no se ejecutaron migraciones.
 - **Verificación:** `dotnet build Rerum.sln` correcto (8 proyectos, 0 advertencias y 0 errores); `dotnet test Rerum.sln` aprobó 129 unitarias y 21 de integración, con 8 pruebas PostgreSQL omitidas por no configurar `RERUM_TEST_CONNECTION`; `dotnet list package --vulnerable --include-transitive` no reportó paquetes vulnerables; `dotnet format Rerum.sln --verify-no-changes` terminó sin cambios. La revisión quedó **APROBADA CON OBSERVACIONES**: PostgreSQL real y prueba interactiva de WPF quedan pendientes de aceptación en un entorno configurado.
-- **Commit:** pendiente de registrar.
+- **Commit:** `9307d51` — `docs(auth): cerrar modulo de autenticacion`.
 - **Falta por hacer el paso 1.4 sobre autorización y aprobaciones.**
 
 ---
