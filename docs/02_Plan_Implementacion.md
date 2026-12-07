@@ -201,10 +201,10 @@ La actividad de planificación establece criterios para el despliegue y la recup
 **Responsabilidad:** Persona B, pasos 1.3.2 a 1.3.10.
 
 - [x] Implementar hash de contraseñas con un algoritmo recomendado (Argon2id o PBKDF2 con iteraciones adecuadas). — **Paso 1.3.2 completado:** `ServicioPassword` con PBKDF2-HMAC-SHA256, 600.000 iteraciones, sal de 128 bits y formato compatible con `scripts/Generar-HashPassword.ps1`.
-- [ ] Implementar login con usuario/contraseña.
-- [ ] Validar `ESTADO_ADMIN`, bloqueo e intentos fallidos.
-- [ ] Crear sesión con token opaco; guardar solo el hash.
-- [ ] Aplicar la regla de una sola sesión activa.
+- [x] Implementar login con usuario/contraseña. — **Paso 1.3.3:** `ServicioAutenticacion` + `POST /auth/login`.
+- [x] Validar `ESTADO_ADMIN`, bloqueo e intentos fallidos. — **Paso 1.3.3:** valida cuenta activa, bloqueo vigente y bloquea tras 5 intentos fallidos (configurable).
+- [x] Crear sesión con token opaco; guardar solo el hash. — **Paso 1.3.3:** token de 256 bits y hash SHA-256 en `SESION_USUARIO`; la validación del token corresponde al Paso 1.3.4.
+- [x] Aplicar la regla de una sola sesión activa. — **Paso 1.3.3:** rechaza un segundo inicio sin cerrar la sesión existente.
 - [ ] Implementar logout, expiración por inactividad y revocación por Administrador.
 - [ ] Implementar cambio de contraseña obligatorio.
 - [ ] Registrar login/logout en auditoría.
