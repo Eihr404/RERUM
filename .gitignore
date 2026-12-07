@@ -39,6 +39,7 @@ secrets.json
 
 # Respaldos y archivos generados en ejecución
 respaldos/
+!src/**/Respaldos/
 backups/
 src/Rerum.Server/storage/
 *.dump

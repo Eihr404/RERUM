@@ -86,6 +86,7 @@ public partial class Program
         app.MapPrestamosEndpoints();
         app.MapBajasEndpoints();
         app.MapImportacionEndpoints();
+        app.MapRespaldosEndpoints();
 
         return app;
     }

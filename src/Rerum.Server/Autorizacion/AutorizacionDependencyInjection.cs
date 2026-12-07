@@ -7,10 +7,12 @@ using Rerum.Application.Configuration;
 using Rerum.Application.Importaciones;
 using Rerum.Application.Operaciones;
 using Rerum.Application.Prestamos;
+using Rerum.Application.Respaldos;
 using Rerum.Application.Trabajadores;
 using Rerum.Application.Usuarios;
 using Rerum.Infrastructure.Archivos;
 using Rerum.Infrastructure.Importaciones;
+using Rerum.Infrastructure.Respaldos;
 using Rerum.Server.Configuration;
 
 namespace Rerum.Server.Autorizacion;
@@ -48,6 +50,13 @@ public static class AutorizacionDependencyInjection
             .Get<ImportacionOptions>() ?? new ImportacionOptions());
         servicios.AddSingleton<ILectorInventarioExcel, LectorInventarioExcel>();
         servicios.AddScoped<IImportacionService, ImportacionService>();
+        servicios.AddSingleton(proveedor => proveedor.GetRequiredService<IConfiguration>()
+            .GetSection(RespaldosOptions.SectionName)
+            .Get<RespaldosOptions>() ?? new RespaldosOptions());
+        servicios.AddSingleton<IHerramientasRespaldo>(proveedor => new HerramientasRespaldoPostgres(
+            proveedor.GetRequiredService<IConfiguration>().GetConnectionString("Rerum"),
+            proveedor.GetRequiredService<RespaldosOptions>()));
+        servicios.AddScoped<IRespaldosService, RespaldosService>();
 
         return servicios;
     }

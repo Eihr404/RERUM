@@ -98,6 +98,12 @@ public sealed class AutenticacionApiTests
         await VerificarRechazoAsync(agregarToken: false, ruta: "/importacion/historial");
     }
 
+    [Fact]
+    public async Task RespaldosSinTokenDevuelveNoAutenticado()
+    {
+        await VerificarRechazoAsync(agregarToken: false, ruta: "/respaldos");
+    }
+
     [PruebaPostgresFact]
     public async Task FlujoAutenticacionCompletoContraPostgreSqlReal()
     {
