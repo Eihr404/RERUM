@@ -3,10 +3,77 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:Rerum.Desktop"
         mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
-    <Grid>
+        Title="RERUM — Inventario Dos Hemisferios"
+        Width="1120"
+        Height="720"
+        MinWidth="900"
+        MinHeight="600"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource BrushFondo}">
 
-    </Grid>
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="72" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+    <!-- Barra superior con identidad de la sesión -->
+    <Border Grid.Row="0"
+            Background="{StaticResource BrushNavy}"
+            Padding="28,0">
+      <DockPanel VerticalAlignment="Center">
+        <TextBlock Text="RERUM"
+                   FontFamily="Segoe UI"
+                   FontSize="24"
+                   FontWeight="Bold"
+                   Foreground="White"
+                   VerticalAlignment="Center"
+                   DockPanel.Dock="Left" />
+
+        <StackPanel Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    DockPanel.Dock="Right">
+          <TextBlock x:Name="TxtUsuarioConectado"
+                     FontFamily="Segoe UI"
+                     FontSize="16"
+                     FontWeight="SemiBold"
+                     Foreground="White"
+                     VerticalAlignment="Center"
+                     Margin="0,0,12,0" />
+
+          <Border Background="#22FFFFFF"
+                  CornerRadius="6"
+                  Padding="10,4"
+                  VerticalAlignment="Center">
+            <TextBlock x:Name="TxtRolConectado"
+                       FontFamily="Segoe UI"
+                       FontSize="14"
+                       FontWeight="SemiBold"
+                       Foreground="#E2E8F0" />
+          </Border>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Contenido base hasta completar Paso 1.3.8 y módulos -->
+    <Border Grid.Row="1"
+            Margin="36"
+            Background="{StaticResource BrushSuperficie}"
+            BorderBrush="{StaticResource BrushLinea}"
+            BorderThickness="1"
+            CornerRadius="12"
+            Padding="32"
+            VerticalAlignment="Top">
+      <StackPanel>
+        <TextBlock Text="Sesión iniciada correctamente"
+                   Style="{StaticResource TituloPantalla}"
+                   Margin="0,0,0,10" />
+
+        <TextBlock x:Name="TxtResumenSesion"
+                   Style="{StaticResource SubtituloPantalla}" />
+      </StackPanel>
+    </Border>
+  </Grid>
 </Window>

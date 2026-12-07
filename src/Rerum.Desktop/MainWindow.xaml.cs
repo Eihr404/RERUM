@@ -1,23 +1,28 @@
-using System.Text;
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
-using System.Windows.Shapes;
+using Rerum.Contracts.Usuarios;
+using Rerum.Desktop.Services;
 
 namespace Rerum.Desktop;
 
-/// <summary>
-/// Interaction logic for MainWindow.xaml
-/// </summary>
+/// <summary>Ventana principal base tras el inicio de sesión.</summary>
 public partial class MainWindow : Window
 {
-    public MainWindow()
+    public MainWindow(IAlmacenSesion almacenSesion)
     {
+        ArgumentNullException.ThrowIfNull(almacenSesion);
+
         InitializeComponent();
+
+        UsuarioDto? usuario = almacenSesion.UsuarioActual;
+        if (usuario is not null)
+        {
+            TxtUsuarioConectado.Text = string.IsNullOrWhiteSpace(usuario.Nombres)
+                ? usuario.Usuario
+                : usuario.Nombres;
+            TxtRolConectado.Text = usuario.Rol == "r_admin" ? "Administrador" : "Asistente";
+            TxtResumenSesion.Text =
+                $"Conectado al servidor {almacenSesion.UrlServidor} como {usuario.Usuario}. " +
+                "La gestión de sesión, cierre de sesión y menú de módulos se completarán en los pasos siguientes.";
+        }
     }
 }

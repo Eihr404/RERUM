@@ -1,0 +1,247 @@
+<Window x:Class="Rerum.Desktop.Modules.Autenticacion.Views.LoginView"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        Title="RERUM — Iniciar sesión"
+        Width="920"
+        Height="640"
+        MinWidth="820"
+        MinHeight="580"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource BrushFondo}"
+        UseLayoutRounding="True">
+
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="340" />
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+
+    <!-- Panel izquierdo de marca (placeholder textual hasta recibir logo definitivo) -->
+    <Border Grid.Column="0" Padding="36,44">
+      <Border.Background>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+          <GradientStop Color="{StaticResource ColorNavy}" Offset="0" />
+          <GradientStop Color="{StaticResource ColorNavySecundario}" Offset="1" />
+        </LinearGradientBrush>
+      </Border.Background>
+
+      <DockPanel LastChildFill="False">
+        <StackPanel DockPanel.Dock="Top">
+          <Border Background="#22FFFFFF"
+                  CornerRadius="10"
+                  Padding="14,8"
+                  HorizontalAlignment="Left"
+                  Margin="0,0,0,24">
+            <TextBlock Text="DOS HEMISFERIOS"
+                       FontFamily="Segoe UI"
+                       FontSize="13"
+                       FontWeight="SemiBold"
+                       Foreground="#E2E8F0" />
+          </Border>
+
+          <TextBlock Text="RERUM"
+                     FontFamily="Segoe UI"
+                     FontSize="38"
+                     FontWeight="Bold"
+                     Foreground="White"
+                     Margin="0,0,0,10" />
+
+          <TextBlock Text="Control centralizado de inventario, consumibles, activos y préstamos."
+                     FontFamily="Segoe UI"
+                     FontSize="17"
+                     Foreground="#CBD5E1"
+                     TextWrapping="Wrap"
+                     LineHeight="26" />
+        </StackPanel>
+
+        <Border DockPanel.Dock="Bottom"
+                Background="#18FFFFFF"
+                BorderBrush="#33FFFFFF"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="16">
+          <TextBlock Text="Operación en red local sin conexión a Internet. La sesión y los permisos se validan en el servidor."
+                     FontFamily="Segoe UI"
+                     FontSize="14"
+                     Foreground="#E2E8F0"
+                     TextWrapping="Wrap"
+                     LineHeight="21" />
+        </Border>
+      </DockPanel>
+    </Border>
+
+    <!-- Panel derecho: formulario de login o cambio obligatorio de contraseña -->
+    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+      <Grid Margin="44,36">
+        <Border Background="{StaticResource BrushSuperficie}"
+                BorderBrush="{StaticResource BrushLinea}"
+                BorderThickness="1"
+                CornerRadius="12"
+                Padding="36"
+                VerticalAlignment="Center"
+                MaxWidth="500">
+          <StackPanel>
+            <TextBlock Text="{Binding TituloPantalla}"
+                       Style="{StaticResource TituloPantalla}"
+                       Margin="0,0,0,8" />
+
+            <TextBlock Text="{Binding SubtituloPantalla}"
+                       Style="{StaticResource SubtituloPantalla}"
+                       Margin="0,0,0,22" />
+
+            <!-- Mensaje de error -->
+            <Border Visibility="{Binding TieneError, Converter={StaticResource BoolAVisibilidad}}"
+                    Background="{StaticResource BrushErrorFondo}"
+                    BorderBrush="{StaticResource BrushErrorBorde}"
+                    BorderThickness="1.5"
+                    CornerRadius="8"
+                    Padding="14,12"
+                    Margin="0,0,0,18">
+              <TextBlock Text="{Binding MensajeError}"
+                         FontFamily="Segoe UI"
+                         FontSize="15"
+                         FontWeight="SemiBold"
+                         Foreground="{StaticResource BrushErrorTexto}"
+                         TextWrapping="Wrap"
+                         AutomationProperties.LiveSetting="Assertive" />
+            </Border>
+
+            <!-- Formulario de inicio de sesión -->
+            <StackPanel Visibility="{Binding ModoCambioPassword, Converter={StaticResource InversoBoolAVisibilidad}}">
+              <TextBlock Text="Usuario" Style="{StaticResource EtiquetaCampo}" />
+              <TextBox x:Name="TxtUsuario"
+                       Text="{Binding Usuario, UpdateSourceTrigger=PropertyChanged}"
+                       Style="{StaticResource CajaTextoRerum}"
+                       IsEnabled="{Binding EstaOcupado, Converter={StaticResource InversoBoolAVisibilidad}}"
+                       AutomationProperties.Name="Usuario"
+                       TabIndex="0"
+                       Margin="0,0,0,16" />
+
+              <TextBlock Text="Contraseña" Style="{StaticResource EtiquetaCampo}" />
+              <PasswordBox x:Name="TxtPassword"
+                           Style="{StaticResource CajaPasswordRerum}"
+                           PasswordChanged="OnPasswordChanged"
+                           AutomationProperties.Name="Contraseña"
+                           TabIndex="1"
+                           Margin="0,0,0,14" />
+
+              <CheckBox Content="Recordar mi nombre de usuario en este equipo"
+                        IsChecked="{Binding RecordarUsuario}"
+                        FontFamily="Segoe UI"
+                        FontSize="15"
+                        Foreground="{StaticResource BrushTexto}"
+                        AutomationProperties.Name="Recordar nombre de usuario"
+                        TabIndex="2"
+                        Margin="0,0,0,22" />
+
+              <Button Content="{Binding TextoBotonPrincipal}"
+                      Command="{Binding IniciarSesionCommand}"
+                      Style="{StaticResource BotonPrincipal}"
+                      IsDefault="{Binding ModoCambioPassword, Converter={StaticResource InversoBoolAVisibilidad}}"
+                      AutomationProperties.Name="Ingresar al sistema"
+                      TabIndex="3" />
+
+              <!-- Configuración manual de servidor en LAN -->
+              <Button Content="Configurar dirección del servidor"
+                      Command="{Binding AlternarConfiguracionServidorCommand}"
+                      Style="{StaticResource BotonEnlace}"
+                      AutomationProperties.Name="Configurar dirección del servidor"
+                      Margin="0,18,0,0" />
+
+              <Border Visibility="{Binding MostrarConfiguracionServidor, Converter={StaticResource BoolAVisibilidad}}"
+                      Background="{StaticResource BrushFondo}"
+                      BorderBrush="{StaticResource BrushLinea}"
+                      BorderThickness="1"
+                      CornerRadius="8"
+                      Padding="14"
+                      Margin="0,10,0,0">
+                <StackPanel>
+                  <TextBlock Text="Dirección del servidor API"
+                             Style="{StaticResource EtiquetaCampo}"
+                             FontSize="15" />
+
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="10" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBox Grid.Column="0"
+                             Text="{Binding UrlServidor, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource CajaTextoRerum}"
+                             FontSize="15"
+                             MinHeight="42"
+                             AutomationProperties.Name="Dirección del servidor API" />
+
+                    <Button Grid.Column="2"
+                            Content="Probar"
+                            Command="{Binding ProbarConexionCommand}"
+                            Style="{StaticResource BotonSecundario}"
+                            MinHeight="42"
+                            AutomationProperties.Name="Probar conexión con el servidor" />
+                  </Grid>
+
+                  <TextBlock Visibility="{Binding TieneEstadoServidor, Converter={StaticResource BoolAVisibilidad}}"
+                             Text="{Binding MensajeEstadoServidor}"
+                             FontFamily="Segoe UI"
+                             FontSize="14"
+                             Foreground="{StaticResource BrushNavySecundario}"
+                             TextWrapping="Wrap"
+                             Margin="0,8,0,0" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+
+            <!-- Formulario de cambio obligatorio de contraseña -->
+            <StackPanel Visibility="{Binding ModoCambioPassword, Converter={StaticResource BoolAVisibilidad}}">
+              <Border Background="{StaticResource BrushAvisoFondo}"
+                      BorderBrush="{StaticResource BrushAvisoBorde}"
+                      BorderThickness="1"
+                      CornerRadius="8"
+                      Padding="12"
+                      Margin="0,0,0,16">
+                <TextBlock Text="Sesión temporal iniciada. El sistema bloqueará cualquier módulo hasta guardar su nueva contraseña."
+                           FontFamily="Segoe UI"
+                           FontSize="14"
+                           Foreground="{StaticResource BrushAvisoTexto}"
+                           TextWrapping="Wrap" />
+              </Border>
+
+              <TextBlock Text="Contraseña nueva (mínimo 12 caracteres)"
+                         Style="{StaticResource EtiquetaCampo}" />
+              <PasswordBox x:Name="TxtPasswordNueva"
+                           Style="{StaticResource CajaPasswordRerum}"
+                           PasswordChanged="OnPasswordNuevaChanged"
+                           AutomationProperties.Name="Contraseña nueva"
+                           Margin="0,0,0,16" />
+
+              <TextBlock Text="Confirmar contraseña nueva"
+                         Style="{StaticResource EtiquetaCampo}" />
+              <PasswordBox x:Name="TxtConfirmarPassword"
+                           Style="{StaticResource CajaPasswordRerum}"
+                           PasswordChanged="OnConfirmacionPasswordChanged"
+                           AutomationProperties.Name="Confirmar contraseña nueva"
+                           Margin="0,0,0,22" />
+
+              <Button Content="{Binding TextoBotonPrincipal}"
+                      Command="{Binding CambiarPasswordCommand}"
+                      Style="{StaticResource BotonPrincipal}"
+                      IsDefault="{Binding ModoCambioPassword}"
+                      AutomationProperties.Name="Guardar nueva contraseña"
+                      Margin="0,0,0,12" />
+
+              <Button Content="Cancelar y cerrar sesión"
+                      Command="{Binding CancelarCambioPasswordCommand}"
+                      Style="{StaticResource BotonSecundario}"
+                      AutomationProperties.Name="Cancelar cambio de contraseña y cerrar sesión" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </ScrollViewer>
+  </Grid>
+</Window>
