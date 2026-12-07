@@ -1,5 +1,6 @@
 using Rerum.Application.Abstractions;
 using Rerum.Application.Seguridad;
+using Rerum.Domain.Comun;
 using Rerum.Domain.Entidades;
 using Rerum.Domain.Enums;
 
@@ -228,6 +229,12 @@ internal sealed class ServicioPasswordFalso : IServicioPassword
 
     public void ValidarPolitica(string password)
     {
+        if (string.IsNullOrWhiteSpace(password)
+            || password.Length < PoliticaPassword.LongitudMinima)
+        {
+            throw new ReglaNegocioException(
+                $"La contraseña debe tener al menos {PoliticaPassword.LongitudMinima} caracteres.");
+        }
     }
 }
 

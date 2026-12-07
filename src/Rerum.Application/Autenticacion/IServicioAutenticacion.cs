@@ -1,6 +1,6 @@
 namespace Rerum.Application.Autenticacion;
 
-/// <summary>Inicia sesión y aplica la regla de una sola sesión activa.</summary>
+/// <summary>Inicia sesión, cambia contraseñas y aplica la regla de una sola sesión activa.</summary>
 public interface IServicioAutenticacion
 {
     /// <summary>
@@ -10,5 +10,14 @@ public interface IServicioAutenticacion
     /// </summary>
     Task<ResultadoLogin> IniciarSesionAsync(
         SolicitudLogin solicitud,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Cambia la contraseña de la cuenta autenticada después de verificar la
+    /// actual y la política mínima. Lanza <see cref="CambioPasswordFallidaException"/>
+    /// cuando el cambio no procede.
+    /// </summary>
+    Task CambiarPasswordAsync(
+        SolicitudCambioPassword solicitud,
         CancellationToken cancellationToken = default);
 }

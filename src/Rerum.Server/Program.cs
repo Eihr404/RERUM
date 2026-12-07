@@ -62,6 +62,7 @@ public partial class Program
         app.UseExceptionHandler();
 
         app.UseAuthentication();
+        MiddlewarePasswordObligatoria.UsarPasswordObligatoria(app);
         app.UseAuthorization();
 
         app.MapHealthChecks("/health", new HealthCheckOptions

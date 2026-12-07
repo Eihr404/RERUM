@@ -29,6 +29,15 @@ public sealed class AutenticacionApiTests
     }
 
     [Fact]
+    public async Task CambiarPasswordSinTokenDevuelveNoAutenticado()
+    {
+        await VerificarRechazoAsync(
+            agregarToken: false,
+            metodo: HttpMethod.Post,
+            ruta: "/auth/change-password");
+    }
+
+    [Fact]
     public async Task RevocarSinTokenDevuelveNoAutenticado()
     {
         await VerificarRechazoAsync(

@@ -22,6 +22,7 @@ public static class AutenticacionEndpoints
 
         rutas.MapPost("/auth/login", IniciarSesionAsync);
         rutas.MapPost("/auth/logout", CerrarSesionAsync).RequireAuthorization();
+        rutas.MapPost("/auth/change-password", CambiarPasswordAsync).RequireAuthorization();
         rutas.MapGet("/auth/me", ObtenerSesion).RequireAuthorization();
         rutas.MapPost("/auth/usuarios/{idUsuario:int}/revocar", RevocarSesionesAsync)
             .RequireAuthorization(politica => politica.RequireRole(RolUsuario.Admin.ACodigo()));
@@ -104,6 +105,74 @@ public static class AutenticacionEndpoints
             .ConfigureAwait(false);
 
         return Results.NoContent();
+    }
+
+    private static async Task<IResult> CambiarPasswordAsync(
+        CambiarPasswordRequest peticion,
+        HttpContext contexto,
+        IServicioAutenticacion servicio,
+        CancellationToken cancellationToken)
+    {
+        if (peticion is null
+            || string.IsNullOrEmpty(peticion.PasswordActual)
+            || string.IsNullOrEmpty(peticion.PasswordNueva))
+        {
+            return Error(
+                StatusCodes.Status400BadRequest,
+                "datos_invalidos",
+                "Debe indicar la contraseña actual y la nueva.");
+        }
+
+        if (!int.TryParse(
+                contexto.User.FindFirstValue(ClaimTypes.NameIdentifier),
+                NumberStyles.Integer,
+                CultureInfo.InvariantCulture,
+                out int idUsuario))
+        {
+            return Error(StatusCodes.Status401Unauthorized, "no_autenticado", MensajeNoAutenticado);
+        }
+
+        try
+        {
+            await servicio.CambiarPasswordAsync(
+                    new SolicitudCambioPassword
+                    {
+                        IdUsuario = idUsuario,
+                        PasswordActual = peticion.PasswordActual,
+                        PasswordNueva = peticion.PasswordNueva,
+                        Equipo = contexto.Request.Headers.UserAgent.ToString(),
+                        DireccionIp = contexto.Connection.RemoteIpAddress?.ToString()
+                    },
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            return Results.NoContent();
+        }
+        catch (CambioPasswordFallidaException ex)
+        {
+            return ex.Motivo switch
+            {
+                MotivoFalloCambioPassword.CuentaNoDisponible => Error(
+                    StatusCodes.Status401Unauthorized,
+                    "no_autenticado",
+                    MensajeNoAutenticado),
+
+                MotivoFalloCambioPassword.PasswordActualIncorrecta => Error(
+                    StatusCodes.Status400BadRequest,
+                    "password_actual_incorrecta",
+                    ex.Message),
+
+                MotivoFalloCambioPassword.PasswordNoCumplePolitica => Error(
+                    StatusCodes.Status400BadRequest,
+                    "password_no_cumple_politica",
+                    ex.Message),
+
+                _ => Error(
+                    StatusCodes.Status400BadRequest,
+                    "password_reutilizada",
+                    ex.Message)
+            };
+        }
     }
 
     private static async Task<IResult> RevocarSesionesAsync(

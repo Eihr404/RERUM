@@ -3,6 +3,7 @@ using System.Text.Json;
 using Rerum.Application.Abstractions;
 using Rerum.Application.Configuration;
 using Rerum.Application.Seguridad;
+using Rerum.Domain.Comun;
 using Rerum.Domain.Entidades;
 using Rerum.Domain.Enums;
 
@@ -228,6 +229,84 @@ public sealed class ServicioAutenticacion : IServicioAutenticacion
         };
     }
 
+    /// <inheritdoc />
+    public async Task CambiarPasswordAsync(
+        SolicitudCambioPassword solicitud,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(solicitud);
+
+        DateTimeOffset ahora = _reloj.GetUtcNow();
+        Usuario? cuenta = await _unidadDeTrabajo.Usuarios
+            .ObtenerPorIdAsync(solicitud.IdUsuario, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (cuenta is null || !cuenta.Activo)
+        {
+            throw new CambioPasswordFallidaException(
+                MotivoFalloCambioPassword.CuentaNoDisponible,
+                "La cuenta no está disponible.");
+        }
+
+        ResultadoVerificacionPassword verificacion = _passwords.Verificar(
+            solicitud.PasswordActual,
+            cuenta.PasswordHash);
+
+        if (!verificacion.EsValida)
+        {
+            await AuditarCambioPasswordAsync(
+                    cuenta,
+                    "CAMBIO_PASSWORD_FALLIDO",
+                    "Contraseña actual incorrecta",
+                    solicitud,
+                    ahora,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            await _unidadDeTrabajo.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
+
+            throw new CambioPasswordFallidaException(
+                MotivoFalloCambioPassword.PasswordActualIncorrecta,
+                "La contraseña actual no es correcta.");
+        }
+
+        try
+        {
+            _passwords.ValidarPolitica(solicitud.PasswordNueva);
+        }
+        catch (ReglaNegocioException ex)
+        {
+            throw new CambioPasswordFallidaException(
+                MotivoFalloCambioPassword.PasswordNoCumplePolitica,
+                ex.Message);
+        }
+
+        if (string.Equals(
+                solicitud.PasswordNueva,
+                solicitud.PasswordActual,
+                StringComparison.Ordinal)
+            || _passwords.Verificar(solicitud.PasswordNueva, cuenta.PasswordHash).EsValida)
+        {
+            throw new CambioPasswordFallidaException(
+                MotivoFalloCambioPassword.PasswordReutilizada,
+                "La contraseña nueva debe ser diferente a la actual.");
+        }
+
+        cuenta.PasswordHash = _passwords.Generar(solicitud.PasswordNueva);
+        cuenta.DebeCambiarPassword = false;
+        _unidadDeTrabajo.Usuarios.Actualizar(cuenta);
+
+        await AuditarCambioPasswordAsync(
+                cuenta,
+                "CAMBIO_PASSWORD",
+                "Contraseña actualizada por el usuario",
+                solicitud,
+                ahora,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        await _unidadDeTrabajo.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     private void RegistrarIntentoFallido(Usuario cuenta, DateTimeOffset ahora)
     {
         int maximo = Math.Max(1, _opciones.MaxIntentosFallidos);
@@ -256,6 +335,36 @@ public sealed class ServicioAutenticacion : IServicioAutenticacion
             Accion = accion,
             Entidad = Entidad,
             IdEntidad = Truncar(idEntidad, LongitudIdEntidad),
+            DatosDespues = JsonSerializer.Serialize(
+                new
+                {
+                    detalle,
+                    equipo = Truncar(solicitud.Equipo, LongitudEquipo),
+                    direccionIp = Truncar(solicitud.DireccionIp, LongitudDireccionIp)
+                },
+                OpcionesJson),
+            FechaHora = ahora,
+            DireccionIp = Truncar(solicitud.DireccionIp, LongitudDireccionIp),
+            Equipo = Truncar(solicitud.Equipo, LongitudEquipo)
+        };
+
+        return _unidadDeTrabajo.Auditoria.AgregarAsync(registro, cancellationToken);
+    }
+
+    private Task AuditarCambioPasswordAsync(
+        Usuario cuenta,
+        string accion,
+        string detalle,
+        SolicitudCambioPassword solicitud,
+        DateTimeOffset ahora,
+        CancellationToken cancellationToken)
+    {
+        Auditoria registro = new()
+        {
+            IdUsuario = cuenta.Id,
+            Accion = accion,
+            Entidad = Entidad,
+            IdEntidad = ObtenerIdEntidad(cuenta),
             DatosDespues = JsonSerializer.Serialize(
                 new
                 {

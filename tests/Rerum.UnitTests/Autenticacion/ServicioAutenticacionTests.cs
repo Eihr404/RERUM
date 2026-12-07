@@ -253,6 +253,86 @@ public sealed class ServicioAutenticacionTests
         Assert.Empty(_unidadDeTrabajo.Sesiones.Elementos);
     }
 
+    [Fact]
+    public async Task CambioPasswordCorrectoActualizaHashYQuitaLaObligacion()
+    {
+        Usuario usuario = CrearUsuario();
+        _unidadDeTrabajo.Usuarios.Sembrar(usuario);
+
+        await _servicio.CambiarPasswordAsync(SolicitudCambio());
+
+        Assert.False(usuario.DebeCambiarPassword);
+        Assert.Equal("hash-regenerado", usuario.PasswordHash);
+        Assert.Equal(1, _passwords.VecesGenerado);
+        Assert.Contains(
+            _unidadDeTrabajo.Auditoria.Elementos,
+            registro => registro.Accion == "CAMBIO_PASSWORD" && registro.IdUsuario == usuario.Id);
+    }
+
+    [Fact]
+    public async Task CambioPasswordConActualIncorrectaNoModificaLaCuenta()
+    {
+        Usuario usuario = CrearUsuario();
+        _unidadDeTrabajo.Usuarios.Sembrar(usuario);
+
+        CambioPasswordFallidaException excepcion = await Assert.ThrowsAsync<CambioPasswordFallidaException>(
+            () => _servicio.CambiarPasswordAsync(
+                SolicitudCambio(passwordActual: "incorrecta")));
+
+        Assert.Equal(MotivoFalloCambioPassword.PasswordActualIncorrecta, excepcion.Motivo);
+        Assert.Equal("hash-almacenado", usuario.PasswordHash);
+        Assert.True(usuario.DebeCambiarPassword);
+        Assert.Equal(0, _passwords.VecesGenerado);
+        Assert.Contains(
+            _unidadDeTrabajo.Auditoria.Elementos,
+            registro => registro.Accion == "CAMBIO_PASSWORD_FALLIDO"
+                && registro.IdUsuario == usuario.Id);
+    }
+
+    [Fact]
+    public async Task CambioPasswordReutilizadaSeRechaza()
+    {
+        Usuario usuario = CrearUsuario();
+        _unidadDeTrabajo.Usuarios.Sembrar(usuario);
+
+        CambioPasswordFallidaException excepcion = await Assert.ThrowsAsync<CambioPasswordFallidaException>(
+            () => _servicio.CambiarPasswordAsync(
+                SolicitudCambio(passwordNueva: _passwords.PasswordCorrecta)));
+
+        Assert.Equal(MotivoFalloCambioPassword.PasswordReutilizada, excepcion.Motivo);
+        Assert.Equal("hash-almacenado", usuario.PasswordHash);
+        Assert.Equal(0, _passwords.VecesGenerado);
+    }
+
+    [Fact]
+    public async Task CambioPasswordQueNoCumpleLaPoliticaSeRechaza()
+    {
+        Usuario usuario = CrearUsuario();
+        _unidadDeTrabajo.Usuarios.Sembrar(usuario);
+
+        CambioPasswordFallidaException excepcion = await Assert.ThrowsAsync<CambioPasswordFallidaException>(
+            () => _servicio.CambiarPasswordAsync(SolicitudCambio(passwordNueva: "corta")));
+
+        Assert.Equal(MotivoFalloCambioPassword.PasswordNoCumplePolitica, excepcion.Motivo);
+        Assert.Equal("hash-almacenado", usuario.PasswordHash);
+        Assert.Equal(0, _passwords.VecesGenerado);
+    }
+
+    [Fact]
+    public async Task CambioPasswordDeCuentaInactivaSeRechaza()
+    {
+        Usuario usuario = CrearUsuario();
+        usuario.Activo = false;
+        _unidadDeTrabajo.Usuarios.Sembrar(usuario);
+
+        CambioPasswordFallidaException excepcion = await Assert.ThrowsAsync<CambioPasswordFallidaException>(
+            () => _servicio.CambiarPasswordAsync(SolicitudCambio()));
+
+        Assert.Equal(MotivoFalloCambioPassword.CuentaNoDisponible, excepcion.Motivo);
+        Assert.Equal("hash-almacenado", usuario.PasswordHash);
+        Assert.Equal(0, _passwords.VecesGenerado);
+    }
+
     private static SolicitudLogin Solicitud(
         string usuario = "admin.inicial",
         string password = "ClaveSegura2026!",
@@ -262,6 +342,20 @@ public sealed class ServicioAutenticacionTests
         {
             Usuario = usuario,
             Password = password,
+            Equipo = equipo,
+            DireccionIp = ip
+        };
+
+    private static SolicitudCambioPassword SolicitudCambio(
+        string passwordActual = "ClaveSegura2026!",
+        string passwordNueva = "NuevaClaveSegura2026!",
+        string? equipo = "PC-01",
+        string? ip = "127.0.0.1")
+        => new()
+        {
+            IdUsuario = 1,
+            PasswordActual = passwordActual,
+            PasswordNueva = passwordNueva,
             Equipo = equipo,
             DireccionIp = ip
         };
