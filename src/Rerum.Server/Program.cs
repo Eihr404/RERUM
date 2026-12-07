@@ -3,6 +3,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Rerum.Application.Configuration;
 using Rerum.Infrastructure.Autenticacion;
 using Rerum.Infrastructure.Persistence;
+using Rerum.Server.Autenticacion;
 using Rerum.Server.Configuration;
 using Rerum.Server.Endpoints;
 
@@ -37,6 +38,7 @@ public partial class Program
             .GetSection(AuthOptions.SectionName)
             .Get<AuthOptions>() ?? new AuthOptions();
         builder.Services.AgregarAutenticacion(authOpciones);
+        builder.Services.AgregarAutenticacionWeb();
         builder.Services.Configure<BajaFisicaOptions>(builder.Configuration.GetSection(BajaFisicaOptions.SectionName));
         builder.Services.Configure<PrestamosOptions>(builder.Configuration.GetSection(PrestamosOptions.SectionName));
         builder.Services.Configure<ArchivosOptions>(builder.Configuration.GetSection(ArchivosOptions.SectionName));
@@ -58,6 +60,9 @@ public partial class Program
         }
 
         app.UseExceptionHandler();
+
+        app.UseAuthentication();
+        app.UseAuthorization();
 
         app.MapHealthChecks("/health", new HealthCheckOptions
         {

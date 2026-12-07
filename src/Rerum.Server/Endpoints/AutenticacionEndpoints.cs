@@ -1,3 +1,4 @@
+using Rerum.Application.Abstractions;
 using Rerum.Application.Autenticacion;
 using Rerum.Contracts.Comun;
 using Rerum.Contracts.Usuarios;
@@ -10,12 +11,14 @@ namespace Rerum.Server.Endpoints;
 public static class AutenticacionEndpoints
 {
     private const string MensajeCredenciales = "Usuario o contraseña incorrectos.";
+    private const string MensajeNoAutenticado = "La sesión no es válida o ha vencido.";
 
     public static IEndpointRouteBuilder MapAutenticacionEndpoints(this IEndpointRouteBuilder rutas)
     {
         ArgumentNullException.ThrowIfNull(rutas);
 
         rutas.MapPost("/auth/login", IniciarSesionAsync);
+        rutas.MapGet("/auth/me", ObtenerSesion).RequireAuthorization();
 
         return rutas;
     }
@@ -74,6 +77,18 @@ public static class AutenticacionEndpoints
                     MensajeCredenciales)
             };
         }
+    }
+
+    private static IResult ObtenerSesion(IContextoUsuario contexto)
+    {
+        Usuario? usuario = contexto.Usuario;
+
+        if (usuario is null)
+        {
+            return Error(StatusCodes.Status401Unauthorized, "no_autenticado", MensajeNoAutenticado);
+        }
+
+        return Results.Ok(MapearUsuario(usuario));
     }
 
     private static IResult Error(int codigo, string codigoError, string mensaje)

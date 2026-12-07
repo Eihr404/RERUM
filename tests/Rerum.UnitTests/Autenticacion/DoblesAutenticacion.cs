@@ -81,6 +81,11 @@ internal sealed class SesionRepositorioFalso : ISesionRepositorio
         => Task.FromResult(_sesiones.FirstOrDefault(
             sesion => sesion.IdUsuario == idUsuario && sesion.Estado == EstadoSesion.Activa));
 
+    public Task<SesionUsuario?> ObtenerPorTokenHashAsync(
+        string tokenHash,
+        CancellationToken cancellationToken = default)
+        => Task.FromResult(_sesiones.FirstOrDefault(sesion => sesion.TokenHash == tokenHash));
+
     public Task RevocarActivasAsync(
         int idUsuario,
         DateTimeOffset fecha,

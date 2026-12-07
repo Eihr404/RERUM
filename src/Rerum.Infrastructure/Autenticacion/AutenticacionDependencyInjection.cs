@@ -20,6 +20,7 @@ public static class AutenticacionDependencyInjection
         servicios.AddSingleton<IServicioPassword, ServicioPassword>();
         servicios.AddSingleton<IGeneradorTokenSesion, GeneradorTokenSesion>();
         servicios.AddScoped<IServicioAutenticacion, ServicioAutenticacion>();
+        servicios.AddScoped<IServicioSesiones, ServicioSesiones>();
 
         return servicios;
     }
