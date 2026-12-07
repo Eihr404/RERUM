@@ -2,11 +2,11 @@
 
 **Proyecto:** RERUM — Sistema de inventario del Conjunto Habitacional Dos Hemisferios  
 **Repositorio:** `https://github.com/Eihr404/RERUM.git`  
-**Rama de trabajo:** `feature/base-documentacion` (desde `develop`)  
+**Rama de trabajo:** `feature/base-transversal` (paso 1.2.1)
 **Versión del documento:** 1.0 — borrador para revisión  
 **Fecha:** 2026-12-04
 
-> Este documento no contiene código de aplicación. Describe el contexto, las reglas de negocio confirmadas, la arquitectura, el modelo de datos y la división de trabajo. Las decisiones marcadas **CONFIRMADO** provienen de la conversación con la administración y de los documentos del proyecto. Las marcadas **POR CONFIRMAR** siguen abiertas y no deben implementarse por suposición.
+> Este documento no contiene código de aplicación. Describe el contexto, las reglas de negocio confirmadas, la arquitectura, el modelo de datos y la organización del desarrollo. Las decisiones marcadas **CONFIRMADO** provienen de la conversación con la administración y de los documentos del proyecto. Las marcadas **POR CONFIRMAR** siguen abiertas y no deben implementarse por suposición.
 
 ---
 
@@ -233,7 +233,7 @@ Domain  ◀── Application  ◀── Infrastructure
 
 ### 6.4 Despliegue
 
-- **Servidor:** una computadora con PostgreSQL 17 y el servicio de API. IP fija o reserva DHCP; nombre local sugerido `inventario.local`.
+- **Servidor:** una computadora con PostgreSQL 17 y el servicio de API. El despliegue debe admitir cambios de IP. Un nombre local como `inventario.local` puede servir para configuración manual si el entorno lo resuelve. El descubrimiento automático en la LAN está pendiente. Verificar la identidad del servidor antes de enviar credenciales.
 - **Clientes:** WPF instalado en cada computadora administrativa; se conectan a la API por la LAN.
 - **Archivos:** carpeta de datos del servidor para imágenes y documentos; carpeta de respaldos separada (otro disco o equipo si es posible).
 - **Sin Internet:** no se usan servicios en la nube, CDN ni autenticación externa.
@@ -661,34 +661,9 @@ Cada pantalla debe respetar el rol: el Asistente no ve compras, categorías/áre
 
 ---
 
-## 9. División de trabajo
+## 9. Organización del desarrollo
 
-La conversación de división propone que cada persona haga módulos completos de punta a punta (aplicación, servidor y escritorio) para reducir choques de archivos. La persona usuaria de este repositorio es **Persona B**.
-
-### 9.1 Asignación
-
-| Persona A | Persona B |
-|---|---|
-| Productos | Autenticación y usuarios |
-| Inventario | Préstamos y devoluciones |
-| Proveedores | Bajas |
-| Compras | Importación Excel |
-| Alertas | Respaldos y restauración |
-| Apoyo en indicadores | Apoyo en indicadores |
-
-**Compartido al final:** indicadores, integración, pruebas de aceptación, instalador, manuales y documentación de seguridad.
-
-### 9.2 Orden recomendado para Persona B
-
-1. Autenticación, usuarios, roles, sesión única y auditoría.
-2. Base transversal de aprobaciones.
-3. Préstamos y devoluciones.
-4. Bajas.
-5. Importación Excel.
-6. Respaldos y restauración.
-7. Apoyo en indicadores e integración.
-
-La dependencia principal es que Productos (A) debe existir para probar préstamos, bajas e importación. Mientras tanto, B puede usar datos semilla y contratos acordados.
+Persona A y Persona B son responsables de sus módulos desde la aplicación hasta la API, WPF y pruebas. El [plan de implementación](02_Plan_Implementacion.md) asigna los pasos y contiene la matriz de trabajo paralelo. Los cambios transversales requieren acuerdo de ambas personas.
 
 ### 9.3 Contratos compartidos
 
@@ -700,22 +675,35 @@ La dependencia principal es que Productos (A) debe existir para probar préstamo
 - Enums serializados como texto.
 - Identificadores de entidad estables.
 
+Antes de comenzar el desarrollo paralelo, acordar y registrar estas interfaces. Sus detalles siguen pendientes de acuerdo.
+
+| Contrato transversal | Acuerdo necesario |
+|---|---|
+| Identidad, sesión y permisos (B y A) | Propagación de identidad de sesión al cliente HTTP, contexto de auditoría y políticas. Estados y errores de sesión, roles, solo lectura, presidente y cierre o revocación. |
+| API y WPF (A y B) | Métodos y rutas, DTO, errores y códigos HTTP, paginación y fechas. Alinear `ProblemDetails` con el formato de error acordado. Definir navegación, estados de carga y validación para las vistas de ambos. |
+| Aprobaciones, auditoría y transacciones (B y A) | Solicitante y autorizador, estados y efectos de aprobación, eventos registrados, límites transaccionales, reintentos y comportamiento ante concurrencia. |
+| Productos, áreas y trabajadores (A y B) | Identificadores estables, búsquedas y DTO compartidos. Acordar interfaces para reposición, préstamos, bajas e importación. Mantener abiertas las decisiones funcionales sin confirmar. |
+| Indicadores y Excel (A y B) | Filtros, fechas, unidades y totales. Acordar la entrada de la infraestructura Excel común de B y su consumo por los indicadores de A. |
+| Conexión LAN, HTTPS y recuperación (A y B) | Configuración de destino manual y descubierto, validación de identidad antes de enviar credenciales y recuperación de conexión o confianza al cambiar IP o equipo. Coordinar los instaladores y las pruebas sin Internet. |
+| Persistencia y despliegue (A y B) | Propiedad del cambio, migración incremental y orden de incorporación, entornos de prueba, configuración compatible y evidencia de restauración. |
+
 ### 9.4 Archivos compartidos
 
-Para evitar conflictos:
-
-- `DbContext`: configuraciones por entidad en archivos separados.
-- `Program.cs`: cada módulo registra sus servicios en un método propio (`AddInventario()`, `AddPrestamos()`, etc.).
-- Menú principal: cada módulo agrega su entrada en un archivo de configuración de navegación.
-- No editar el mismo archivo de migración al mismo tiempo; coordinar.
+| Archivo o componente | Riesgo y coordinación |
+|---|---|
+| `Rerum.Domain` y `Rerum.Contracts` | Cambios incompatibles de entidades, DTO o reglas. Acordar forma, consumidores y secuencia antes de editar. |
+| `RerumDbContext`, configuraciones EF, migraciones y snapshot | Colisiones del modelo o dependencias entre migraciones. Coordinar un responsable por cambio, incorporar en orden y conservar las migraciones aplicadas. |
+| `Program.cs`, registro de dependencias y configuración | Colisión de registros, opciones, rutas o ciclos de vida. Cada módulo concentra sus registros en su extensión y coordina la composición central. |
+| Menú, navegación, recursos WPF y cliente HTTP | Vistas con estilos o contratos divergentes. A mantiene los componentes comunes y coordina con B los puntos de extensión. Cada módulo agrega sus entradas conforme al contrato de navegación. |
+| Configuración, infraestructura de pruebas, documentación y `AGENTS.md` | Resultados irreproducibles o instrucciones contradictorias. Acordar el orden de edición y actualizar la bitácora con evidencia por actividad. |
 
 ### 9.5 Git
 
-- Rama estable: `develop`.
-- Ramas de trabajo: `feature/<modulo>` y `fix/<tema>`.
-- Commits locales frecuentes, incluso sin push, para permitir rollback.
-- Push, PR y merge solo cuando un módulo completo esté terminado y probado.
-- Mensajes de commit en formato claro: `feat(prestamos): ...`, `fix(bajas): ...`, `docs: ...`, `test: ...`.
+- `main` contiene versiones estables. `develop` integra el trabajo. Cada actividad se desarrolla en `feature/*` y propone un PR hacia `develop`.
+- Integrar `develop` en `main` únicamente después de validar la integración. Registrar pruebas y cambios compartidos en el PR.
+- Antes de editar un archivo compartido, acordar quién lo toca, en qué rama y en qué orden entra. Cada persona dispone de una base local y un entorno de pruebas propios.
+- Comprobar la rama autorizada antes de editar. Commit, push, merge y cambios de rama requieren autorización. Usar mensajes claros, por ejemplo `feat(prestamos): registrar devoluciones`.
+
 
 ---
 
@@ -752,7 +740,7 @@ Para evitar conflictos:
 | Documentos por ruta. | Si la carpeta compartida no está disponible, el archivo se mueve o se elimina. | Usar ruta UNC, botón Verificar, estado `NO_ENCONTRADO` y actualización de ruta; no borrar el registro. |
 | Zona horaria. | Cálculos de fechas y atrasos. | Usar `America/Guayaquil` y `TIMESTAMPTZ`. |
 | Escáner de códigos. | Lectura de Code 128 / Code 39. | Confirmar modelo y modo teclado (HID). |
-| Servidor y red. | Despliegue. | Definir IP fija, nombre local y carpeta de respaldos. |
+| Servidor y red. | Despliegue. | Definir nombre local si corresponde, método de descubrimiento y confianza, configuración manual y ubicación de respaldos. |
 | Contraseñas de demostración en documentos. | Riesgo de seguridad. | No reutilizarlas; rotarlas y usar secretos fuera del repositorio. |
 | Licencia de Nasalization. | Distribución del logo. | Usar imagen/vectores; no empaquetar la fuente sin licencia. |
 | Importación de terceros. | Alcance futuro. | Primero el Excel real; plantilla de terceros después. |

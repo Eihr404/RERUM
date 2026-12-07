@@ -6,7 +6,7 @@
 **Fecha:** 2026-12-04  
 **Alcance:** reglas de seguridad, agente de seguridad, codificaciones y convenciones documentales.
 
-> Este documento es obligatorio para todo el equipo. Ningún módulo se considera terminado si no cumple la lista de verificación de la sección 15. Las decisiones marcadas **POR CONFIRMAR** no deben implementarse por suposición.
+> Este documento es obligatorio para quien desarrolla y revisa RERUM. Ningún módulo se considera terminado si no cumple la lista de verificación de la sección 15. Las decisiones marcadas **POR CONFIRMAR** no deben implementarse por suposición.
 
 ---
 
@@ -207,6 +207,8 @@ La administración decidió **no subir ni copiar** estos archivos: solo se guard
 
 ## 8. Red y transporte
 
+Persona A y Persona B comparten el diseño y la validación de HTTPS. A integra el cliente HTTP y el descubrimiento pendiente. B integra la autenticación y el despliegue del servidor. Antes de integrar estos cambios, acuerdan el establecimiento de confianza, la comprobación de identidad antes de enviar credenciales y su recuperación tras cambiar la IP o el equipo. Ambos verifican los escenarios LAN y la configuración manual alternativa.
+
 - La API escucha solo en la interfaz de la red local, no en Internet.
 - Firewall del servidor: abrir únicamente el puerto de la API y PostgreSQL solo para administración.
 - Preferir **HTTPS** con certificado local emitido por la organización.
@@ -273,7 +275,7 @@ La administración decidió **no subir ni copiar** estos archivos: solo se guard
 
 ### 13.1 Definición
 
-El **Agente de Seguridad** es un rol de revisión obligatorio antes de integrar cada módulo. Puede ser desempeñado por una persona del equipo o por un agente automatizado de revisión, pero siempre debe producir evidencia escrita. No reemplaza las pruebas funcionales ni la aprobación de la administración.
+El **Agente de Seguridad** es un rol de revisión obligatorio antes de integrar cada módulo. Puede ser desempeñado por el desarrollador mediante una revisión explícita o un agente automatizado de revisión, pero siempre debe producir evidencia escrita. No reemplaza las pruebas funcionales ni la aprobación de la administración.
 
 ### 13.2 Responsabilidades
 
@@ -513,6 +515,8 @@ Reglas:
 ---
 
 ## 18. Decisiones pendientes de seguridad
+
+Confirmar el transporte de la LAN antes del despliegue con cuentas reales. El control de vida HTTP local acredita que el proceso responde. Registrar en la guía de progreso la decisión y las comprobaciones de certificado y cliente.
 
 | Tema | Estado | Qué falta |
 |---|---|---|
