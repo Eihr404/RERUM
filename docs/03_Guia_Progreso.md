@@ -20,8 +20,8 @@
 | Base de datos | Regularizada, con datos iniciales | `01_schema.sql` a `05_usuarios.sql`; 27 tablas, 21 áreas, 369 productos y 2 cuentas iniciales. |
 | Persistencia | Mapeada y probada | Migración EF Core equivalente al esquema, repositorios, unidad de trabajo y auditoría automática. |
 | API | Configuración base lista | Logging JSON, `ProblemDetails`, health check y carpetas; los módulos empiezan en el Paso 1. |
-| Cliente WPF | No iniciado | Depende de los módulos del Paso 1. |
-| Pruebas | Dominio, persistencia y autenticación cubiertos | 95 pruebas unitarias (90 previas + 5 de cambio de contraseña) y 22 de integración (15 aprobadas sin BD y 7 omitidas si falta `RERUM_TEST_CONNECTION`). |
+| Cliente WPF | Inicio de sesión implementado | Pantalla de login y cambio obligatorio de contraseña en `Rerum.Desktop` (Paso 1.3.7). |
+| Pruebas | Dominio, persistencia, autenticación y login WPF cubiertos | 115 pruebas unitarias (95 previas + 20 de cliente HTTP y `LoginViewModel`) y 22 de integración (15 aprobadas sin BD y 7 omitidas si falta `RERUM_TEST_CONNECTION`). |
 | Módulos funcionales | Pendientes | Secuencia 2.1 a 2.11 del plan. |
 | Push / PR | No realizado | Solo hay commits locales; no se publica hasta cerrar un módulo completo. |
 
@@ -239,6 +239,14 @@ Falta por hacer el paso X sobre ...
 - **Commit:** `112b14e` — `feat(auth): cambio obligatorio de contrasena`.
 - **Falta por hacer el paso 1.3.7 sobre la pantalla de login en WPF.**
 
+#### 2026-12-06 — Paso 1.3.7: pantalla de login en WPF
+
+- **Paso:** 1.3.7 — pantalla de inicio de sesión, verificación previa del servidor y flujo de cambio obligatorio de contraseña en `Rerum.Desktop`.
+- **Qué se hizo:** se creó la base MVVM y visual de `Rerum.Desktop` (`BaseViewModel`, `ComandoAsincrono`, `InversoBoolAVisibilidadConverter`, `Resources/EstilosBase.xaml` con la paleta oficial y tipografía legible de 14 a 28 px), junto con `appsettings.json` (`Api:BaseUrl`), `ConfiguracionCliente` (lectura de `RERUM_API_URL`, preferencia local o `appsettings.json`), `AlmacenSesionEnMemoria` (solo RAM, sin persistir tokens ni contraseñas), `PreferenciasUsuarioLocal` (recuerda únicamente último usuario y URL manual en AppData local) y `ClienteAutenticacionApi` (`GET /health`, `POST /auth/login`, `POST /auth/change-password`, `POST /auth/logout` y mapeo de `RespuestaError`). Se implementaron `LoginViewModel` y `LoginView` con validación previa de identidad del servidor (`/health`) antes de enviar credenciales, configuración manual de servidor en LAN, limpieza inmediata de contraseñas tras cada intento y transición automática al formulario de cambio obligatorio de contraseña cuando `DebeCambiarPassword` es verdadero. `App.xaml.cs` abre `LoginView` antes de mostrar `MainWindow` con el usuario y rol conectados. `Rerum.UnitTests` pasó a `net10.0-windows` para probar `ClienteAutenticacionApi` y `LoginViewModel`. No se modificaron el esquema, los contratos compartidos ni `Program.cs`.
+- **Verificación:** `dotnet build Rerum.sln --no-restore -m:1` compila los 8 proyectos con 0 advertencias y 0 errores; `dotnet format Rerum.sln --verify-no-changes --no-restore` pasa; `dotnet test Rerum.sln --no-build` aprueba 115 pruebas unitarias (20 nuevas en `ClienteAutenticacionApiTests` y `LoginViewModelTests`) y 15 de integración, con 7 pruebas dependientes de PostgreSQL omitidas por no configurar `RERUM_TEST_CONNECTION`. La validación interactiva de la ventana WPF contra la API y PostgreSQL reales queda pendiente para el entorno local con base configurada.
+- **Commit:** `5ccdd09` — `feat(wpf): pantalla de login y cambio obligatorio`.
+- **Falta por hacer el paso 1.3.8 sobre la gestión de sesión en WPF.**
+
 ---
 
 #### 2026-12-06 — Paso 1.2.1: consolidación técnica y documental
@@ -267,7 +275,7 @@ Falta por hacer el paso X sobre ...
 | 10 | 1.3.4 | Validación de tokens. | Completado (`1016c59`). |
 | 11 | 1.3.5 | Logout, expiración y revocación. | Completado (`d769a10`). |
 | 12 | 1.3.6 | Cambio obligatorio de contraseña. | Completado (`112b14e`). |
-| 13 | 1.3.7 | Pantalla de login WPF. | Pendiente. |
+| 13 | 1.3.7 | Pantalla de login WPF. | Completado (`5ccdd09`). |
 | 14 | 1.3.8 | Gestión de sesión WPF. | Pendiente. |
 | 15 | 1.3.9 | Pruebas de autenticación. | Pendiente. |
 | 16 | 1.3.10 | Cierre de autenticación. | Pendiente. |
@@ -280,7 +288,7 @@ Falta por hacer el paso X sobre ...
 | 23 | 2.5 | Respaldos y restauración. | Pendiente. |
 | 24 | 2.6 | Apoyo en indicadores. | Pendiente. |
 
-**Siguiente acción concreta:** ejecutar el Paso 1.3.7 (pantalla de login en WPF) consumiendo `POST /auth/login` y `POST /auth/change-password` mediante el cliente HTTP hacia la API, conservando el token solo en memoria y respetando el diseño visual y de accesibilidad. Para conectarse a una base real se necesitan las credenciales locales de PostgreSQL; para la cuenta presidencial definitiva, los datos reales de la administración.
+**Siguiente acción concreta:** ejecutar el Paso 1.3.8 (gestión de sesión WPF) agregando cierre de sesión controlado (`POST /auth/logout`), verificación de sesión activa (`GET /auth/me`), manejo de token vencido/revocado (`401`) con retorno al login, y visualización de estado de cuenta (`SOLO_LECTURA` y rol) en la ventana principal. Para probar en vivo contra PostgreSQL se necesitan las credenciales locales; para la cuenta presidencial definitiva, los datos reales de la administración.
 
 ---
 
@@ -376,6 +384,7 @@ La reconciliación del historial de EF Core requiere autorización independiente
 | `1016c59` | `feat(auth): validacion de tokens de sesion` | Local |
 | `d769a10` | `feat(auth): logout, expiracion y revocacion de sesiones` | Local |
 | `112b14e` | `feat(auth): cambio obligatorio de contrasena` | Local |
+| `5ccdd09` | `feat(wpf): pantalla de login y cambio obligatorio` | Local |
 
 La lista anterior es histórica. La rama verificada para el paso 1.2.1 es `feature/base-transversal`.
 
