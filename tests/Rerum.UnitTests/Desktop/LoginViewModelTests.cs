@@ -264,5 +264,7 @@ public sealed class LoginViewModelTests
             LlamadasLogout++;
             return Task.CompletedTask;
         }
+
+        public Task<UsuarioDto> ObtenerSesionActualAsync(Uri urlServidor, string token, CancellationToken cancellationToken = default) => throw new NotImplementedException();
     }
 }

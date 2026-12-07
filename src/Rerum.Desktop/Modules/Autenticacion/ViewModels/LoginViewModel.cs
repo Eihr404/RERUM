@@ -196,6 +196,9 @@ public sealed class LoginViewModel : BaseViewModel
 
     public ICommand AlternarConfiguracionServidorCommand { get; }
 
+    public void EstablecerMensajeAviso(string? mensaje)
+        => MensajeError = string.IsNullOrWhiteSpace(mensaje) ? null : mensaje;
+
     public async Task ProbarConexionAsync()
     {
         MensajeError = null;

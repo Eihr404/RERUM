@@ -152,6 +152,72 @@ public sealed class ClienteAutenticacionApiTests
         Assert.Equal("token-temporal", tokenEnviado);
     }
 
+    [Fact]
+    public async Task ObtenerSesionActualEnviaBearerYDevuelveUsuario()
+    {
+        string? esquema = null;
+        string? tokenEnviado = null;
+        string? rutaUsada = null;
+
+        UsuarioDto esperado = new()
+        {
+            Id = 2,
+            Usuario = "asistente.uno",
+            Nombres = "Asistente Uno",
+            Rol = "r_asistente",
+            Activo = true,
+            SoloLectura = true
+        };
+
+        using HttpClient http = CrearHttp(req =>
+        {
+            rutaUsada = req.RequestUri?.AbsolutePath;
+            esquema = req.Headers.Authorization?.Scheme;
+            tokenEnviado = req.Headers.Authorization?.Parameter;
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    JsonSerializer.Serialize(esperado),
+                    Encoding.UTF8,
+                    "application/json")
+            };
+        });
+
+        ClienteAutenticacionApi cliente = new(http);
+        UsuarioDto usuario = await cliente.ObtenerSesionActualAsync(BaseUrl, "token-activo");
+
+        Assert.Equal("/auth/me", rutaUsada);
+        Assert.Equal("Bearer", esquema);
+        Assert.Equal("token-activo", tokenEnviado);
+        Assert.Equal("asistente.uno", usuario.Usuario);
+        Assert.True(usuario.SoloLectura);
+    }
+
+    [Fact]
+    public async Task ObtenerSesionActualCon401LanzaApiClienteException()
+    {
+        RespuestaError error = new()
+        {
+            Codigo = "no_autenticado",
+            Mensaje = "La sesión no es válida o ha vencido."
+        };
+
+        using HttpClient http = CrearHttp(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized)
+        {
+            Content = new StringContent(
+                JsonSerializer.Serialize(error),
+                Encoding.UTF8,
+                "application/json")
+        });
+
+        ClienteAutenticacionApi cliente = new(http);
+        ApiClienteException ex = await Assert.ThrowsAsync<ApiClienteException>(() =>
+            cliente.ObtenerSesionActualAsync(BaseUrl, "token-vencido"));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, ex.EstadoHttp);
+        Assert.Equal("no_autenticado", ex.Codigo);
+    }
+
     private static HttpClient CrearHttp(Func<HttpRequestMessage, HttpResponseMessage> manejador)
         => new(new ManejadorHttpFalso(manejador));
 

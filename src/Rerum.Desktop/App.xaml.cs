@@ -23,20 +23,40 @@ public partial class App : Application
         AlmacenSesionEnMemoria almacenSesion = new();
         PreferenciasUsuarioLocal preferencias = new();
         ClienteAutenticacionApi clienteAuth = new(Http);
+        GestorSesionCliente gestorSesion = new(clienteAuth, almacenSesion);
 
-        LoginViewModel loginViewModel = new(clienteAuth, almacenSesion, preferencias);
-        LoginView loginView = new(loginViewModel);
+        string? avisoLogin = null;
 
-        bool? resultado = loginView.ShowDialog();
-        if (resultado != true || !almacenSesion.EstaAutenticado)
+        while (true)
         {
-            Shutdown();
-            return;
+            LoginViewModel loginViewModel = new(clienteAuth, almacenSesion, preferencias);
+            loginViewModel.EstablecerMensajeAviso(avisoLogin);
+
+            LoginView loginView = new(loginViewModel);
+            bool? resultadoLogin = loginView.ShowDialog();
+
+            if (resultadoLogin != true || !almacenSesion.EstaAutenticado)
+            {
+                almacenSesion.Limpiar();
+                break;
+            }
+
+            using MainWindowViewModel mainViewModel = new(almacenSesion, gestorSesion);
+            MainWindow ventanaPrincipal = new(mainViewModel, gestorSesion, almacenSesion);
+            MainWindow = ventanaPrincipal;
+            ventanaPrincipal.ShowDialog();
+            MainWindow = null;
+
+            if (ventanaPrincipal.MotivoSalida is null)
+            {
+                break;
+            }
+
+            avisoLogin = ventanaPrincipal.MotivoSalida.Motivo == MotivoCierreSesion.ExpiradaORevocada
+                ? ventanaPrincipal.MotivoSalida.Mensaje
+                : null;
         }
 
-        MainWindow ventanaPrincipal = new(almacenSesion);
-        MainWindow = ventanaPrincipal;
-        ShutdownMode = ShutdownMode.OnMainWindowClose;
-        ventanaPrincipal.Show();
+        Shutdown();
     }
 }

@@ -100,6 +100,42 @@ public sealed class ClienteAutenticacionApi : IClienteAutenticacionApi
         return resultado;
     }
 
+    public async Task<UsuarioDto> ObtenerSesionActualAsync(
+        Uri urlServidor,
+        string token,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(urlServidor);
+        ArgumentException.ThrowIfNullOrWhiteSpace(token);
+
+        using HttpResponseMessage respuesta = await EnviarAsync(
+                HttpMethod.Get,
+                ConstruirUri(urlServidor, "auth/me"),
+                contenido: null,
+                token,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        if (!respuesta.IsSuccessStatusCode)
+        {
+            throw await ConstruirExcepcionAsync(respuesta, cancellationToken).ConfigureAwait(false);
+        }
+
+        UsuarioDto? usuario = await respuesta.Content
+            .ReadFromJsonAsync<UsuarioDto>(OpcionesJson, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (usuario is null)
+        {
+            throw new ApiClienteException(
+                HttpStatusCode.BadGateway,
+                "respuesta_invalida",
+                "El servidor devolvió datos de sesión vacíos.");
+        }
+
+        return usuario;
+    }
+
     public async Task CambiarPasswordAsync(
         Uri urlServidor,
         string token,

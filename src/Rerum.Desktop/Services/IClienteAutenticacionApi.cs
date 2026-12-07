@@ -14,6 +14,11 @@ public interface IClienteAutenticacionApi
         LoginRequest solicitud,
         CancellationToken cancellationToken = default);
 
+    Task<UsuarioDto> ObtenerSesionActualAsync(
+        Uri urlServidor,
+        string token,
+        CancellationToken cancellationToken = default);
+
     Task CambiarPasswordAsync(
         Uri urlServidor,
         string token,
