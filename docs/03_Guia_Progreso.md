@@ -21,7 +21,7 @@
 | Persistencia | Mapeada y probada | Migración EF Core equivalente al esquema, repositorios, unidad de trabajo y auditoría automática. |
 | API | Configuración base lista | Logging JSON, `ProblemDetails`, health check y carpetas; los módulos empiezan en el Paso 1. |
 | Cliente WPF | Autenticación y sesión implementadas | Login, cambio obligatorio y gestión de sesión en `Rerum.Desktop` (Pasos 1.3.7 y 1.3.8). |
-| Pruebas | Dominio, persistencia, autenticación y WPF cubiertos | 124 pruebas unitarias (115 previas + 9 de gestión de sesión WPF) y 22 de integración (15 aprobadas sin BD y 7 omitidas si falta `RERUM_TEST_CONNECTION`). |
+| Pruebas | Dominio, persistencia, autenticación y WPF cubiertos | 129 pruebas unitarias (124 previas + 5 adicionales de auditoría, expiración y login WPF) y 29 de integración (21 aprobadas sin BD y 8 omitidas si falta `RERUM_TEST_CONNECTION`). |
 | Módulos funcionales | Pendientes | Secuencia 2.1 a 2.11 del plan. |
 | Push / PR | No realizado | Solo hay commits locales; no se publica hasta cerrar un módulo completo. |
 
@@ -255,6 +255,14 @@ Falta por hacer el paso X sobre ...
 - **Commit:** `0fff78d` — `feat(wpf): gestion de sesion, cierre y reingreso`.
 - **Falta por hacer el paso 1.3.9 sobre las pruebas de autenticación.**
 
+#### 2026-12-06 — Paso 1.3.9: pruebas de autenticación
+
+- **Paso:** 1.3.9 — matriz completa de pruebas unitarias, HTTP de extremo a extremo e integración para autenticación, sesión única y cambio obligatorio de contraseña.
+- **Qué se hizo:** se ampliaron las pruebas unitarias en `ServicioAutenticacionTests`, `ServicioSesionesTests` y `LoginViewModelTests` (cierre de sesión vencida por duración absoluta antes de un nuevo login, verificación de que `AUDITORIA` no expone contraseñas ni tokens en claro, límite exacto previo a la expiración, `ProbarConexionAsync` y rechazo de campos vacíos en WPF). Se creó `AutenticacionFlujoApiTests` con pruebas HTTP completas contra el pipeline real (`AgregarAutenticacion`, `AgregarAutenticacionWeb`, `MiddlewarePasswordObligatoria` y `AutenticacionEndpoints`), cubriendo credenciales válidas/inválidas, respuesta genérica uniforme ante usuario inexistente/inactivo/clave errónea, bloqueo y desbloqueo por fuerza bruta (`423`), rechazo de segunda sesión (`409`), expiración por inactividad y absoluta, logout, revocación restringida a `r_admin` (`403` para `r_asistente`) y desbloqueo tras cambio obligatorio de contraseña (`403` -> `400` -> `204` -> `200`). Además, se agregó `FlujoAutenticacionCompletoContraPostgreSqlReal` (`[PruebaPostgresFact]`) en `AutenticacionApiTests` para ejecución contra PostgreSQL real cuando se configure `RERUM_TEST_CONNECTION`.
+- **Verificación:** `dotnet build Rerum.sln` compila los 8 proyectos con 0 advertencias y 0 errores; `dotnet format Rerum.sln --verify-no-changes` pasa; `dotnet test Rerum.sln --no-build` aprueba 129 pruebas unitarias (5 nuevas) y 21 de integración (incluidas las 6 de `AutenticacionFlujoApiTests`), con 8 pruebas de PostgreSQL omitidas porque no está configurada `RERUM_TEST_CONNECTION`. Entre las omitidas está `FlujoAutenticacionCompletoContraPostgreSqlReal`. No se modificó el esquema, los contratos compartidos ni `Program.cs`.
+- **Commit:** `423a2be` — `test(auth): matriz completa de pruebas de autenticacion`.
+- **Falta por hacer el paso 1.3.10 sobre el cierre del módulo de autenticación.**
+
 ---
 
 #### 2026-12-06 — Paso 1.2.1: consolidación técnica y documental
@@ -285,7 +293,7 @@ Falta por hacer el paso X sobre ...
 | 12 | 1.3.6 | Cambio obligatorio de contraseña. | Completado (`112b14e`). |
 | 13 | 1.3.7 | Pantalla de login WPF. | Completado (`5ccdd09`). |
 | 14 | 1.3.8 | Gestión de sesión WPF. | Completado (`0fff78d`). |
-| 15 | 1.3.9 | Pruebas de autenticación. | Pendiente. |
+| 15 | 1.3.9 | Pruebas de autenticación. | Completado (`423a2be`). |
 | 16 | 1.3.10 | Cierre de autenticación. | Pendiente. |
 | 17 | 1.4 | Autorización y aprobaciones. | Pendiente. |
 | 18 | 1.5 | Auditoría y manejo de errores. | Pendiente. |
@@ -296,7 +304,7 @@ Falta por hacer el paso X sobre ...
 | 23 | 2.5 | Respaldos y restauración. | Pendiente. |
 | 24 | 2.6 | Apoyo en indicadores. | Pendiente. |
 
-**Siguiente acción concreta:** ejecutar el Paso 1.3.9 (pruebas de autenticación) completando la matriz de pruebas de extremo a extremo (credenciales válidas/inválidas, cuenta inactiva, bloqueo por intentos fallidos, segunda sesión bloqueada, expiración absoluta e inactividad, logout, revocación y cambio obligatorio de contraseña). Para probar contra PostgreSQL real se requieren las credenciales locales; para la cuenta presidencial definitiva, los datos reales de la administración.
+**Siguiente acción concreta:** ejecutar el Paso 1.3.10 (cierre de autenticación): revisión del Agente de Seguridad según la sección 13 de `docs/05_Seguridad_Y_Codificacion.md`, con evidencia escrita en `docs/seguridad/revision-autenticacion.md`, y los comandos de la sección 13.4 (compilación, pruebas, `dotnet list package --vulnerable --include-transitive` y formato). La integración hacia `develop` y cualquier PR siguen sujetos a autorización. Para probar contra PostgreSQL real se requieren las credenciales locales; para la cuenta presidencial definitiva, los datos reales de la administración.
 
 ---
 
@@ -394,6 +402,7 @@ La reconciliación del historial de EF Core requiere autorización independiente
 | `112b14e` | `feat(auth): cambio obligatorio de contrasena` | Local |
 | `5ccdd09` | `feat(wpf): pantalla de login y cambio obligatorio` | Local |
 | `0fff78d` | `feat(wpf): gestion de sesion, cierre y reingreso` | Local |
+| `423a2be` | `test(auth): matriz completa de pruebas de autenticacion` | Local |
 
 La lista anterior es histórica. La rama verificada para el paso 1.2.1 es `feature/base-transversal`.
 

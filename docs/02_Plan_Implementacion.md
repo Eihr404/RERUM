@@ -210,7 +210,7 @@ La actividad de planificación establece criterios para el despliegue y la recup
 - [x] Implementar cambio de contraseña obligatorio. — **Paso 1.3.6:** `ServicioAutenticacion.CambiarPasswordAsync`, endpoint `POST /auth/change-password` y `MiddlewarePasswordObligatoria` para bloquear otras rutas mientras `DEBE_CAMBIAR_PASSWORD` siga activo.
 - [x] Registrar login/logout en auditoría. — **Pasos 1.3.3, 1.3.5 y 1.3.6:** se auditan `LOGIN`, `LOGIN_FALLIDO`, `LOGIN_RECHAZADO`, `LOGOUT`, `SESION_REVOCADA`, `CAMBIO_PASSWORD` y `CAMBIO_PASSWORD_FALLIDO`.
 - [x] Endpoints: `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/change-password`. — **Paso 1.3.6:** todos disponibles, además de `POST /auth/usuarios/{idUsuario}/revocar`.
-- [ ] Pruebas: credenciales válidas/inválidas, cuenta inactiva, bloqueo, segunda sesión, expiración. — **Paso 1.3.6:** cubiertos login, bloqueo, sesión única, expiración, logout, revocación, cambio obligatorio de contraseña y middleware; la matriz completa de autenticación corresponde al Paso 1.3.9.
+- [x] Pruebas: credenciales válidas/inválidas, cuenta inactiva, bloqueo, segunda sesión, expiración. — **Paso 1.3.9:** cubiertos en pruebas unitarias y en las 6 pruebas HTTP de `AutenticacionFlujoApiTests`. El cierre aprobó 129 unitarias y 21 de integración; 8 pruebas de PostgreSQL, incluida `FlujoAutenticacionCompletoContraPostgreSqlReal`, quedaron omitidas por no configurar `RERUM_TEST_CONNECTION`.
 
 **Commit:** `feat(auth): login, sesión única y cambio de contraseña`
 
