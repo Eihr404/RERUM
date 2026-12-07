@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Rerum.Application.Configuration;
+using Rerum.Infrastructure.Autenticacion;
 using Rerum.Infrastructure.Persistence;
 using Rerum.Server.Configuration;
+using Rerum.Server.Endpoints;
 
 await Program.CrearAplicacion(args).RunAsync();
 
@@ -31,6 +33,10 @@ public partial class Program
             .AddCheck<PostgreSqlHealthCheck>("postgresql", timeout: TimeSpan.FromSeconds(5));
 
         builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection(AuthOptions.SectionName));
+        AuthOptions authOpciones = builder.Configuration
+            .GetSection(AuthOptions.SectionName)
+            .Get<AuthOptions>() ?? new AuthOptions();
+        builder.Services.AgregarAutenticacion(authOpciones);
         builder.Services.Configure<BajaFisicaOptions>(builder.Configuration.GetSection(BajaFisicaOptions.SectionName));
         builder.Services.Configure<PrestamosOptions>(builder.Configuration.GetSection(PrestamosOptions.SectionName));
         builder.Services.Configure<ArchivosOptions>(builder.Configuration.GetSection(ArchivosOptions.SectionName));
@@ -63,6 +69,8 @@ public partial class Program
         {
             ResponseWriter = EscribirHealthCheckAsync
         });
+
+        app.MapAutenticacionEndpoints();
 
         return app;
     }
