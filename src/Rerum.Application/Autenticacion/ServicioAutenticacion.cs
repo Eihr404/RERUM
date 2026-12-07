@@ -158,6 +158,16 @@ public sealed class ServicioAutenticacion : IServicioAutenticacion
             .ObtenerActivaPorUsuarioAsync(cuenta.Id, cancellationToken)
             .ConfigureAwait(false);
 
+        if (sesionActiva is not null
+            && (!sesionActiva.EstaActiva
+                || PoliticaSesion.EstaVencida(sesionActiva, ahora, _opciones)))
+        {
+            sesionActiva.Cerrar(ahora);
+            _unidadDeTrabajo.Sesiones.Actualizar(sesionActiva);
+            await _unidadDeTrabajo.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
+            sesionActiva = null;
+        }
+
         if (sesionActiva is not null)
         {
             await AuditarAsync(

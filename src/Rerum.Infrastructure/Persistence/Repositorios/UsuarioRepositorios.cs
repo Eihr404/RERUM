@@ -75,7 +75,7 @@ public sealed class SesionRepositorio : Repositorio<SesionUsuario, Guid>, ISesio
             .ConfigureAwait(false);
     }
 
-    public async Task RevocarActivasAsync(
+    public async Task<int> RevocarActivasAsync(
         int idUsuario,
         DateTimeOffset fecha,
         CancellationToken cancellationToken = default)
@@ -89,6 +89,8 @@ public sealed class SesionRepositorio : Repositorio<SesionUsuario, Guid>, ISesio
         {
             sesion.Cerrar(fecha, revocada: true);
         }
+
+        return activas.Count;
     }
 }
 

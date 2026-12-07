@@ -86,18 +86,21 @@ internal sealed class SesionRepositorioFalso : ISesionRepositorio
         CancellationToken cancellationToken = default)
         => Task.FromResult(_sesiones.FirstOrDefault(sesion => sesion.TokenHash == tokenHash));
 
-    public Task RevocarActivasAsync(
+    public Task<int> RevocarActivasAsync(
         int idUsuario,
         DateTimeOffset fecha,
         CancellationToken cancellationToken = default)
     {
-        foreach (SesionUsuario sesion in _sesiones.Where(
-            sesion => sesion.IdUsuario == idUsuario && sesion.Estado == EstadoSesion.Activa))
+        List<SesionUsuario> activas = _sesiones
+            .Where(sesion => sesion.IdUsuario == idUsuario && sesion.Estado == EstadoSesion.Activa)
+            .ToList();
+
+        foreach (SesionUsuario sesion in activas)
         {
             sesion.Cerrar(fecha, revocada: true);
         }
 
-        return Task.CompletedTask;
+        return Task.FromResult(activas.Count);
     }
 }
 

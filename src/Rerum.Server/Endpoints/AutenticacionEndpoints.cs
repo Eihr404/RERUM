@@ -1,13 +1,16 @@
+using System.Globalization;
+using System.Security.Claims;
 using Rerum.Application.Abstractions;
 using Rerum.Application.Autenticacion;
 using Rerum.Contracts.Comun;
 using Rerum.Contracts.Usuarios;
 using Rerum.Domain.Comun;
 using Rerum.Domain.Entidades;
+using Rerum.Domain.Enums;
 
 namespace Rerum.Server.Endpoints;
 
-/// <summary>Endpoints de inicio de sesión.</summary>
+/// <summary>Endpoints de inicio y cierre de sesión.</summary>
 public static class AutenticacionEndpoints
 {
     private const string MensajeCredenciales = "Usuario o contraseña incorrectos.";
@@ -18,7 +21,10 @@ public static class AutenticacionEndpoints
         ArgumentNullException.ThrowIfNull(rutas);
 
         rutas.MapPost("/auth/login", IniciarSesionAsync);
+        rutas.MapPost("/auth/logout", CerrarSesionAsync).RequireAuthorization();
         rutas.MapGet("/auth/me", ObtenerSesion).RequireAuthorization();
+        rutas.MapPost("/auth/usuarios/{idUsuario:int}/revocar", RevocarSesionesAsync)
+            .RequireAuthorization(politica => politica.RequireRole(RolUsuario.Admin.ACodigo()));
 
         return rutas;
     }
@@ -79,6 +85,57 @@ public static class AutenticacionEndpoints
         }
     }
 
+    private static async Task<IResult> CerrarSesionAsync(
+        HttpContext contexto,
+        IServicioSesiones sesiones,
+        CancellationToken cancellationToken)
+    {
+        if (!TryObtenerIdentidad(contexto.User, out int idUsuario, out Guid idSesion))
+        {
+            return Error(StatusCodes.Status401Unauthorized, "no_autenticado", MensajeNoAutenticado);
+        }
+
+        await sesiones.CerrarSesionAsync(
+                idSesion,
+                idUsuario,
+                contexto.Request.Headers.UserAgent.ToString(),
+                contexto.Connection.RemoteIpAddress?.ToString(),
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> RevocarSesionesAsync(
+        int idUsuario,
+        HttpContext contexto,
+        IServicioSesiones sesiones,
+        CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(
+                contexto.User.FindFirstValue(ClaimTypes.NameIdentifier),
+                NumberStyles.Integer,
+                CultureInfo.InvariantCulture,
+                out int idAdministrador))
+        {
+            return Error(StatusCodes.Status401Unauthorized, "no_autenticado", MensajeNoAutenticado);
+        }
+
+        int revocadas = await sesiones.RevocarSesionesUsuarioAsync(
+                idUsuario,
+                idAdministrador,
+                contexto.Request.Headers.UserAgent.ToString(),
+                contexto.Connection.RemoteIpAddress?.ToString(),
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return Results.Ok(new
+        {
+            usuarioId = idUsuario,
+            sesionesRevocadas = revocadas
+        });
+    }
+
     private static IResult ObtenerSesion(IContextoUsuario contexto)
     {
         Usuario? usuario = contexto.Usuario;
@@ -89,6 +146,22 @@ public static class AutenticacionEndpoints
         }
 
         return Results.Ok(MapearUsuario(usuario));
+    }
+
+    private static bool TryObtenerIdentidad(
+        ClaimsPrincipal usuario,
+        out int idUsuario,
+        out Guid idSesion)
+    {
+        idUsuario = 0;
+        idSesion = Guid.Empty;
+
+        return int.TryParse(
+                usuario.FindFirstValue(ClaimTypes.NameIdentifier),
+                NumberStyles.Integer,
+                CultureInfo.InvariantCulture,
+                out idUsuario)
+            && Guid.TryParse(usuario.FindFirstValue("sesion"), out idSesion);
     }
 
     private static IResult Error(int codigo, string codigoError, string mensaje)

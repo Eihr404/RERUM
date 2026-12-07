@@ -19,7 +19,28 @@ public sealed class AutenticacionApiTests
         await VerificarRechazoAsync(agregarToken: true);
     }
 
-    private static async Task VerificarRechazoAsync(bool agregarToken)
+    [Fact]
+    public async Task LogoutSinTokenDevuelveNoAutenticado()
+    {
+        await VerificarRechazoAsync(
+            agregarToken: false,
+            metodo: HttpMethod.Post,
+            ruta: "/auth/logout");
+    }
+
+    [Fact]
+    public async Task RevocarSinTokenDevuelveNoAutenticado()
+    {
+        await VerificarRechazoAsync(
+            agregarToken: false,
+            metodo: HttpMethod.Post,
+            ruta: "/auth/usuarios/1/revocar");
+    }
+
+    private static async Task VerificarRechazoAsync(
+        bool agregarToken,
+        HttpMethod? metodo = null,
+        string ruta = "/auth/me")
     {
         string carpeta = Path.Combine(Path.GetTempPath(), $"rerum-auth-{Guid.NewGuid():N}");
         try
@@ -42,7 +63,8 @@ public sealed class AutenticacionApiTests
                     new AuthenticationHeaderValue("Bearer", "token-invalido");
             }
 
-            using HttpResponseMessage respuesta = await cliente.GetAsync("/auth/me");
+            using HttpResponseMessage respuesta = await cliente.SendAsync(
+                new HttpRequestMessage(metodo ?? HttpMethod.Get, ruta));
 
             Assert.Equal(HttpStatusCode.Unauthorized, respuesta.StatusCode);
             Assert.Contains(

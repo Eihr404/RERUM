@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using Rerum.Application.Autenticacion;
 using Rerum.Application.Configuration;
 using Rerum.Domain.Entidades;
@@ -116,6 +117,85 @@ public sealed class ServicioSesionesTests
         Assert.Null(await _servicio.ValidarTokenAsync("token-de-prueba"));
         Assert.Equal(EstadoSesion.Cerrada, sesion.Estado);
         Assert.Equal(Ahora, sesion.FechaFin);
+    }
+
+    [Fact]
+    public async Task LogoutCierraLaSesionYRegistraAuditoria()
+    {
+        Usuario usuario = CrearUsuario();
+        SesionUsuario sesion = CrearSesion(usuario);
+        _unidadDeTrabajo.Sesiones.Sembrar(sesion);
+
+        bool cerrada = await _servicio.CerrarSesionAsync(sesion.Id, usuario.Id);
+
+        Assert.True(cerrada);
+        Assert.False(sesion.EstaActiva);
+        Assert.Equal(EstadoSesion.Cerrada, sesion.Estado);
+        Assert.Equal(Ahora, sesion.FechaFin);
+        Assert.Contains(
+            _unidadDeTrabajo.Auditoria.Elementos,
+            registro => registro.Accion == "LOGOUT" && registro.IdUsuario == usuario.Id);
+    }
+
+    [Fact]
+    public async Task LogoutDeOtroUsuarioNoCierraLaSesion()
+    {
+        Usuario usuario = CrearUsuario();
+        SesionUsuario sesion = CrearSesion(usuario);
+        _unidadDeTrabajo.Sesiones.Sembrar(sesion);
+
+        Assert.False(await _servicio.CerrarSesionAsync(sesion.Id, usuario.Id + 1));
+        Assert.True(sesion.EstaActiva);
+        Assert.Empty(_unidadDeTrabajo.Auditoria.Elementos);
+    }
+
+    [Fact]
+    public async Task LogoutDeUnaSesionYaCerradaNoLaModifica()
+    {
+        Usuario usuario = CrearUsuario();
+        SesionUsuario sesion = CrearSesion(usuario);
+        sesion.Cerrar(Ahora.AddMinutes(-1));
+        _unidadDeTrabajo.Sesiones.Sembrar(sesion);
+
+        Assert.False(await _servicio.CerrarSesionAsync(sesion.Id, usuario.Id));
+        Assert.Equal(Ahora.AddMinutes(-1), sesion.FechaFin);
+        Assert.Empty(_unidadDeTrabajo.Auditoria.Elementos);
+    }
+
+    [Fact]
+    public async Task RevocacionMarcaTodasLasSesionesActivasYAuditaAlAdministrador()
+    {
+        Usuario usuario = CrearUsuario();
+        SesionUsuario primera = CrearSesion(usuario);
+        SesionUsuario segunda = CrearSesion(usuario, hash: "otro-hash");
+        _unidadDeTrabajo.Sesiones.Sembrar(primera);
+        _unidadDeTrabajo.Sesiones.Sembrar(segunda);
+
+        int revocadas = await _servicio.RevocarSesionesUsuarioAsync(usuario.Id, idAdministrador: 99);
+
+        Assert.Equal(2, revocadas);
+        Assert.All(
+            _unidadDeTrabajo.Sesiones.Elementos,
+            sesion =>
+            {
+                Assert.Equal(EstadoSesion.Revocada, sesion.Estado);
+                Assert.Equal(Ahora, sesion.FechaFin);
+            });
+
+        Auditoria registro = Assert.Single(
+            _unidadDeTrabajo.Auditoria.Elementos,
+            auditoria => auditoria.Accion == "SESION_REVOCADA");
+        Assert.Equal(99, registro.IdUsuario);
+        Assert.Equal(usuario.Id.ToString(CultureInfo.InvariantCulture), registro.IdEntidad);
+    }
+
+    [Fact]
+    public async Task RevocacionSinSesionesActivasDevuelveCero()
+    {
+        Assert.Equal(
+            0,
+            await _servicio.RevocarSesionesUsuarioAsync(idUsuario: 1, idAdministrador: 99));
+        Assert.Empty(_unidadDeTrabajo.Auditoria.Elementos);
     }
 
     private static SesionUsuario CrearSesion(

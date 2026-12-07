@@ -170,6 +170,33 @@ public sealed class ServicioAutenticacionTests
     }
 
     [Fact]
+    public async Task SesionVencidaPorInactividadSeCierraYPermiteUnNuevoLogin()
+    {
+        Usuario usuario = CrearUsuario();
+        _unidadDeTrabajo.Usuarios.Sembrar(usuario);
+
+        SesionUsuario vencida = new()
+        {
+            IdUsuario = usuario.Id,
+            TokenHash = "hash-anterior",
+            Estado = EstadoSesion.Activa,
+            FechaInicio = Ahora.AddHours(-1),
+            UltimaActividad = Ahora.AddMinutes(-31)
+        };
+
+        _unidadDeTrabajo.Sesiones.Sembrar(vencida);
+
+        ResultadoLogin resultado = await _servicio.IniciarSesionAsync(Solicitud());
+
+        Assert.Equal("token-de-prueba", resultado.Token);
+        Assert.Equal(EstadoSesion.Cerrada, vencida.Estado);
+        Assert.Equal(Ahora, vencida.FechaFin);
+        Assert.Single(
+            _unidadDeTrabajo.Sesiones.Elementos,
+            sesion => sesion.EstaActiva && sesion.TokenHash == "hash-del-token");
+    }
+
+    [Fact]
     public async Task LoginCorrectoRestableceIntentosYDesbloqueaLaCuentaVencida()
     {
         Usuario usuario = CrearUsuario();
