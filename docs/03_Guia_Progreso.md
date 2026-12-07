@@ -21,7 +21,7 @@
 | Persistencia | Mapeada y probada | Migración EF Core equivalente al esquema, repositorios, unidad de trabajo y auditoría automática. |
 | API | Configuración base lista | Logging JSON, `ProblemDetails`, health check y carpetas; los módulos empiezan en el Paso 1. |
 | Cliente WPF | No iniciado | Depende de los módulos del Paso 1. |
-| Pruebas | Dominio, persistencia y autenticación cubiertos | 84 pruebas unitarias (59 previas + 16 de login/tokens + 9 de validación de sesión) y 11 de integración; las que requieren PostgreSQL se omiten si falta `RERUM_TEST_CONNECTION`. |
+| Pruebas | Dominio, persistencia y autenticación cubiertos | 90 pruebas unitarias (59 previas + 16 de login/tokens + 9 de validación de sesión + 6 de logout/revocación) y 13 de integración; las que requieren PostgreSQL se omiten si falta `RERUM_TEST_CONNECTION`. |
 | Módulos funcionales | Pendientes | Secuencia 2.1 a 2.11 del plan. |
 | Push / PR | No realizado | Solo hay commits locales; no se publica hasta cerrar un módulo completo. |
 
@@ -223,6 +223,14 @@ Falta por hacer el paso X sobre ...
 - **Commit:** `1016c59` — `feat(auth): validacion de tokens de sesion`.
 - **Falta por hacer el paso 1.3.5 sobre logout, expiración y revocación de sesiones.**
 
+#### 2026-12-06 — Paso 1.3.5: logout, expiración y revocación de sesiones
+
+- **Paso:** 1.3.5 — invalidar el token al cerrar sesión, aplicar la expiración y permitir que un administrador revoque sesiones activas.
+- **Qué se hizo:** se amplió `IServicioSesiones` con `CerrarSesionAsync` y `RevocarSesionesUsuarioAsync`. El logout cierra únicamente la sesión autenticada y la deja en estado `CERRADA`; la revocación administrativa cierra todas las sesiones activas del usuario en estado `REVOCADA`. Ambas acciones registran en `AUDITORIA` (`LOGOUT` y `SESION_REVOCADA`) con el usuario responsable, el usuario afectado, el equipo y la dirección IP truncados. `PoliticaSesion` centraliza la expiración absoluta y por inactividad, y ahora el login cierra una sesión vencida antes de evaluar la regla de sesión única, de modo que un token vencido no bloquea un acceso nuevo. `RevocarActivasAsync` devuelve cuántas sesiones revocó. La API expone `POST /auth/logout` para la sesión actual y `POST /auth/usuarios/{idUsuario:int}/revocar`, restringido al rol `r_admin`, que informa el usuario y la cantidad de sesiones revocadas. No se agregó una tarea en segundo plano: la expiración se materializa al validar el token y antes de un nuevo login. No se modificó el esquema de PostgreSQL, los contratos compartidos ni la interfaz WPF.
+- **Verificación:** `dotnet build Rerum.sln` compila con 0 advertencias y 0 errores; `dotnet format Rerum.sln --verify-no-changes` pasa; `dotnet test Rerum.sln` ejecuta 90 pruebas unitarias correctas (6 nuevas) y 13 de integración, con 6 correctas y 7 omitidas por no configurar `RERUM_TEST_CONNECTION`. Las pruebas nuevas cubren logout propio, logout con usuario ajeno, logout repetido, revocación de varias sesiones, revocación sin sesiones activas, cierre de una sesión vencida antes de un nuevo login y los rechazos `401` de logout y revocación sin token.
+- **Commit:** `d769a10` — `feat(auth): logout, expiracion y revocacion de sesiones`.
+- **Falta por hacer el paso 1.3.6 sobre el cambio obligatorio de contraseña.**
+
 ---
 
 #### 2026-12-06 — Paso 1.2.1: consolidación técnica y documental
@@ -249,7 +257,7 @@ Falta por hacer el paso X sobre ...
 | 8 | 1.3.2 | Generación y verificación de contraseñas. | Completado (`7a3d5e7`). |
 | 9 | 1.3.3 | Login y sesión única. | Completado (`fddc4c5`). |
 | 10 | 1.3.4 | Validación de tokens. | Completado (`1016c59`). |
-| 11 | 1.3.5 | Logout, expiración y revocación. | Pendiente. |
+| 11 | 1.3.5 | Logout, expiración y revocación. | Completado (`d769a10`). |
 | 12 | 1.3.6 | Cambio obligatorio de contraseña. | Pendiente. |
 | 13 | 1.3.7 | Pantalla de login WPF. | Pendiente. |
 | 14 | 1.3.8 | Gestión de sesión WPF. | Pendiente. |
@@ -264,7 +272,7 @@ Falta por hacer el paso X sobre ...
 | 23 | 2.5 | Respaldos y restauración. | Pendiente. |
 | 24 | 2.6 | Apoyo en indicadores. | Pendiente. |
 
-**Siguiente acción concreta:** ejecutar el Paso 1.3.5 (logout, expiración y revocación) reutilizando `IServicioSesiones` y los estados de `SESION_USUARIO`. La validación de tokens ya está cerrada y probada; no se modificaron logout, cambio de contraseña ni interfaz WPF. Para conectarse a una base real se necesitan las credenciales locales de PostgreSQL; para la cuenta presidencial definitiva, los datos reales de la administración.
+**Siguiente acción concreta:** ejecutar el Paso 1.3.6 (cambio obligatorio de contraseña) reutilizando `IServicioPassword`, `IUnidadDeTrabajo` y el indicador `DEBE_CAMBIAR_PASSWORD`. El logout, la expiración y la revocación ya están cerrados y probados; no se modificó el esquema, los contratos compartidos ni la interfaz WPF. Para conectarse a una base real se necesitan las credenciales locales de PostgreSQL; para la cuenta presidencial definitiva, los datos reales de la administración.
 
 ---
 
@@ -358,6 +366,7 @@ La reconciliación del historial de EF Core requiere autorización independiente
 | `7a3d5e7` | `feat(auth): generacion y verificacion de contrasenas` | Local |
 | `fddc4c5` | `feat(auth): login y sesion unica` | Local |
 | `1016c59` | `feat(auth): validacion de tokens de sesion` | Local |
+| `d769a10` | `feat(auth): logout, expiracion y revocacion de sesiones` | Local |
 
 La lista anterior es histórica. La rama verificada para el paso 1.2.1 es `feature/base-transversal`.
 
