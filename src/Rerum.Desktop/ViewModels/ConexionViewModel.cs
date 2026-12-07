@@ -10,6 +10,7 @@ internal sealed class ConexionViewModel : INotifyPropertyChanged
     private readonly ComprobadorConexion _comprobador;
     private CancellationTokenSource? _verificacion;
     private EstadoConexion _estado;
+    private CancellationTokenSource? _destino;
 
     public ConexionViewModel(AlmacenConfiguracionServidor almacen, ComprobadorConexion comprobador)
     {
@@ -20,6 +21,12 @@ internal sealed class ConexionViewModel : INotifyPropertyChanged
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
+    public event EventHandler? DestinoCambiado;
+
+    public CancellationToken ObtenerTokenDestino(Uri destino)
+        => Configuracion?.DireccionBase == destino
+            ? (_destino ??= new CancellationTokenSource()).Token
+            : new CancellationToken(canceled: true);
 
     public ConfiguracionServidor? Configuracion { get; private set; }
 
@@ -46,7 +53,13 @@ internal sealed class ConexionViewModel : INotifyPropertyChanged
     public async Task GuardarAsync(ConfiguracionServidor configuracion, CancellationToken cancellationToken)
     {
         await _almacen.GuardarAsync(configuracion, cancellationToken);
-        Configuracion = configuracion;
+        if (Configuracion?.DireccionBase != configuracion.DireccionBase)
+        {
+            Configuracion = configuracion;
+            CancelarOperacionesDestino();
+            DestinoCambiado?.Invoke(this, EventArgs.Empty);
+        }
+
         _ = VerificarActualAsync();
     }
 
@@ -85,7 +98,18 @@ internal sealed class ConexionViewModel : INotifyPropertyChanged
         }
     }
 
-    public void Cancelar() => _verificacion?.Cancel();
+    public void Cancelar()
+    {
+        _verificacion?.Cancel();
+        CancelarOperacionesDestino();
+    }
+
+    public void CancelarOperacionesDestino()
+    {
+        _destino?.Cancel();
+        _destino?.Dispose();
+        _destino = null;
+    }
 
     public static string Describir(EstadoConexion estado, ConfiguracionServidor? configuracion)
     {

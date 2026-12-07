@@ -1,0 +1,59 @@
+<Window x:Class="Rerum.Desktop.Modules.Autenticacion.Views.LoginView"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="RERUM · Iniciar sesión" Width="900" Height="590" MinWidth="550" MinHeight="430"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource Fondo}"
+        Foreground="{DynamicResource Texto}" FontFamily="{StaticResource FuenteRerum}" FontSize="14">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <Border Style="{StaticResource TarjetaAcceso}" Margin="24" VerticalAlignment="Center" MaxWidth="820">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="1.2*" />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource PanelMarcaAcceso}">
+                    <StackPanel VerticalAlignment="Center">
+                        <Image Source="{StaticResource LogoCompleto}" MaxWidth="200" HorizontalAlignment="Left"
+                               Stretch="Uniform" AutomationProperties.Name="RERUM" />
+                        <TextBlock Text="Gestión y control de inventario" Foreground="{StaticResource TextoMarca}"
+                                   FontSize="24" FontWeight="Bold" TextWrapping="Wrap" Margin="0,20,0,0" />
+                        <TextBlock Text="Conjunto Habitacional Dos Hemisferios" TextWrapping="Wrap"
+                                   Foreground="{StaticResource TextoMarcaSecundario}" Margin="0,9,0,0" />
+                    </StackPanel>
+                </Border>
+                <StackPanel Grid.Column="1" Margin="24">
+                    <HeaderedContentControl Header="{Binding TituloPantalla}" Style="{StaticResource EncabezadoPagina}">
+                        <TextBlock Text="{Binding SubtituloPantalla}" Style="{StaticResource TextoAuxiliar}" />
+                    </HeaderedContentControl>
+                    <Border Style="{StaticResource MensajeError}" Margin="0,0,0,12"
+                            Visibility="{Binding TieneError, Converter={StaticResource VisibleSi}}">
+                        <TextBlock Text="{Binding MensajeError}" TextWrapping="Wrap" Foreground="{DynamicResource Error}"
+                                   AutomationProperties.LiveSetting="Assertive" />
+                    </Border>
+                    <StackPanel Visibility="{Binding ModoCambioPassword, Converter={StaticResource InversoBoolAVisibilidad}}">
+                        <Label Content="_Usuario" Target="{Binding ElementName=TxtUsuario}" />
+                        <TextBox x:Name="TxtUsuario" Text="{Binding Usuario, UpdateSourceTrigger=PropertyChanged}" />
+                        <Label Content="_Contraseña" Target="{Binding ElementName=TxtPassword}" Margin="0,8,0,0" />
+                        <PasswordBox x:Name="TxtPassword" PasswordChanged="OnPasswordChanged" />
+                        <CheckBox Content="Recordar usuario" IsChecked="{Binding RecordarUsuario}" Margin="0,8,0,8" />
+                        <Button Content="{Binding TextoBotonPrincipal}" Command="{Binding IniciarSesionCommand}"
+                                IsDefault="{Binding ModoCambioPassword, Converter={StaticResource InversoBoolAVisibilidad}}"
+                                Style="{StaticResource BotonPrimario}" />
+                    </StackPanel>
+                    <StackPanel Visibility="{Binding ModoCambioPassword, Converter={StaticResource VisibleSi}}">
+                        <Label Content="_Nueva contraseña" Target="{Binding ElementName=TxtPasswordNueva}" />
+                        <PasswordBox x:Name="TxtPasswordNueva" PasswordChanged="OnPasswordNuevaChanged" />
+                        <Label Content="C_onfirmar contraseña" Target="{Binding ElementName=TxtConfirmarPassword}" Margin="0,8,0,0" />
+                        <PasswordBox x:Name="TxtConfirmarPassword" PasswordChanged="OnConfirmacionPasswordChanged" />
+                        <Button Content="{Binding TextoBotonPrincipal}" Command="{Binding CambiarPasswordCommand}"
+                                IsDefault="{Binding ModoCambioPassword}" Style="{StaticResource BotonPrimario}" Margin="0,10,0,0" />
+                        <Button Content="Cancelar cambio" Command="{Binding CancelarCambioPasswordCommand}"
+                                Style="{StaticResource BotonSecundario}" Margin="0,8,0,0" />
+                    </StackPanel>
+                    <Button Content="Configurar servidor" Click="ConfigurarServidor" IsEnabled="{Binding PuedeConfigurarServidor}"
+                            Style="{StaticResource BotonSecundario}" Margin="0,12,0,0" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </ScrollViewer>
+</Window>

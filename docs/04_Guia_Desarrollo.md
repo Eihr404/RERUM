@@ -250,7 +250,7 @@ El cliente debe apuntar a la URL de la API configurada. No se conecta directo a 
 
 ---
 
-El cliente permite configurar el destino antes del inicio de sesión. Consulta [Configuración de la conexión y cliente HTTP](Conexion_Cliente_WPF.md) para probar disponibilidad y preparar la integración de autenticación.
+El cliente permite configurar el destino antes del inicio de sesión. Para el acceso real en una instalación de desarrollo, sigue la [guía HTTPS de autenticación](seguridad/integracion-auth-https.md). Consulta [Configuración de la conexión y cliente HTTP](Conexion_Cliente_WPF.md) para probar disponibilidad y preparar la integración de autenticación.
 
 ## 4. Configuración de la aplicación
 

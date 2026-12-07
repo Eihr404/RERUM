@@ -61,21 +61,44 @@ public sealed class SesionRepositorio : Repositorio<SesionUsuario, Guid>, ISesio
                 cancellationToken)
             .ConfigureAwait(false);
 
-    public async Task RevocarActivasAsync(
+    public async Task<SesionUsuario?> ObtenerPorTokenHashAsync(
+        string tokenHash,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(tokenHash);
+
+        return await Consultar()
+            .Include(sesion => sesion.Usuario)
+            .SingleOrDefaultAsync(
+                sesion => sesion.TokenHash == tokenHash,
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public async Task<bool> RegistrarActividadActivaAsync(Guid id, DateTimeOffset ahora,
+        DateTimeOffset limiteAbsoluto, DateTimeOffset limiteInactividad, CancellationToken cancellationToken = default)
+        => await Consultar().Where(s => s.Id == id && s.Estado == EstadoSesion.Activa && s.FechaFin == null
+                && s.FechaInicio > limiteAbsoluto && s.UltimaActividad > limiteInactividad
+                && s.Usuario != null && s.Usuario.Activo)
+            .ExecuteUpdateAsync(cambios => cambios.SetProperty(s => s.UltimaActividad,
+                s => s.UltimaActividad < ahora ? ahora : s.UltimaActividad), cancellationToken)
+            .ConfigureAwait(false) == 1;
+
+    public async Task<bool> CerrarActivaAsync(Guid id, int idUsuario, DateTimeOffset ahora,
+        CancellationToken cancellationToken = default)
+        => await Consultar().Where(s => s.Id == id && s.IdUsuario == idUsuario
+                && s.Estado == EstadoSesion.Activa && s.FechaFin == null)
+            .ExecuteUpdateAsync(cambios => cambios.SetProperty(s => s.Estado, EstadoSesion.Cerrada)
+                .SetProperty(s => s.FechaFin, (DateTimeOffset?)ahora), cancellationToken)
+            .ConfigureAwait(false) == 1;
+
+    public Task<int> RevocarActivasAsync(
         int idUsuario,
         DateTimeOffset fecha,
         CancellationToken cancellationToken = default)
-    {
-        List<SesionUsuario> activas = await Consultar()
-            .Where(sesion => sesion.IdUsuario == idUsuario && sesion.Estado == EstadoSesion.Activa)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
-
-        foreach (SesionUsuario sesion in activas)
-        {
-            sesion.Cerrar(fecha, revocada: true);
-        }
-    }
+        => Consultar().Where(s => s.IdUsuario == idUsuario && s.Estado == EstadoSesion.Activa && s.FechaFin == null)
+            .ExecuteUpdateAsync(cambios => cambios.SetProperty(s => s.Estado, EstadoSesion.Revocada)
+                .SetProperty(s => s.FechaFin, (DateTimeOffset?)fecha), cancellationToken);
 }
 
 /// <summary>Repositorio de parámetros configurables.</summary>

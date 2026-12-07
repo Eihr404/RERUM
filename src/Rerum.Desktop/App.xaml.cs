@@ -1,4 +1,7 @@
 using System.Windows;
+using Rerum.Desktop.Modules.Autenticacion.ViewModels;
+using Rerum.Desktop.Modules.Autenticacion.Views;
+using Rerum.Desktop.Services;
 using Rerum.Desktop.Services.Conexion;
 using Rerum.Desktop.ViewModels;
 using Rerum.Desktop.Views;
@@ -20,15 +23,64 @@ public sealed partial class App : Application, IDisposable
         if (Array.Exists(e.Args, static argumento => argumento == "--previsualizar-ui"))
         {
             MainWindow = new MainWindow(conexion) { Title = "RERUM · Previsualización de desarrollo" };
+            MainWindow.Show();
+            await conexion.VerificarActualAsync();
+            return;
         }
-        else
 #endif
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var almacen = new AlmacenSesionEnMemoria();
+        var cliente = new ClienteAutenticacionApi(_clienteApi, conexion.ObtenerTokenDestino);
+        var gestor = new GestorSesionCliente(cliente, almacen);
+        conexion.DestinoCambiado += (_, _) =>
         {
-            MainWindow = new AccesoPendienteWindow(conexion);
+            if (almacen.EstaAutenticado)
+            {
+                gestor.ManejarNoAutenticado("El servidor cambió. Inicia sesión nuevamente.");
+            }
+        };
+
+        var preferencias = new PreferenciasUsuarioLocal();
+        string? aviso = null;
+        _ = conexion.VerificarActualAsync();
+        while (true)
+        {
+            var modelo = new LoginViewModel(cliente, almacen, preferencias)
+            {
+                UrlServidor = conexion.Configuracion?.DireccionBase.AbsoluteUri ?? string.Empty
+            };
+            modelo.EstablecerMensajeAviso(aviso);
+            var login = new LoginView(modelo, ventana =>
+            {
+                ConfiguracionConexionWindow.Abrir(ventana, conexion);
+                modelo.ActualizarDestino(conexion.Configuracion?.DireccionBase);
+            });
+            MainWindow = login;
+            if (login.ShowDialog() != true || !almacen.EstaAutenticado)
+            {
+                await gestor.CerrarSesionAsync();
+                break;
+            }
+
+            SesionFinalizadaEventArgs? salida;
+            using (var sesion = new MainWindowViewModel(almacen, gestor))
+            {
+                var shell = new MainWindow(conexion, sesion);
+                MainWindow = shell;
+                shell.ShowDialog();
+                salida = shell.MotivoSalida;
+            }
+
+            if (salida is null)
+            {
+                await gestor.CerrarSesionAsync();
+                break;
+            }
+
+            aviso = salida.Mensaje;
         }
 
-        MainWindow.Show();
-        await conexion.VerificarActualAsync();
+        Shutdown();
     }
 
     protected override void OnExit(ExitEventArgs e)

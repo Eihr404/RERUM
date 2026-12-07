@@ -1,11 +1,12 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
+using Rerum.Desktop.Modules.Autenticacion.ViewModels;
 using Rerum.Desktop.Services;
 
 namespace Rerum.Desktop.ViewModels;
 
-internal sealed record RutaVisual(string Grupo, string Titulo, string Icono);
+internal sealed record RutaVisual(string Grupo, string Titulo, string Icono, bool SoloAdministrador = false);
 
 internal sealed class ShellViewModel : INotifyPropertyChanged
 {
@@ -14,40 +15,64 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     private RutaVisual? _ruta;
     private string _busqueda = string.Empty;
 
-    public ShellViewModel(ConexionViewModel conexion, Action abrirConfiguracionConexion)
+    public ShellViewModel(ConexionViewModel conexion, Action abrirConfiguracionConexion, MainWindowViewModel? sesion = null)
     {
         Conexion = conexion;
+        Sesion = sesion;
         AbrirConfiguracionConexion = new ComandoVisual(abrirConfiguracionConexion);
-        _ruta = Rutas[0];
+        _ruta = Inicio;
+        if (sesion is not null)
+        {
+            sesion.PropertyChanged += (_, cambio) =>
+            {
+                if (cambio.PropertyName == nameof(MainWindowViewModel.EsAdministrador))
+                {
+                    if (Ruta is { SoloAdministrador: true } && !sesion.EsAdministrador)
+                    {
+                        Ruta = Inicio;
+                    }
+
+                    Notificar(nameof(Rutas));
+                }
+            };
+        }
         AlternarMenu = new ComandoVisual(() => Expandido = !Expandido);
-        IrConfiguracion = new ComandoVisual(() => Ruta = Rutas[^1]);
+        IrConfiguracion = new ComandoVisual(() => Ruta = RutasDisponibles[^1]);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public IReadOnlyList<RutaVisual> Rutas { get; } =
+    public IReadOnlyList<RutaVisual> Rutas => Sesion is null || Sesion.EsAdministrador
+        ? RutasDisponibles
+        : RutasDisponibles.Where(ruta => !ruta.SoloAdministrador).ToArray();
+
+    private static RutaVisual Inicio => RutasDisponibles[0];
+
+    private static readonly RutaVisual[] RutasDisponibles =
     [
         new("Inicio", "Inicio", ""),
         new("Inventario", "Productos", ""),
-        new("Inventario", "Categorías y áreas", ""),
+        new("Inventario", "Categorías y áreas", "", SoloAdministrador: true),
         new("Inventario", "Alertas de stock", ""),
-        new("Operaciones", "Compras", ""),
+        new("Operaciones", "Compras", "", SoloAdministrador: true),
         new("Operaciones", "Movimientos", ""),
         new("Operaciones", "Préstamos", ""),
         new("Operaciones", "Devoluciones", ""),
-        new("Operaciones", "Bajas", ""),
+        new("Operaciones", "Bajas", "", SoloAdministrador: true),
         new("Directorio", "Trabajadores", ""),
-        new("Directorio", "Proveedores", ""),
-        new("Administración", "Usuarios", ""),
-        new("Administración", "Aprobaciones", ""),
+        new("Directorio", "Proveedores", "", SoloAdministrador: true),
+        new("Administración", "Usuarios", "", SoloAdministrador: true),
+        new("Administración", "Aprobaciones", "", SoloAdministrador: true),
         new("Administración", "Reportes", ""),
-        new("Administración", "Historial y auditoría", ""),
-        new("Administración", "Importación", ""),
-        new("Administración", "Respaldos", ""),
+        new("Administración", "Historial y auditoría", "", SoloAdministrador: true),
+        new("Administración", "Importación", "", SoloAdministrador: true),
+        new("Administración", "Respaldos", "", SoloAdministrador: true),
         new("Configuración", "Configuración", "")
     ];
 
     public ConexionViewModel Conexion { get; }
+
+    public MainWindowViewModel? Sesion { get; }
 
     public ICommand AbrirConfiguracionConexion { get; }
     public ICommand AlternarMenu { get; }
@@ -84,9 +109,9 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
         }
     }
 
-    public bool EnInicio => Ruta == Rutas[0];
+    public bool EnInicio => Ruta == Inicio;
 
-    public bool EnConfiguracion => Ruta == Rutas[^1];
+    public bool EnConfiguracion => Ruta == RutasDisponibles[^1];
 
     public string Busqueda
     {

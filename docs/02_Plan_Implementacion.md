@@ -234,6 +234,8 @@ La actividad de planificación establece criterios para el despliegue y la recup
 
 **Commit:** `feat(auth): autorización por roles y flujo de aprobación`
 
+**Estado de integración:** la rama temporal incorpora 1.3.3 a 1.3.10 y 1.4. Se mantiene pendiente la validación de aceptación, la aplicación de la política presidencial a la operación real y los efectos de cada módulo sobre el inventario.
+
 ### Paso 1.5 — Auditoría y errores
 
 **Responsabilidad:** Persona A.

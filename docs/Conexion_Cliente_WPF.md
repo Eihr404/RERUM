@@ -28,7 +28,7 @@ El indicador corresponde a la última comprobación del destino guardado. La API
 
 ## Reutilización por Persona B
 
-La composición de `App` crea un `ClienteApi` para toda la aplicación. Inyecta esa instancia en los servicios de módulo al agregar sus puntos de composición. Una llamada usa un `ConfiguracionServidor` validado, un método HTTP, una ruta del mismo servidor, un DTO opcional y un `CancellationToken`. El cliente devuelve `ResultadoApi<T>` con el estado de transporte, el código HTTP cuando se recibió y el DTO de respuesta. Los mensajes de error son locales y no incluyen cuerpos de error, credenciales o excepciones remotas.
+La composición de `App` crea un `ClienteApi` para toda la aplicación. `ClienteAutenticacionApi` lo adapta a los contratos existentes y vincula cada operación al destino configurado. Al cambiar el destino se cancelan las operaciones anteriores, se vacía la sesión en memoria y el shell devuelve al login. Una llamada usa un `ConfiguracionServidor` validado, un método HTTP, una ruta del mismo servidor, un DTO opcional y un `CancellationToken`. El cliente devuelve `ResultadoApi<T>` con el estado de transporte, el código HTTP cuando se recibió y el DTO de respuesta. Los mensajes de error son locales y no incluyen cuerpos de error, credenciales o excepciones remotas.
 
 | Flujo futuro | Punto de integración |
 |---|---|
@@ -38,7 +38,7 @@ La composición de `App` crea un `ClienteApi` para toda la aplicación. Inyecta 
 | Logout | Enviar la solicitud autorizada. El cliente HTTP acepta HTTP 204 sin requerir un DTO. |
 | Solicitudes autenticadas | Pasar la autorización por petición desde el proveedor de sesión de Persona B. Vincularla al destino que la emitió y finalizar la sesión si se cambia ese destino. |
 
-Acordar con Persona B las rutas y métodos definitivos, contrato de errores y códigos de sesión, expiración y revocación, e invalidación del estado de autenticación al cambiar de servidor. Acordar con ambas personas la emisión, distribución, renovación y recuperación de certificados de la LAN. El transporte usa la validación TLS predeterminada de Windows, incluida la identidad del nombre o IP, y desactiva redirecciones automáticas, cookies y proxy. El plazo máximo general es 10 segundos por solicitud y el establecimiento de conexión tiene un plazo de 4 segundos. Las operaciones de escritura se envían una vez. El descubrimiento del servidor sigue pendiente.
+La API implementa `POST /auth/login`, `GET /auth/me`, `POST /auth/change-password` y `POST /auth/logout`. El sondeo de `/auth/me` comprueba la sesión sin renovar la actividad. El adaptador presenta mensajes y códigos conocidos de autenticación. La unificación transversal de errores sigue en A.3. Acordar con ambas personas la emisión, distribución, renovación y recuperación de certificados de la LAN. El transporte usa la validación TLS predeterminada de Windows, incluida la identidad del nombre o IP, y desactiva redirecciones automáticas, cookies y proxy. El plazo máximo general es 10 segundos por solicitud y el establecimiento de conexión tiene un plazo de 4 segundos. Las operaciones de escritura se envían una vez. El descubrimiento del servidor sigue pendiente.
 
 ## Estado de validación
 

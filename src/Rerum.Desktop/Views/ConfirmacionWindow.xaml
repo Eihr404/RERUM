@@ -8,7 +8,7 @@
             <TextBlock Text="{Binding Mensaje}" Style="{StaticResource TextoAuxiliar}" Margin="0,8,0,16" />
             <WrapPanel HorizontalAlignment="Right">
                 <Button Content="_Cancelar" IsCancel="True" Style="{StaticResource BotonSecundario}" Margin="0,0,7,0" />
-                <Button Content="_Confirmar" Click="Confirmar" Style="{StaticResource BotonPeligro}" />
+                <Button Content="{Binding Accion}" Click="Confirmar" Style="{StaticResource BotonPeligro}" />
             </WrapPanel>
         </StackPanel>
     </Border>

@@ -27,7 +27,7 @@ Por ejemplo, un módulo puede colocar un `WrapPanel` dentro de `BarraFiltros`, e
 
 Tomar `AccesoPendienteWindow` como referencia de composición y reutilizar los estilos de acceso y los controles WPF comunes. Persona B implementará credenciales, estado de carga, cambio obligatorio de contraseña y sesión contra la API. El flujo real deberá abrir el shell únicamente después de validar identidad del servidor y sesión. El ViewModel del shell deberá recibir el perfil, estado de conexión, navegación y acciones según los datos reales. La API determina los permisos de las operaciones. El cliente mantiene la configuración del destino por fuera de las vistas para admitir configuración manual y descubrimiento posterior.
 
-El arranque normal muestra únicamente una vista informativa de acceso pendiente. El argumento de previsualización se reconoce solo al compilar en Debug y el shell muestra un título distintivo. La compilación Release arranca en la vista de acceso incluso si recibe el argumento.
+Tras la integración de seguridad, el arranque normal abre el login real y permite configurar el destino antes de autenticarse. El shell se abre tras validar la sesión y completar un cambio de contraseña obligatorio si corresponde. El argumento de previsualización se reconoce solo al compilar en Debug y el shell muestra un título distintivo. La compilación Release siempre arranca en el login, incluso si recibe el argumento.
 
 ```powershell
 dotnet run --project src/Rerum.Desktop -c Debug -- --previsualizar-ui
