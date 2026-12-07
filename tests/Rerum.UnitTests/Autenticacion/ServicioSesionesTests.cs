@@ -198,6 +198,23 @@ public sealed class ServicioSesionesTests
         Assert.Empty(_unidadDeTrabajo.Auditoria.Elementos);
     }
 
+    [Fact]
+    public async Task SesionEnUltimoSegundoAntesDeExpirarSigueSiendoValida()
+    {
+        Usuario usuario = CrearUsuario();
+        SesionUsuario sesion = CrearSesion(
+            usuario,
+            inicio: Ahora.AddHours(-8).AddSeconds(1),
+            actividad: Ahora.AddMinutes(-30).AddSeconds(1));
+        _unidadDeTrabajo.Sesiones.Sembrar(sesion);
+
+        ResultadoValidacionSesion? resultado = await _servicio.ValidarTokenAsync("token-de-prueba");
+
+        Assert.NotNull(resultado);
+        Assert.True(sesion.EstaActiva);
+        Assert.Equal(Ahora, sesion.UltimaActividad);
+    }
+
     private static SesionUsuario CrearSesion(
         Usuario usuario,
         string hash = "hash-del-token",

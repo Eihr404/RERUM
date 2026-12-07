@@ -185,6 +185,37 @@ public sealed class LoginViewModelTests
         Assert.Equal(esperado, ok);
     }
 
+    [Fact]
+    public async Task ProbarConexionActualizaEstadoSegunRespuestaDelServidor()
+    {
+        ClienteAuthFalso cliente = new() { ServidorValido = true };
+        LoginViewModel vm = new(cliente, new AlmacenSesionEnMemoria(), new PreferenciasFalsas());
+
+        await vm.ProbarConexionAsync();
+        Assert.True(vm.ServidorVerificado);
+        Assert.True(vm.TieneEstadoServidor);
+
+        cliente.ServidorValido = false;
+        await vm.ProbarConexionAsync();
+        Assert.False(vm.ServidorVerificado);
+    }
+
+    [Fact]
+    public async Task LoginConCamposVaciosNoLlamaAlServidor()
+    {
+        ClienteAuthFalso cliente = new();
+        LoginViewModel vm = new(cliente, new AlmacenSesionEnMemoria(), new PreferenciasFalsas())
+        {
+            Usuario = "   ",
+            Password = string.Empty
+        };
+
+        await vm.IniciarSesionAsync();
+
+        Assert.True(vm.TieneError);
+        Assert.Equal(0, cliente.LlamadasLogin);
+    }
+
     private sealed class PreferenciasFalsas(PreferenciasLocalesDto? inicial = null)
         : IPreferenciasUsuarioLocal
     {

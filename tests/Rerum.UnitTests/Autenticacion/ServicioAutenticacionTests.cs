@@ -333,6 +333,52 @@ public sealed class ServicioAutenticacionTests
         Assert.Equal(0, _passwords.VecesGenerado);
     }
 
+    [Fact]
+    public async Task SesionVencidaPorDuracionAbsolutaSeCierraYPermiteUnNuevoLogin()
+    {
+        Usuario usuario = CrearUsuario();
+        _unidadDeTrabajo.Usuarios.Sembrar(usuario);
+
+        SesionUsuario vencida = new()
+        {
+            IdUsuario = usuario.Id,
+            TokenHash = "hash-anterior",
+            Estado = EstadoSesion.Activa,
+            FechaInicio = Ahora.AddHours(-8),
+            UltimaActividad = Ahora.AddMinutes(-1)
+        };
+
+        _unidadDeTrabajo.Sesiones.Sembrar(vencida);
+
+        ResultadoLogin resultado = await _servicio.IniciarSesionAsync(Solicitud());
+
+        Assert.Equal("token-de-prueba", resultado.Token);
+        Assert.Equal(EstadoSesion.Cerrada, vencida.Estado);
+        Assert.Equal(Ahora, vencida.FechaFin);
+    }
+
+    [Fact]
+    public async Task AuditoriaNoExponePasswordsNiTokenEnClaro()
+    {
+        Usuario usuario = CrearUsuario();
+        _unidadDeTrabajo.Usuarios.Sembrar(usuario);
+
+        await _servicio.IniciarSesionAsync(Solicitud(password: "ClaveSegura2026!"));
+        await _servicio.CambiarPasswordAsync(SolicitudCambio(
+            passwordActual: "ClaveSegura2026!",
+            passwordNueva: "NuevaClaveSegura2026!"));
+
+        Assert.All(
+            _unidadDeTrabajo.Auditoria.Elementos,
+            registro =>
+            {
+                string contenido = $"{registro.DatosAntes} {registro.DatosDespues} {registro.IdEntidad}";
+                Assert.DoesNotContain("ClaveSegura2026!", contenido, StringComparison.Ordinal);
+                Assert.DoesNotContain("NuevaClaveSegura2026!", contenido, StringComparison.Ordinal);
+                Assert.DoesNotContain("token-de-prueba", contenido, StringComparison.Ordinal);
+            });
+    }
+
     private static SolicitudLogin Solicitud(
         string usuario = "admin.inicial",
         string password = "ClaveSegura2026!",
