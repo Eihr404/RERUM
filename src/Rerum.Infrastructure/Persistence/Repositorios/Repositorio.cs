@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Rerum.Application.Abstractions;
 
@@ -37,4 +38,18 @@ public class Repositorio<TEntidad, TClave> : IRepositorio<TEntidad, TClave>
     public virtual void Eliminar(TEntidad entidad) => _conjunto.Remove(entidad);
 
     public IQueryable<TEntidad> Consultar() => _conjunto.AsQueryable();
+
+    public Task<bool> ExisteAsync(Expression<Func<TEntidad, bool>> filtro, CancellationToken cancellationToken)
+        => _conjunto.AnyAsync(filtro, cancellationToken);
+
+    public async Task<PaginaCatalogo<TEntidad>> BuscarPaginaAsync(Expression<Func<TEntidad, bool>> filtro,
+        Func<IQueryable<TEntidad>, IOrderedQueryable<TEntidad>> ordenar, int pagina, int tamano,
+        CancellationToken cancellationToken)
+    {
+        var consulta = _conjunto.AsNoTracking().Where(filtro);
+        int total = await consulta.CountAsync(cancellationToken).ConfigureAwait(false);
+        var elementos = await ordenar(consulta).Skip((pagina - 1) * tamano).Take(tamano)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return new(elementos, total);
+    }
 }

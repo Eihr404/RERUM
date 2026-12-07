@@ -561,3 +561,18 @@ A.3 está integrado en `origin/develop` mediante el PR #8. Las 256 pruebas corre
 - Codex volvió a compilar con 0 advertencias y 0 errores y verificó el formato. Pasaron 338 pruebas seleccionadas, distribuidas en 258 unitarias, 47 WPF y 33 de HTTP/HTTPS y lector Excel. La suite PostgreSQL quedó pendiente por falta de una conexión de pruebas autorizada.
 - La validación manual de Persona A reportó el alta de usuario sin persistencia, el cierre de WPF al crear un trabajador y la sesión activa después del cierre. Confirmó permisos insuficientes en la base aislada. La causa del cierre sigue pendiente.
 - La depuración integral de Persona B queda diferida. La primera entrega de Persona A será catálogos y áreas de inventario del paso 2.2, después de autorizar el cierre del merge temporal. A.4 sigue sin iniciarse. [Deuda técnica y validación final](Deuda_Tecnica_Y_Validacion_Final.md)
+
+### A.4.1 — Catálogos y áreas de inventario
+
+- Implementación en `feature/catalogos-productos`, desde `507627c`. API y WPF incorporan consulta paginada, búsqueda, alta y edición de categorías/áreas, medidas y tallas, con autorización y auditoría. Los identificadores, códigos de productos y relaciones se conservan al editar.
+- Codex verificó compilación con 0 advertencias y 0 errores, formato y 340 pruebas seleccionadas aprobadas (259 unitarias, 47 WPF y 34 de HTTP/HTTPS y lector Excel). Falta la suite PostgreSQL autorizada y la aceptación manual contra el entorno aislado.
+- El permiso de escritura local queda documentado para `rerum_pruebas_manual`. El esquema y las migraciones se conservan. A.4.2 queda pendiente. [Catálogos de inventario](Catalogos_Inventario.md)
+
+### A.4.1 — Corrección transversal de recursos de diálogos WPF
+
+- La traza del desarrollador confirmó que `EditarCatalogoWindow` fallaba en la carga XAML antes de guardar, porque `EtiquetaCampo` carecía de definición. `TrabajadorDialog` usaba la misma clave. Ambos formularios reutilizan ahora `Label` y el pincel dinámico `Fondo`. Trabajadores reutiliza `TituloPagina`.
+- Las pruebas STA abren y cancelan los formularios con los diccionarios reales de App.xaml en ambos temas. También cubren usuarios, áreas de trabajo, confirmación, autenticación, configuración y auditoría. La comprobación de los formularios verifica etiquetas vinculadas a sus campos y colores efectivos del tema.
+- Codex verificó compilación sin advertencias ni errores, formato y git diff --check. Pasaron 259 pruebas unitarias y 49 WPF, sin fallos ni omisiones.
+- La escritura real con el rol PostgreSQL aislado y la aceptación manual de los flujos siguen pendientes. A.4.2 continúa sin iniciar.
+
+- Cierre A.4.1: Persona A confirmó la aceptación manual satisfactoria, incluida la escritura WPF contra la base aislada. La suite automatizada PostgreSQL sigue pendiente.

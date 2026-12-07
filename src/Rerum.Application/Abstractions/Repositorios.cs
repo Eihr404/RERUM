@@ -53,6 +53,8 @@ public interface IProductoRepositorio : IRepositorio<Producto, string>
 
 public interface ICategoriaAreaRepositorio : IRepositorio<CategoriaArea, int>
 {
+    Task<int> EditarCatalogoAsync(int id, string nombre, string prefijo, CancellationToken ct) => throw new NotSupportedException();
+
     Task<bool> ExisteAsync(string nombreArea, string codigoPrefijo, CancellationToken cancellationToken = default);
 }
 
@@ -128,10 +130,14 @@ public interface IImportacionRepositorio : IRepositorio<Importacion, int>
 
 public interface IMedidaRepositorio : IRepositorio<Medida, int>
 {
+    Task<int> EditarCatalogoAsync(int id, string nombre, CancellationToken ct) => throw new NotSupportedException();
+
 }
 
 public interface ITallaRepositorio : IRepositorio<Talla, int>
 {
+    Task<int> EditarCatalogoAsync(int id, string nombre, CancellationToken ct) => throw new NotSupportedException();
+
 }
 
 public interface IEstadoPrestamoRepositorio : IRepositorio<EstadoPrestamo, int>

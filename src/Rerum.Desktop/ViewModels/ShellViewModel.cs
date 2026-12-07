@@ -84,6 +84,10 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     private AuditoriaViewModel? Auditoria { get; }
     public AuditoriaViewModel? ContenidoAuditoria => EnAuditoria ? Auditoria : null;
     private ContextoModulo? Modulos { get; }
+    public bool EnCatalogos => Ruta?.Titulo == "Categorías y áreas" && Modulos is
+    { Sesion.EstaAutenticado: true, Sesion.UsuarioActual.Rol: "r_admin" };
+    public ContextoModulo? ContenidoCatalogos => EnCatalogos ? Modulos : null;
+
     public ContextoModulo? ContenidoTrabajadores => EnTrabajadores ? Modulos : null;
     public ContextoModulo? ContenidoUsuarios => EnUsuarios ? Modulos : null;
     public ConsultaModulo? ContenidoConsulta => Modulos is { Sesion.EstaAutenticado: true } contexto
@@ -158,6 +162,8 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
 
     private void NotificarModulos()
     {
+        Notificar(nameof(EnCatalogos));
+        Notificar(nameof(ContenidoCatalogos));
         Notificar(nameof(EnTrabajadores));
         Notificar(nameof(EnUsuarios));
         Notificar(nameof(ContenidoTrabajadores));

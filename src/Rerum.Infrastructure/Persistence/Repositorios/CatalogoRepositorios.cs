@@ -118,6 +118,9 @@ public sealed class CategoriaAreaRepositorio : Repositorio<CategoriaArea, int>, 
     {
     }
 
+    public Task<int> EditarCatalogoAsync(int id, string nombre, string prefijo, CancellationToken ct)
+        => Consultar().Where(item => item.Id == id).ExecuteUpdateAsync(cambio => cambio.SetProperty(item => item.NombreArea, nombre).SetProperty(item => item.CodigoPrefijo, prefijo), ct);
+
     public async Task<bool> ExisteAsync(
         string nombreArea,
         string codigoPrefijo,
@@ -182,6 +185,9 @@ public sealed class MedidaRepositorio : Repositorio<Medida, int>, IMedidaReposit
         : base(contexto)
     {
     }
+
+    public Task<int> EditarCatalogoAsync(int id, string nombre, CancellationToken ct)
+        => Consultar().Where(item => item.Id == id).ExecuteUpdateAsync(cambio => cambio.SetProperty(item => item.Nombre, nombre), ct);
 }
 
 /// <summary>Repositorio de tallas.</summary>
@@ -191,6 +197,9 @@ public sealed class TallaRepositorio : Repositorio<Talla, int>, ITallaRepositori
         : base(contexto)
     {
     }
+
+    public Task<int> EditarCatalogoAsync(int id, string nombre, CancellationToken ct)
+        => Consultar().Where(item => item.Id == id).ExecuteUpdateAsync(cambio => cambio.SetProperty(item => item.Nombre, nombre), ct);
 }
 
 /// <summary>Repositorio de áreas de proveedor.</summary>

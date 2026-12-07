@@ -3,6 +3,7 @@
         xmlns:views="clr-namespace:Rerum.Desktop.Views"
         xmlns:modelos="clr-namespace:Rerum.Desktop.ViewModels"
         xmlns:trabajadores="clr-namespace:Rerum.Desktop.Modules.Trabajadores.Views"
+        xmlns:catalogos="clr-namespace:Rerum.Desktop.Modules.Catalogos.Views"
         xmlns:usuarios="clr-namespace:Rerum.Desktop.Modules.Usuarios.Views"
         xmlns:conexion="clr-namespace:Rerum.Desktop.Services.Conexion"
         Title="RERUM" Width="1320" Height="760" MinWidth="820" MinHeight="480"
@@ -213,6 +214,12 @@
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <Grid Margin="{StaticResource PaddingPagina}">
                     <views:DashboardView Visibility="{Binding EnInicio, Converter={StaticResource VisibleSi}}" />
+                    <ContentControl Content="{Binding DataContext.ContenidoCatalogos, ElementName=VentanaShell}"
+                                    Visibility="{Binding DataContext.EnCatalogos, ElementName=VentanaShell, Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
+                        <ContentControl.Resources>
+                            <DataTemplate DataType="{x:Type conexion:ContextoModulo}"><catalogos:CatalogosInventarioView /></DataTemplate>
+                        </ContentControl.Resources>
+                    </ContentControl>
                     <ContentControl Content="{Binding DataContext.ContenidoTrabajadores, ElementName=VentanaShell}"
                                     Visibility="{Binding DataContext.EnTrabajadores, ElementName=VentanaShell, Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
                         <ContentControl.Resources>
@@ -230,6 +237,9 @@
                             <Style TargetType="StackPanel">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding EnInicio}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding EnCatalogos}" Value="True">
                                         <Setter Property="Visibility" Value="Collapsed" />
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding EnTrabajadores}" Value="True">

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Rerum.Application.Aprobaciones;
 using Rerum.Application.Bajas;
+using Rerum.Application.Catalogos;
 using Rerum.Application.Configuration;
 using Rerum.Application.Importaciones;
 using Rerum.Application.Operaciones;
@@ -28,6 +29,7 @@ public static class AutorizacionDependencyInjection
         servicios.AddScoped<IAprobacionesService, AprobacionesService>();
         servicios.AddScoped<IUsuariosAdministracionService, UsuariosAdministracionService>();
         servicios.AddScoped<ITrabajadoresService, TrabajadoresService>();
+        servicios.AddScoped<CatalogosInventarioService>();
 
         servicios.AddSingleton(proveedor => ZonaHorariaRerum.Desde(
             proveedor.GetRequiredService<IConfiguration>()[ZonaHorariaRerum.ClaveConfiguracion]));

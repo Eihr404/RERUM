@@ -1,3 +1,5 @@
+using System.Linq.Expressions;
+
 namespace Rerum.Application.Abstractions;
 
 /// <summary>Operaciones comunes de un repositorio.</summary>
@@ -15,4 +17,22 @@ public interface IRepositorio<TEntidad, TClave>
     void Eliminar(TEntidad entidad);
 
     IQueryable<TEntidad> Consultar();
+
+    Task<bool> ExisteAsync(Expression<Func<TEntidad, bool>> filtro, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(Consultar().Any(filtro));
+    }
+
+    Task<PaginaCatalogo<TEntidad>> BuscarPaginaAsync(Expression<Func<TEntidad, bool>> filtro,
+        Func<IQueryable<TEntidad>, IOrderedQueryable<TEntidad>> ordenar, int pagina, int tamano,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var consulta = Consultar().Where(filtro);
+        return Task.FromResult(new PaginaCatalogo<TEntidad>(
+            ordenar(consulta).Skip((pagina - 1) * tamano).Take(tamano).ToArray(), consulta.Count()));
+    }
 }
+
+public sealed record PaginaCatalogo<T>(IReadOnlyList<T> Elementos, int Total);
