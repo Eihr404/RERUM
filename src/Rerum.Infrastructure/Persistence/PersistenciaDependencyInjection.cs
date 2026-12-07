@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Rerum.Application.Abstractions;
+using Rerum.Application.Auditorias;
+using Rerum.Infrastructure.Persistence.Repositorios;
 
 namespace Rerum.Infrastructure.Persistence;
 
@@ -26,6 +28,7 @@ public static class PersistenciaDependencyInjection
         });
 
         servicios.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
+        servicios.AddScoped<IConsultaAuditoria, AuditoriaRepositorio>();
 
         return servicios;
     }

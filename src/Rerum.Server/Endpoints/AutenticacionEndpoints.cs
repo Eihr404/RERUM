@@ -8,6 +8,7 @@ using Rerum.Domain.Comun;
 using Rerum.Domain.Entidades;
 using Rerum.Domain.Enums;
 using Rerum.Server.Autenticacion;
+using Rerum.Server.Errores;
 
 namespace Rerum.Server.Endpoints;
 
@@ -235,13 +236,7 @@ public static class AutenticacionEndpoints
     }
 
     private static IResult Error(int codigo, string codigoError, string mensaje)
-        => Results.Json(
-            new RespuestaError
-            {
-                Codigo = codigoError,
-                Mensaje = mensaje
-            },
-            statusCode: codigo);
+        => ErrorApi.Resultado(codigo, codigoError, mensaje);
 
     private static UsuarioDto MapearUsuario(Usuario usuario) => new()
     {

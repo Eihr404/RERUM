@@ -1,5 +1,7 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Rerum.Application.Abstractions;
+using Rerum.Application.Auditorias;
 using Rerum.Domain.Comun;
 using Rerum.Domain.Entidades;
 using Rerum.Domain.Enums;
@@ -124,11 +126,14 @@ public sealed class ConfiguracionRepositorio : Repositorio<Configuracion, string
 }
 
 /// <summary>Repositorio de auditoría.</summary>
-public sealed class AuditoriaRepositorio : Repositorio<Auditoria, long>, IAuditoriaRepositorio
+public sealed class AuditoriaRepositorio : Repositorio<Auditoria, long>, IAuditoriaRepositorio, IConsultaAuditoria
 {
+    private readonly RerumDbContext _contexto;
+
     public AuditoriaRepositorio(RerumDbContext contexto)
         : base(contexto)
     {
+        _contexto = contexto;
     }
 
     public async Task<IReadOnlyList<Auditoria>> ListarPorEntidadAsync(
@@ -144,6 +149,103 @@ public sealed class AuditoriaRepositorio : Repositorio<Auditoria, long>, IAudito
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
     }
+
+    public async Task<(IReadOnlyList<RegistroAuditoria> Registros, int Total)> ListarAsync(
+        FiltroAuditoria filtro, CancellationToken cancellationToken)
+    {
+        var consulta = Consultar().AsNoTracking();
+        if (filtro.Desde is { } desde)
+        {
+            consulta = consulta.Where(a => a.FechaHora >= desde);
+        }
+
+        if (filtro.Hasta is { } hasta)
+        {
+            consulta = consulta.Where(a => a.FechaHora <= hasta);
+        }
+
+        if (filtro.Actor.HasValue || filtro.UsuarioActor is not null)
+        {
+            consulta = consulta.Where(a => !EF.Functions.ILike(a.Accion.Trim(), @"LOGIN\_FALLIDO", "\\")
+                && !EF.Functions.ILike(a.Accion.Trim(), @"LOGIN\_RECHAZADO", "\\"));
+        }
+
+        if (filtro.Actor is { } actor)
+        {
+            consulta = consulta.Where(a => a.IdUsuario == actor);
+        }
+
+        if (filtro.UsuarioActor is { } usuario)
+        {
+            string literal = EscaparPatronExacto(usuario);
+            consulta = consulta.Where(a => a.Usuario != null && EF.Functions.ILike(a.Usuario.Username, literal, "\\"));
+        }
+
+        if (filtro.Accion is { } accion)
+        {
+            string literal = EscaparPatronExacto(accion);
+            consulta = consulta.Where(a => EF.Functions.ILike(a.Accion.Trim(), literal, "\\"));
+        }
+
+        if (filtro.Entidad is { } entidad)
+        {
+            string literal = EscaparPatronExacto(entidad);
+            consulta = consulta.Where(a => EF.Functions.ILike(a.Entidad.Trim(), literal, "\\"));
+        }
+
+        int total = await consulta.CountAsync(cancellationToken).ConfigureAwait(false);
+        var registros = await consulta.OrderByDescending(a => a.FechaHora).ThenByDescending(a => a.Id)
+            .Skip((filtro.Pagina - 1) * filtro.Tamano).Take(filtro.Tamano)
+            .Select(a => new RegistroAuditoria(a.Id, a.IdUsuario, a.Accion, a.Entidad, a.IdEntidad, a.FechaHora,
+                a.Usuario == null ? null : a.Usuario.Username, null, null))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return (await CompletarIdentidadesAsync(registros, cancellationToken).ConfigureAwait(false), total);
+    }
+
+    public async Task<DetalleRegistroAuditoria?> ObtenerDetalleAsync(long id, CancellationToken cancellationToken)
+    {
+        var fila = await Consultar().AsNoTracking().Where(a => a.Id == id)
+            .Select(a => new
+            {
+                Registro = new RegistroAuditoria(a.Id, a.IdUsuario, a.Accion, a.Entidad, a.IdEntidad, a.FechaHora,
+                    a.Usuario == null ? null : a.Usuario.Username, null, null),
+                a.DatosAntes,
+                a.DatosDespues
+            }).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (fila is null)
+        {
+            return null;
+        }
+
+        var registros = await CompletarIdentidadesAsync([fila.Registro], cancellationToken).ConfigureAwait(false);
+        return new(registros[0], ProteccionAuditoria.Minimizar(fila.DatosAntes), ProteccionAuditoria.Minimizar(fila.DatosDespues));
+    }
+
+    private async Task<IReadOnlyList<RegistroAuditoria>> CompletarIdentidadesAsync(
+        IReadOnlyList<RegistroAuditoria> registros, CancellationToken cancellationToken)
+    {
+        var cuentas = registros.Where(r => r.EsIntentoSinSesion).Select(IdCuentaAfectada).OfType<int>().Distinct().ToArray();
+        var usuarios = cuentas.Length == 0 ? null : await _contexto.Usuarios.AsNoTracking()
+            .Where(u => cuentas.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.Username, cancellationToken).ConfigureAwait(false);
+        return registros.Select(r => r.EsIntentoSinSesion
+            ? r with
+            {
+                Actor = null,
+                UsuarioActor = null,
+                CuentaAfectada = IdCuentaAfectada(r),
+                UsuarioAfectado = IdCuentaAfectada(r) is { } id ? usuarios?.GetValueOrDefault(id) : null
+            }
+            : r).ToArray();
+    }
+
+    private static int? IdCuentaAfectada(RegistroAuditoria registro)
+        => int.TryParse(registro.IdEntidad, NumberStyles.None, CultureInfo.InvariantCulture, out int id) && id > 0
+            ? id : registro.Actor;
+
+    private static string EscaparPatronExacto(string valor)
+        => valor.Trim().Replace("\\", @"\\", StringComparison.Ordinal)
+            .Replace("%", @"\%", StringComparison.Ordinal).Replace("_", @"\_", StringComparison.Ordinal);
 }
 
 /// <summary>Repositorio de estados de préstamo.</summary>

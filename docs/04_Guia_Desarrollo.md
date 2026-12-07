@@ -89,12 +89,12 @@ Debe aparecer `10.0.400` o superior dentro de .NET 10.
 
 > **No usar las contraseñas de demostración de los documentos.** elegir una contraseña nueva y guardarla fuera del repositorio.
 
-Con `psql` como superusuario local, crear primero los roles de grupo y el usuario de login:
+Con `psql` como superusuario local, crear el login de ejecución y una base cuyo propietario sea el rol de mantenimiento:
 
 ```sql
--- Ejecutar database/03_roles.sql como superusuario.
-CREATE ROLE rerum_app LOGIN PASSWORD 'CAMBIAR_EN_EL_EQUIPO';
-CREATE DATABASE rerum OWNER rerum_app ENCODING 'UTF8' TEMPLATE template0;
+CREATE ROLE rerum_app LOGIN;
+\password rerum_app
+CREATE DATABASE rerum OWNER postgres ENCODING 'UTF8' TEMPLATE template0;
 ```
 
 Luego conectarse a la base y ejecutar el esquema, los catálogos y los productos del Excel:
@@ -102,7 +102,7 @@ Luego conectarse a la base y ejecutar el esquema, los catálogos y los productos
 ```powershell
 psql -h localhost -p 5432 -U postgres -d rerum -v ON_ERROR_STOP=1 -f database/01_schema.sql
 psql -h localhost -p 5432 -U postgres -d rerum -v ON_ERROR_STOP=1 -f database/02_seed.sql
-psql -h localhost -p 5432 -U postgres -d rerum -v ON_ERROR_STOP=1 -f database/03_roles.sql
+psql -h localhost -p 5432 -U postgres -d rerum -v ON_ERROR_STOP=1 -v rol_ejecucion=rerum_app -f database/03_roles.sql
 psql -h localhost -p 5432 -U postgres -d rerum -v ON_ERROR_STOP=1 -f database/04_productos.sql
 ```
 
@@ -285,6 +285,8 @@ La carpeta de documentos debe ser accesible desde los equipos cliente por UNC. N
 | `database/01_schema.sql` | Esquema regularizado e idempotente. |
 | `database/02_seed.sql` | Catálogos, áreas y datos mínimos. |
 | `database/03_roles.sql` | Roles `r_admin` y `r_asistente` y privilegios. |
+| `database/06_actualizar_privilegios_auditoria.sql` | Actualización transaccional de instalaciones existentes. Requiere base y rol explícitos. |
+| `database/privilegios_auditoria.sql` | Verificación y privilegios compartidos por instalación y actualización. |
 | `database/04_productos.sql` | 369 productos del Excel real, una unidad por código. |
 | `database/05_usuarios.sql` | Cuentas temporales de administrador y presidente. |
 | `scripts/Generar-HashPassword.ps1` | Hash PBKDF2 para las contraseñas temporales. |

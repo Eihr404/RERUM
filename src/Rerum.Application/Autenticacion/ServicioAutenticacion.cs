@@ -363,7 +363,7 @@ public sealed class ServicioAutenticacion : IServicioAutenticacion
     {
         Auditoria registro = new()
         {
-            IdUsuario = cuenta?.Id,
+            IdUsuario = accion == "LOGIN" ? cuenta?.Id : null,
             Accion = accion,
             Entidad = Entidad,
             IdEntidad = Truncar(idEntidad, LongitudIdEntidad),

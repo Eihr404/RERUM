@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Rerum.Contracts.Comun;
 
 namespace Rerum.Desktop.Services.Conexion;
 
@@ -88,7 +89,21 @@ public sealed class ClienteApi : IDisposable
             bool informeNoDisponible = comprobarSalud && ruta == Disponibilidad && codigo == HttpStatusCode.ServiceUnavailable;
             if (!respuesta.IsSuccessStatusCode && !informeNoDisponible)
             {
-                return new(EstadoRespuestaApi.ErrorHttp, codigo);
+                RespuestaError? error = null;
+                if (respuesta.Content.Headers.ContentType?.MediaType is "application/json" or "application/problem+json")
+                {
+                    try
+                    {
+                        error = await respuesta.Content.ReadFromJsonAsync<RespuestaError>(Opciones, tiempo.Token)
+                            .ConfigureAwait(false);
+                    }
+                    catch (JsonException)
+                    {
+                        // El código HTTP se conserva si el cuerpo remoto no respeta el contrato.
+                    }
+                }
+
+                return new(EstadoRespuestaApi.ErrorHttp, codigo, Error: error);
             }
 
             if (codigo == HttpStatusCode.NoContent)

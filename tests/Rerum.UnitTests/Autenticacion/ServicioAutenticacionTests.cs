@@ -75,7 +75,8 @@ public sealed class ServicioAutenticacionTests
         Assert.Empty(_unidadDeTrabajo.Sesiones.Elementos);
         Assert.Contains(
             _unidadDeTrabajo.Auditoria.Elementos,
-            registro => registro.Accion == "LOGIN_FALLIDO" && registro.IdUsuario == usuario.Id);
+            registro => registro.Accion == "LOGIN_FALLIDO" && registro.IdUsuario is null
+                && registro.IdEntidad == usuario.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
 
     [Fact]

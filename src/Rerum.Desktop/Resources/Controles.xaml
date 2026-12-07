@@ -2,8 +2,13 @@
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="Fundamentos.xaml" />
     </ResourceDictionary.MergedDictionaries>
-    <Style TargetType="TextBlock">
+    <Style TargetType="Label">
         <Setter Property="Foreground" Value="{DynamicResource Texto}" />
+        <Style.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource TextoSecundario}" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
     <Style x:Key="IconoLineal" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
@@ -125,8 +130,48 @@
     <Style TargetType="PasswordBox" BasedOn="{StaticResource CampoBase}">
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="CaretBrush" Value="{DynamicResource Texto}" />
+        <Setter Property="SelectionBrush" Value="{DynamicResource Seleccion}" />
     </Style>
-    <Style TargetType="ComboBox" BasedOn="{StaticResource CampoBase}" />
+    <Style TargetType="ComboBox" BasedOn="{StaticResource CampoBase}">
+        <Style.Triggers>
+            <Trigger Property="IsEditable" Value="False">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ComboBox">
+                            <Grid>
+                                <ToggleButton Focusable="False" ClickMode="Press"
+                                              IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                              Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}">
+                                    <ToggleButton.Template>
+                                        <ControlTemplate TargetType="ToggleButton">
+                                            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                                    BorderThickness="1" CornerRadius="{StaticResource RadioControl}">
+                                                <TextBlock Text="▾" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource Texto}" Margin="0,0,10,0" />
+                                            </Border>
+                                        </ControlTemplate>
+                                    </ToggleButton.Template>
+                                </ToggleButton>
+                                <ContentPresenter IsHitTestVisible="False" VerticalAlignment="Center" Margin="10,0,30,0"
+                                                  Content="{TemplateBinding SelectionBoxItem}"
+                                                  ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                                  ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" />
+                                <Popup x:Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}"
+                                       AllowsTransparency="True">
+                                    <Border MinWidth="{TemplateBinding ActualWidth}" Background="{DynamicResource Superficie}"
+                                            BorderBrush="{DynamicResource Borde}" BorderThickness="1">
+                                        <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                                            <ItemsPresenter />
+                                        </ScrollViewer>
+                                    </Border>
+                                </Popup>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
     <Style TargetType="ComboBoxItem">
         <Setter Property="Foreground" Value="{DynamicResource Texto}" />
         <Setter Property="Background" Value="{DynamicResource Superficie}" />
@@ -157,6 +202,7 @@
     </Style>
     <Style TargetType="DataGridCell">
         <Setter Property="Padding" Value="8" />
+        <Setter Property="Foreground" Value="{DynamicResource Texto}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Style.Triggers>

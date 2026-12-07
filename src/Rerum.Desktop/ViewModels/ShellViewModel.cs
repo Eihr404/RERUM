@@ -11,14 +11,16 @@ internal sealed record RutaVisual(string Grupo, string Titulo, string Icono, boo
 internal sealed class ShellViewModel : INotifyPropertyChanged
 {
     private bool _expandido = true;
-    private bool _oscuro;
+    private bool _oscuro = TemaVisual.EsOscuro;
     private RutaVisual? _ruta;
     private string _busqueda = string.Empty;
 
-    public ShellViewModel(ConexionViewModel conexion, Action abrirConfiguracionConexion, MainWindowViewModel? sesion = null)
+    public ShellViewModel(ConexionViewModel conexion, Action abrirConfiguracionConexion, MainWindowViewModel? sesion = null,
+        AuditoriaViewModel? auditoria = null)
     {
         Conexion = conexion;
         Sesion = sesion;
+        Auditoria = auditoria;
         AbrirConfiguracionConexion = new ComandoVisual(abrirConfiguracionConexion);
         _ruta = Inicio;
         if (sesion is not null)
@@ -33,6 +35,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
                     }
 
                     Notificar(nameof(Rutas));
+                    NotificarAuditoria();
                 }
             };
         }
@@ -47,6 +50,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
         : RutasDisponibles.Where(ruta => !ruta.SoloAdministrador).ToArray();
 
     private static RutaVisual Inicio => RutasDisponibles[0];
+    private static readonly RutaVisual RutaAuditoria = new("Administración", "Historial y auditoría", "", SoloAdministrador: true);
 
     private static readonly RutaVisual[] RutasDisponibles =
     [
@@ -64,7 +68,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
         new("Administración", "Usuarios", "", SoloAdministrador: true),
         new("Administración", "Aprobaciones", "", SoloAdministrador: true),
         new("Administración", "Reportes", ""),
-        new("Administración", "Historial y auditoría", "", SoloAdministrador: true),
+        RutaAuditoria,
         new("Administración", "Importación", "", SoloAdministrador: true),
         new("Administración", "Respaldos", "", SoloAdministrador: true),
         new("Configuración", "Configuración", "")
@@ -73,6 +77,8 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     public ConexionViewModel Conexion { get; }
 
     public MainWindowViewModel? Sesion { get; }
+    private AuditoriaViewModel? Auditoria { get; }
+    public AuditoriaViewModel? ContenidoAuditoria => EnAuditoria ? Auditoria : null;
 
     public ICommand AbrirConfiguracionConexion { get; }
     public ICommand AlternarMenu { get; }
@@ -105,6 +111,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
             {
                 Notificar(nameof(EnInicio));
                 Notificar(nameof(EnConfiguracion));
+                NotificarAuditoria();
             }
         }
     }
@@ -112,6 +119,18 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     public bool EnInicio => Ruta == Inicio;
 
     public bool EnConfiguracion => Ruta == RutasDisponibles[^1];
+    public bool EnAuditoria => Ruta == RutaAuditoria && Auditoria?.PuedeConsultar == true;
+
+    private void NotificarAuditoria()
+    {
+        if (!EnAuditoria)
+        {
+            Auditoria?.Desactivar();
+        }
+
+        Notificar(nameof(EnAuditoria));
+        Notificar(nameof(ContenidoAuditoria));
+    }
 
     public string Busqueda
     {

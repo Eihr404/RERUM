@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Rerum.Application.Abstractions;
+using Rerum.Application.Auditorias;
 using Rerum.Application.Configuration;
 using Rerum.Application.Seguridad;
 using Rerum.Contracts.Aprobaciones;
@@ -24,6 +25,48 @@ public sealed class AutenticacionFlujoApiTests
 {
     private const string PasswordBase = "ClaveSegura2026!";
     private static readonly JsonSerializerOptions OpcionesJson = new(JsonSerializerDefaults.Web);
+
+    private sealed class ConsultaAuditoriaPruebas : IConsultaAuditoria
+    {
+        public Task<(IReadOnlyList<RegistroAuditoria> Registros, int Total)> ListarAsync(
+            FiltroAuditoria filtro, CancellationToken cancellationToken)
+        {
+            Assert.Equal(1, filtro.Actor);
+            Assert.Equal("LOGIN", filtro.Accion);
+            Assert.Equal("ADMINISTRACION", filtro.Entidad);
+            return Task.FromResult<(IReadOnlyList<RegistroAuditoria>, int)>(([], 0));
+        }
+
+        public Task<DetalleRegistroAuditoria?> ObtenerDetalleAsync(long id, CancellationToken cancellationToken)
+            => Task.FromResult<DetalleRegistroAuditoria?>(null);
+    }
+
+    [Fact]
+    public async Task AuditoriaExigeAdministradorYValidaFiltrosSinAceptarEscrituras()
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        entorno.SembrarUsuario("admin.audit", RolUsuario.Admin, PasswordBase);
+        entorno.SembrarUsuario("asistente.audit", RolUsuario.Asistente, PasswordBase);
+        var admin = await entorno.LoginOkAsync("admin.audit", PasswordBase);
+        var asistente = await entorno.LoginOkAsync("asistente.audit", PasswordBase);
+        Assert.NotNull(admin);
+        Assert.NotNull(asistente);
+
+        using var prohibida = await entorno.EnviarConTokenAsync(HttpMethod.Get, "/auditoria", asistente.Token);
+        Assert.Equal(HttpStatusCode.Forbidden, prohibida.StatusCode);
+        using var invalida = await entorno.EnviarConTokenAsync(HttpMethod.Get, "/auditoria?tamanoPagina=101", admin.Token);
+        Assert.Equal(HttpStatusCode.BadRequest, invalida.StatusCode);
+        var error = await invalida.Content.ReadFromJsonAsync<RespuestaError>();
+        Assert.NotNull(error);
+        Assert.Contains("tamanoPagina", error.Errores.Keys);
+        using var aceptada = await entorno.EnviarConTokenAsync(HttpMethod.Get,
+            "/auditoria?actor=1&pagina=2&accion=%20Login%20&entidad=administracion", admin.Token);
+        Assert.Equal(HttpStatusCode.OK, aceptada.StatusCode);
+        var pagina = await aceptada.Content.ReadFromJsonAsync<RespuestaPaginada<AuditoriaDto>>();
+        Assert.Equal(2, pagina?.Pagina);
+        using var escribir = await entorno.EnviarConTokenAsync(HttpMethod.Delete, "/auditoria/1", admin.Token);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, escribir.StatusCode);
+    }
 
     [Fact]
     public async Task FlujoCompletoLoginMeLogoutYSegundaSesion()
@@ -404,6 +447,7 @@ public sealed class AutenticacionFlujoApiTests
             builder.Services.AgregarAutenticacion(authOpciones);
             builder.Services.AddSingleton<TimeProvider>(reloj);
             builder.Services.AddSingleton<IUnidadDeTrabajo>(unidad);
+            builder.Services.AddSingleton<IConsultaAuditoria, ConsultaAuditoriaPruebas>();
             builder.Services.AgregarAutenticacionWeb();
             builder.Services.AgregarAutorizacionRerum();
 
@@ -414,6 +458,7 @@ public sealed class AutenticacionFlujoApiTests
             app.UseAuthorization();
             app.MapAutenticacionEndpoints();
             app.MapAprobacionesEndpoints();
+            app.MapAuditoriaEndpoints();
             app.MapGet("/api/protegido", static () => Results.Ok(new { ok = true }))
                 .RequireAuthorization();
             app.MapPost("/api/protegido", static () => Results.Ok(new { ok = true }))

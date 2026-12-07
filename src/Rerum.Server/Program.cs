@@ -10,6 +10,7 @@ using Rerum.Server.Autenticacion;
 using Rerum.Server.Autorizacion;
 using Rerum.Server.Configuration;
 using Rerum.Server.Endpoints;
+using Rerum.Server.Errores;
 
 await Program.CrearAplicacion(args).RunAsync();
 
@@ -27,8 +28,15 @@ public partial class Program
             options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
             options.UseUtcTimestamp = true;
         });
+        // El evento estructurado de la solicitud conserva el estado y la correlación sin SQL ni excepciones del proveedor.
+        builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.None);
+        builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Update", LogLevel.None);
+        builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Query", LogLevel.None);
+        builder.Logging.AddFilter("Npgsql", LogLevel.None);
+        builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.None);
 
         builder.Services.AddProblemDetails();
+        builder.Services.AddExceptionHandler<ManejadorErrorApi>();
         builder.Services.AddRateLimiter(opciones =>
         {
             opciones.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -77,18 +85,36 @@ public partial class Program
             app.MapOpenApi();
         }
 
+        app.Use(async (contexto, siguiente) =>
+        {
+            string correlacion = contexto.TraceIdentifier;
+            contexto.Response.OnStarting(() =>
+            {
+                contexto.Response.Headers[ErrorApi.Encabezado] = correlacion;
+                return Task.CompletedTask;
+            });
+            using var alcance = app.Logger.BeginScope(new Dictionary<string, object?> { ["Correlacion"] = correlacion });
+            try
+            {
+                await siguiente(contexto).ConfigureAwait(false);
+            }
+            finally
+            {
+                string metodo = contexto.Request.Method is "GET" or "HEAD" or "POST" or "PUT" or "PATCH" or "DELETE" or "OPTIONS"
+                    ? contexto.Request.Method : "OTRO";
+                RegistrarSolicitud(app.Logger, metodo, contexto.Response.StatusCode);
+            }
+        });
         app.UseExceptionHandler();
+        app.UseStatusCodePages(contexto => ErrorApi.Estado(contexto.HttpContext.Response.StatusCode)
+            .ExecuteAsync(contexto.HttpContext));
 
         app.Use(async (contexto, siguiente) =>
         {
             if (!contexto.Request.IsHttps && !EsSaludHttpDeDesarrollo(contexto.Request))
             {
-                contexto.Response.StatusCode = StatusCodes.Status400BadRequest;
-                await contexto.Response.WriteAsJsonAsync(new RespuestaError
-                {
-                    Codigo = "https_requerido",
-                    Mensaje = "La API requiere HTTPS."
-                }).ConfigureAwait(false);
+                await ErrorApi.EscribirAsync(contexto, 400, "https_requerido", "La API requiere HTTPS.")
+                    .ConfigureAwait(false);
                 return;
             }
 
@@ -114,9 +140,13 @@ public partial class Program
 
         app.MapAutenticacionEndpoints();
         app.MapAprobacionesEndpoints();
+        app.MapAuditoriaEndpoints();
 
         return app;
     }
+
+    [LoggerMessage(EventId = 1500, Level = LogLevel.Information, Message = "Solicitud {Metodo} terminada con estado {Estado}")]
+    private static partial void RegistrarSolicitud(ILogger logger, string metodo, int estado);
 
     private static bool EsSaludHttpDeDesarrollo(HttpRequest solicitud)
     {

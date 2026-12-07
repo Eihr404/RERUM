@@ -4,6 +4,7 @@ using Rerum.Contracts.Aprobaciones;
 using Rerum.Contracts.Comun;
 using Rerum.Domain.Comun;
 using Rerum.Server.Autorizacion;
+using Rerum.Server.Errores;
 
 namespace Rerum.Server.Endpoints;
 
@@ -92,18 +93,19 @@ public static class AprobacionesEndpoints
         {
             return Error(StatusCodes.Status409Conflict, "solicitud_no_pendiente", ex.Message);
         }
-        catch (ArgumentException ex)
+        catch (ArgumentException ex) when (ex.ParamName == "motivo")
         {
-            return Error(StatusCodes.Status400BadRequest, "datos_invalidos", ex.Message);
+            return ErrorApi.Resultado(StatusCodes.Status400BadRequest, "datos_invalidos", "Revisa el motivo del rechazo.",
+                new Dictionary<string, string[]> { ["motivo"] = ["Indica un motivo de 1 a 300 caracteres."] });
+        }
+        catch (ArgumentException)
+        {
+            return Error(StatusCodes.Status400BadRequest, "datos_invalidos", "La solicitud de aprobación contiene datos inválidos.");
         }
     }
 
     private static IResult Error(int estado, string codigo, string mensaje)
-        => Results.Json(new RespuestaError
-        {
-            Codigo = codigo,
-            Mensaje = mensaje
-        }, statusCode: estado);
+        => ErrorApi.Resultado(estado, codigo, mensaje);
 
     private static SolicitudPendienteDto MapearSolicitud(AprobacionPendiente solicitud) => new()
     {
