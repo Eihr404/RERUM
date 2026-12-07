@@ -172,8 +172,21 @@
                                       AutomationProperties.Name="Alternar tema claro u oscuro" ToolTip="Alternar tema" />
                         <Button Content="&#xE713;" Style="{StaticResource BotonIcono}" Command="{Binding IrConfiguracion}"
                                 Margin="0,3,10,3" AutomationProperties.Name="Configuración" ToolTip="Configuración" />
-                        <Border Style="{StaticResource EtiquetaEstado}" Margin="0,3,10,3" VerticalAlignment="Center">
-                            <TextBlock Text="Servidor no configurado" Foreground="{DynamicResource TextoSeleccion}" />
+                        <Border Margin="0,3,10,3" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite">
+                            <Border.Style>
+                                <Style TargetType="Border" BasedOn="{StaticResource EtiquetaEstado}">
+                                    <Setter Property="Background" Value="{DynamicResource Hover}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Conexion.Disponible}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource Seleccion}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Conexion.IdentidadNoConfiable}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource FondoError}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock Text="{Binding Conexion.Resumen}" TextWrapping="Wrap" MaxWidth="260" />
                         </Border>
                         <StackPanel Orientation="Horizontal" Margin="0,3,0,3" VerticalAlignment="Center"
                                     AutomationProperties.Name="Perfil sin sesión">
@@ -198,7 +211,29 @@
                         </StackPanel.Style>
                         <HeaderedContentControl Header="{Binding Ruta.Titulo}" Style="{StaticResource EncabezadoPagina}" />
                         <Border Style="{StaticResource Tarjeta}">
-                            <TextBlock Text="Este módulo aún no está disponible." Style="{StaticResource EstadoVacio}" />
+                            <Grid>
+                                <TextBlock Text="Este módulo aún no está disponible.">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource EstadoVacio}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding EnConfiguracion}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <StackPanel Visibility="{Binding EnConfiguracion, Converter={StaticResource VisibleSi}}">
+                                    <TextBlock Text="Servidor" Style="{StaticResource TituloSeccion}" />
+                                    <TextBlock Text="{Binding Conexion.Resumen}" Style="{StaticResource TextoAuxiliar}" Margin="0,6,0,12" />
+                                    <WrapPanel>
+                                        <Button Content="Configurar servidor" Command="{Binding AbrirConfiguracionConexion}"
+                                                Style="{StaticResource BotonPrimario}" Margin="0,0,8,7" />
+                                        <Button Content="Volver a comprobar" Command="{Binding Conexion.VolverAComprobar}"
+                                                Style="{StaticResource BotonSecundario}" Margin="0,0,0,7" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Grid>
                         </Border>
                     </StackPanel>
                 </Grid>

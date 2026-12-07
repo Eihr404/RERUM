@@ -1,6 +1,6 @@
 # RERUM — Base visual WPF
 
-El bloque A.1 de Persona A traduce la estructura del prototipo académico a WPF nativo sobre .NET 10. El cliente conserva su única referencia de proyecto a `Rerum.Contracts`.
+El bloque A.1 de Persona A está implementado y validado localmente. Traduce la estructura del prototipo académico a WPF nativo sobre .NET 10. El cliente conserva su única referencia de proyecto a `Rerum.Contracts`.
 
 ## Referencias y adaptaciones
 

@@ -20,7 +20,7 @@
 | Base de datos | Regularizada, con datos iniciales | `01_schema.sql` a `05_usuarios.sql`; 27 tablas, 21 áreas, 369 productos y 2 cuentas iniciales. |
 | Persistencia | Mapeada y probada | Migración EF Core equivalente al esquema, repositorios, unidad de trabajo y auditoría automática. |
 | API | Configuración base lista | Logging JSON, `ProblemDetails`, health check y carpetas; los módulos empiezan en el Paso 1. |
-| Cliente WPF | Base visual aprobada en A.1 | Shell de previsualización, temas y recursos. Pendientes acceso real, conexión y módulos operativos. |
+| Cliente WPF | A.1 y A.2 implementados y validados localmente | Configuración manual y pruebas de salud antes del login. Pendientes acceso real, descubrimiento y módulos operativos. |
 | Pruebas | Dominio y persistencia cubiertos | 29 pruebas unitarias y 6 de integración con PostgreSQL; pasan. |
 | Módulos funcionales | Pendientes | Secuencia 2.1 a 2.11 del plan. |
 | Push / PR | No realizado | Solo hay commits locales; no se publica hasta cerrar un módulo completo. |
@@ -260,11 +260,23 @@ La reconciliación del historial de EF Core requiere autorización independiente
 
 - **Resultado:** sistema de diseño reutilizable, shell con navegación y temas, dashboard sin datos ficticios y recursos de acceso para Persona B. El arranque normal muestra acceso pendiente. La previsualización requiere una compilación Debug y un argumento explícito.
 - **Verificación:** solución compilada con cero errores y advertencias, cliente Release compilado, formato verificado y 71 pruebas unitarias aprobadas. Sin conexión autorizada para las pruebas de integración de esta ejecución.
-- **Verificación WPF:** se abrieron Debug normal, Debug con previsualización y Release con el argumento de previsualización. Se comprobó navegación a Configuración, cambio de tema, contracción y desplazamiento del menú. Se inspeccionaron capturas de la ventana a 1366 × 768 en claro y 1920 × 1080 en oscuro.
+- **Verificación WPF de Codex:** se abrieron Debug normal, Debug con previsualización y Release con el argumento de previsualización. Se comprobó navegación a Configuración, cambio de tema, contracción y desplazamiento del menú. Se inspeccionaron capturas de la ventana a 1366 × 768 en claro y 1920 × 1080 en oscuro.
 - **Validación del desarrollador:** comprobó ambos temas, logotipos, navegación, menú contraíble, redimensionamiento, legibilidad, teclado y funcionamiento sin Internet. A.1 aprobado.
 - **Ajustes de cierre:** barra superior alineada, desplazamiento fino según tema y distribución adaptable de indicadores y acciones. Se compiló la solución con cero errores y advertencias y se comprobó en WPF la navegación y el cambio de tema y menú.
 - **Pendientes funcionales:** el login, permisos, perfil y casos de uso de los módulos conservan su asignación y estado previos.
 - **Documentación:** [base visual y guía de reutilización](Base_Visual_WPF.md). El prototipo original queda fuera del cambio propuesto. Se copiaron únicamente sus logotipos PNG como activos del cliente.
+
+### 2026-12-06 — Persona A, bloque A.2: cliente HTTP y conexión
+
+- **A.1:** implementado, validado y aprobado. Se conserva el commit `a249e71`, independiente de A.2.
+- **Estado:** implementado, validado localmente y aprobado.
+- **Resultado:** cliente HTTP común con JSON, control de errores y plazos, cancelación y configuración local sin secretos. El diálogo está disponible antes del login y el indicador refleja la última comprobación del destino guardado.
+- **Seguridad:** HTTPS valida el certificado mediante Windows. HTTP se limita en Debug a los dos controles de salud. El cliente no sigue redirecciones ni reintenta escrituras.
+- **Verificación directa de Codex durante la implementación:** solución compilada con cero errores y advertencias y formato verificado. Pasaron 71 pruebas unitarias existentes y 38 del cliente en Debug. Las 38 del cliente también pasaron en Release. En WPF se abrió el diálogo antes del login y se consultó una API temporal sin conexión de base configurada. La API devolvió HTTP 200 en `/health` y HTTP 503 en `/health/ready`. Se mostró el estado de PostgreSQL no disponible sin guardar el destino.
+- **Validación manual del desarrollador (HTTP exclusivamente en Debug):** conexión real WPF–API–PostgreSQL, guardado y persistencia tras reinicio, tiempo de espera cuando el servidor no estaba disponible y recuperación mediante **Volver a comprobar**. Comprobó ambos órdenes de arranque, una configuración incorrecta, que cerrar sin guardar conserva el destino válido y que la interfaz actualiza el estado de conexión.
+- **Suite completa del desarrollador:** 118 de 118 correctas, 0 fallidas y 0 omitidas (12,5 s). Compilación correcta (14,2 s).
+- **Pendientes independientes:** HTTPS en condiciones reales con certificados confiables y no confiables, distribución y renovación de certificados, invalidación de sesión al cambiar de servidor, descubrimiento LAN automático, pruebas entre computadores, reconciliación del historial de EF Core e integración de la autenticación real.
+- **Documentación:** [configuración y consumo del cliente HTTP](Conexion_Cliente_WPF.md).
 
 ### Pendientes técnicos
 

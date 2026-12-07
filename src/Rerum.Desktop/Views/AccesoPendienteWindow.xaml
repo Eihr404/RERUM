@@ -24,9 +24,15 @@
                         <TextBlock Text="Acceso a RERUM" Style="{StaticResource TituloPagina}" />
                         <TextBlock Text="El inicio de sesión aún no está disponible." Margin="0,10,0,14"
                                    Style="{StaticResource TextoAuxiliar}" />
-                        <Border Style="{StaticResource BarraFiltros}">
-                            <TextBlock Text="Servidor sin configurar" Style="{StaticResource TextoAuxiliar}" />
+                        <Border Style="{StaticResource BarraFiltros}" AutomationProperties.LiveSetting="Polite">
+                            <TextBlock Text="{Binding Resumen}" Style="{StaticResource TextoAuxiliar}" />
                         </Border>
+                        <WrapPanel Margin="0,14,0,0">
+                            <Button Content="Configurar servidor" Click="ConfigurarServidor"
+                                    Style="{StaticResource BotonPrimario}" Margin="0,0,7,7" />
+                            <Button Content="Volver a comprobar" Command="{Binding VolverAComprobar}"
+                                    Style="{StaticResource BotonSecundario}" Margin="0,0,0,7" />
+                        </WrapPanel>
                     </StackPanel>
                 </Grid>
             </Border>

@@ -14,8 +14,10 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     private RutaVisual? _ruta;
     private string _busqueda = string.Empty;
 
-    public ShellViewModel()
+    public ShellViewModel(ConexionViewModel conexion, Action abrirConfiguracionConexion)
     {
+        Conexion = conexion;
+        AbrirConfiguracionConexion = new ComandoVisual(abrirConfiguracionConexion);
         _ruta = Rutas[0];
         AlternarMenu = new ComandoVisual(() => Expandido = !Expandido);
         IrConfiguracion = new ComandoVisual(() => Ruta = Rutas[^1]);
@@ -45,6 +47,9 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
         new("Configuración", "Configuración", "")
     ];
 
+    public ConexionViewModel Conexion { get; }
+
+    public ICommand AbrirConfiguracionConexion { get; }
     public ICommand AlternarMenu { get; }
     public ICommand IrConfiguracion { get; }
 
@@ -74,11 +79,14 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
             if (value is not null && Cambiar(ref _ruta, value))
             {
                 Notificar(nameof(EnInicio));
+                Notificar(nameof(EnConfiguracion));
             }
         }
     }
 
     public bool EnInicio => Ruta == Rutas[0];
+
+    public bool EnConfiguracion => Ruta == Rutas[^1];
 
     public string Busqueda
     {
