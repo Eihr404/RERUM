@@ -18,6 +18,96 @@ public sealed class ClienteApiTests
     private const string SinPostgres = """{"status":"error","checks":{"postgresql":"Unhealthy"}}""";
 
     [Fact]
+    public async Task LimpiarAuditoriaBorraSeleccionYFiltrosYVuelveALaPrimeraPagina()
+    {
+        var destinos = new List<Uri>();
+        using var cliente = CrearCliente((solicitud, _) =>
+        {
+            var url = solicitud.RequestUri!;
+            destinos.Add(url);
+            bool segunda = url.Query.Contains("pagina=2", StringComparison.Ordinal);
+            return Task.FromResult(url.AbsolutePath.EndsWith("/1", StringComparison.Ordinal)
+                ? Respuesta(HttpStatusCode.OK, """{"antes":"{\"activo\":true}","despues":"{\"activo\":false}"}""")
+                : Respuesta(HttpStatusCode.OK, segunda
+                    ? """{"pagina":2,"tamanoPagina":1,"total":2,"elementos":[{"id":1,"accion":"LOGIN","entidad":"ADMINISTRACION"}]}"""
+                    : """{"pagina":1,"tamanoPagina":1,"total":2,"elementos":[{"id":1,"accion":"LOGIN","entidad":"ADMINISTRACION"}]}"""));
+        });
+        var almacen = new AlmacenSesionEnMemoria();
+        almacen.Establecer("token-sintetico", new UsuarioDto { Rol = "r_admin", Activo = true }, Destino().DireccionBase);
+        var gestor = new GestorSesionCliente(new ClienteAutenticacionApi(cliente), almacen);
+        using var vm = new AuditoriaViewModel(cliente, almacen, gestor) { Accion = "Login", UsuarioActor = "admin.prueba" };
+        await vm.ActivarAsync();
+        await ((Rerum.Desktop.Comun.ComandoAsincrono)vm.Siguiente).EjecutarAsync();
+        Assert.Equal("Página 2 de 2", vm.Paginas);
+        vm.Seleccion = Assert.Single(vm.Registros);
+        await ((Rerum.Desktop.Comun.ComandoAsincrono)vm.VerDetalle).EjecutarAsync();
+        Assert.NotNull(vm.Detalle);
+
+        await ((Rerum.Desktop.Comun.ComandoAsincrono)vm.Limpiar).EjecutarAsync();
+
+        Assert.Equal("Página 1 de 2", vm.Paginas);
+        Assert.Null(vm.Seleccion);
+        Assert.Null(vm.Detalle);
+        Assert.Empty(vm.Accion);
+        Assert.Empty(vm.UsuarioActor);
+        Assert.Equal("?pagina=1", destinos[^1].Query);
+    }
+
+    [Fact]
+    public async Task SalirDeAuditoriaCancelaYDescartaLaRespuestaYElCierreLimpiaLaSesion()
+    {
+        var iniciada = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var liberar = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int llamadas = 0;
+        using var cliente = CrearCliente(async (_, token) =>
+        {
+            if (++llamadas == 1)
+            {
+                iniciada.SetResult(token);
+                await liberar.Task;
+            }
+
+            return Respuesta(HttpStatusCode.OK,
+                """{"pagina":1,"tamanoPagina":20,"total":1,"elementos":[{"id":1,"accion":"LOGIN","entidad":"ADMINISTRACION"}]}""");
+        });
+        var almacen = new AlmacenSesionEnMemoria();
+        almacen.Establecer("token-sintetico", new UsuarioDto { Rol = "r_admin", Activo = true }, Destino().DireccionBase);
+        var gestor = new GestorSesionCliente(new ClienteAutenticacionApi(cliente), almacen);
+        using var vm = new AuditoriaViewModel(cliente, almacen, gestor);
+        Task consulta = vm.ActivarAsync();
+        var pendiente = await iniciada.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        vm.Desactivar();
+        Assert.True(pendiente.IsCancellationRequested);
+        Assert.False(vm.Buscar.CanExecute(null));
+        liberar.SetResult();
+        await consulta;
+        Assert.Empty(vm.Registros);
+
+        await vm.ActivarAsync();
+        vm.Seleccion = Assert.Single(vm.Registros);
+        gestor.ManejarNoAutenticado();
+        Assert.Empty(vm.Registros);
+        Assert.Null(vm.Seleccion);
+        Assert.Null(vm.Detalle);
+        await vm.ActivarAsync();
+        Assert.Equal(2, llamadas);
+    }
+
+    [Fact]
+    public async Task ErrorHttpConservaCodigoCamposYCorrelacion()
+    {
+        using var cliente = CrearCliente((_, _) => Task.FromResult(Respuesta(HttpStatusCode.BadRequest,
+            """{"estado":400,"codigo":"datos_invalidos","mensaje":"Revisa el actor.","traza":"solicitud-1","errores":{"actor":["Indica un entero."]}}""")));
+        var resultado = await cliente.EnviarAsync<object>(Destino(), HttpMethod.Get, "/auditoria?actor=invalido");
+        Assert.Equal(EstadoRespuestaApi.ErrorHttp, resultado.Estado);
+        Assert.Equal(HttpStatusCode.BadRequest, resultado.CodigoHttp);
+        Assert.Equal("Revisa el actor.", resultado.Mensaje);
+        Assert.Equal("datos_invalidos", resultado.Error?.Codigo);
+        Assert.Equal("solicitud-1", resultado.Error?.Traza);
+        Assert.Equal("Indica un entero.", Assert.Single(resultado.Error!.Errores["actor"]));
+    }
+
+    [Fact]
     public async Task SerializaUnaSolicitudYDeserializaUnContratoExistente()
     {
         using var cliente = CrearCliente(async (solicitud, ct) =>

@@ -334,6 +334,32 @@ Falta por hacer el paso X sobre ...
 - **Estado:** 1.3.3–1.3.10 implementados e integrados en `fix/integracion-seguridad`. Infraestructura de 1.4 implementada y validada en la rama temporal. Los efectos de las aprobaciones pertenecen a los módulos funcionales.
 - **Pendientes:** A.3, aplicación de la política presidencial al cambio real de hora límite, efectos de aprobaciones en inventario y préstamos, revocación administrativa desde gestión de usuarios, HTTPS entre equipos, distribución y renovación de certificados LAN, descubrimiento LAN, reconciliación de EF Core y validaciones manuales sin evidencia directa. La integración en `develop` queda sujeta al PR.
 
+#### 2026-12-07 — Bloque A.3, auditoría y errores
+
+- **Base comprobada en Git:** PR #5 integrado en `develop` en `a7bb19f` y PR #6 de regularización integrado en `main` en `568fca2`, que desciende de `a7bb19f`. Las 243 pruebas con PostgreSQL corresponden a la aceptación previa del desarrollador.
+- **Implementación:** interceptor con inserción de altas después de resolver el identificador dentro de la misma transacción, consulta con política de administrador y detalle minimizado, vista WPF en la ruta existente y contrato uniforme de errores con correlación. Véase [Auditoría y errores](Auditoria_Y_Errores.md) para el contrato y las instrucciones de validación.
+- **Verificación de Codex:** compilación sin advertencias ni errores; 163 pruebas unitarias, 42 pruebas WPF y 25 pruebas HTTP/HTTPS sin PostgreSQL aprobadas. Incluyen autorización y validación de la consulta, rechazo de mutaciones, compatibilidad de autenticación y correlación de respuesta y registro.
+- **Pendientes:** ejecutar las pruebas con PostgreSQL temporal autorizado, validar la pantalla con la API y la base manual aislada y aprobar el ajuste de permisos SQL de auditoría. Paso 2.1 conserva su rama independiente.
+
+#### 2026-12-07 — Ajustes de usabilidad de A.3
+
+- **Desarrollador:** comprobó con WPF, HTTPS y PostgreSQL aislado la consulta real, filtros, paginación, detalle redactado, navegación por rol y logout. Detectó etiquetas negras en tema oscuro y diferencias al buscar `Login` y `LOGIN`.
+- **Correcciones:** etiquetas temáticas compartidas y color heredado en textos de controles, calendarios de día completo con límites UTC, filtros exactos sin distinción de mayúsculas en la API y limpieza de filtros y detalle al comenzar una nueva búsqueda. La vista distingue actor, sistema, solicitud sin actor y cuenta afectada. El detalle muestra campos por línea y diferencia ausencia, nulo y dato protegido.
+- **Codex:** compilación sin advertencias ni errores. Pasaron 163 pruebas unitarias, 46 WPF y 25 HTTP/HTTPS sin PostgreSQL. La regresión visual automatizada verificó el cambio de pincel de una etiqueta existente de claro a oscuro y de vuelta a claro. No estaba configurada `RERUM_TEST_CONNECTION`.
+- **Pendientes identificados en esa revisión:** repetir la verificación visual en la base manual, ejecutar las regresiones PostgreSQL con conexión autorizada y definir los [privilegios de instalación](Auditoria_Y_Errores.md#privilegios-postgresql-de-auditoría).
+
+#### 2026-12-07 — Cierre técnico de A.3
+
+- **Desarrollador:** 254 pruebas aprobadas con PostgreSQL autorizado, cero fallidas y cero omitidas en 27,7 s. Compilación correcta en 30,8 s. Validó contraste, días completos, horas locales, filtros, paginación, detalle redactado y el registro `LOGIN_FALLIDO` con actor sin autenticación y cuenta afectada por separado.
+- **Corrección:** el shell instancia AuditoriaView exclusivamente en la ruta autorizada. Cambiar de módulo cancela la consulta e invalida su resultado, y el cierre de sesión vacía el estado y libera la suscripción. El caso 403 del asistente sigue cubierto por la API.
+- **Instalación:** `03_roles.sql` y el nuevo procedimiento de actualización comparten el núcleo de restricciones y verificación de auditoría. Los datos, el esquema y los permisos instalados quedan sin cambios hasta una ejecución expresamente autorizada.
+- **Codex:** compilación sin advertencias ni errores. Pasaron 163 pruebas unitarias, 47 WPF y 25 HTTP/HTTPS. Las pruebas de navegación comprobaron el contenido real del shell y la API devolvió 403 a un asistente autenticado. La prueba nueva de privilegios se compiló y quedó pendiente porque `RERUM_TEST_CONNECTION` no estaba configurada.
+
+#### 2026-12-07 — Aceptación local del Bloque A.3
+
+- **Desarrollador:** 256 pruebas aprobadas, 0 fallidas y 0 omitidas en 20,7 s. Compilación correcta en 21,6 s. Validó la navegación corregida de WPF, la consulta de auditoría, los filtros, la paginación, los temas y la autorización.
+- **Estado:** A.3 validado localmente en `feature/auditoria-errores` y pendiente de integración a `develop`. La revisión estática confirmó la compatibilidad de los scripts de privilegios con el alcance previsto. Sigue pendiente su aplicación a instalaciones existentes mediante un procedimiento autorizado.
+
 ---
 
 ## 4. Próximos pasos
@@ -357,7 +383,7 @@ Falta por hacer el paso X sobre ...
 | Fase | Secuencia |
 |---|---|
 | 0 | Preparación completada (0.1 a 0.5). |
-| 1 | 1.1 Dominio, 1.2 Persistencia y 1.2.1 Consolidación completados. 1.3.1 Integración de persistencia validada. 1.3.1.A Planificación documentada, pendiente de aprobación. 1.3.3 a 1.3.10 implementados, integrados y validados en la rama temporal. Infraestructura de 1.4 implementada y validada, con efectos funcionales pendientes. PR a develop pendiente. 1.5 Auditoría y errores sigue pendiente. |
+| 1 | 1.1 Dominio, 1.2 Persistencia y 1.2.1 Consolidación completados. 1.3.1 Integración de persistencia validada. 1.3.1.A Planificación documentada, pendiente de aprobación. 1.3.3 a 1.3.10 e infraestructura de 1.4 integrados en develop (PR #5) y promovidos a main (PR #6). Siguen pendientes los efectos funcionales de aprobaciones. 1.5 validado localmente en feature/auditoria-errores, pendiente de integración a develop y de aplicación autorizada de los privilegios SQL en instalaciones existentes. |
 | 2 | 2.1 Usuarios, 2.2 Catálogos, áreas y trabajadores, 2.3 Productos y códigos de barras, 2.4 Proveedores, 2.5 Compras, 2.6 Inventario y movimientos, 2.7 Préstamos y devoluciones, 2.8 Bajas, 2.9 Importación desde Excel, 2.10 Alertas, 2.11 Respaldos y restauración. |
 | 3 | Dashboard, indicadores de consumo, compras e inventario, y exportación a Excel. |
 | 4 | Integración y aceptación. |

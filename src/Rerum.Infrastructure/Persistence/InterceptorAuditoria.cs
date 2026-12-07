@@ -1,10 +1,11 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Rerum.Application.Abstractions;
+using Rerum.Application.Auditorias;
 using Rerum.Domain.Entidades;
 
 namespace Rerum.Infrastructure.Persistence;
@@ -17,11 +18,14 @@ public sealed class InterceptorAuditoria : SaveChangesInterceptor
 {
     private static readonly JsonSerializerOptions OpcionesJson = new(JsonSerializerDefaults.Web);
     private static readonly string[] EntidadesExcluidas = ["auditoria", "sesion_usuario"];
-    private static readonly string[] PropiedadesOcultas = ["password", "token"];
+    private static readonly HashSet<string> CambiosTecnicosDeAcceso = new(StringComparer.Ordinal)
+    {
+        nameof(Usuario.PasswordHash), nameof(Usuario.DebeCambiarPassword), nameof(Usuario.IntentosFallidos),
+        nameof(Usuario.BloqueadoHasta), nameof(Usuario.UltimoAcceso)
+    };
 
     private readonly IContextoAuditoria _contexto;
-    private readonly List<(EntityEntry Entrada, Auditoria Registro)> _pendientes = [];
-    private bool _actualizandoIdentificadores;
+    private readonly ConditionalWeakTable<DbContext, EstadoGuardado> _estados = new();
 
     public InterceptorAuditoria(IContextoAuditoria contexto)
     {
@@ -33,7 +37,7 @@ public sealed class InterceptorAuditoria : SaveChangesInterceptor
         DbContextEventData eventData,
         InterceptionResult<int> result)
     {
-        if (!_actualizandoIdentificadores)
+        if (eventData.Context is { } contexto && !_estados.GetOrCreateValue(contexto).CompletandoAltas)
         {
             AgregarAuditoria(eventData.Context);
         }
@@ -46,7 +50,7 @@ public sealed class InterceptorAuditoria : SaveChangesInterceptor
         InterceptionResult<int> result,
         CancellationToken cancellationToken = default)
     {
-        if (!_actualizandoIdentificadores)
+        if (eventData.Context is { } contexto && !_estados.GetOrCreateValue(contexto).CompletandoAltas)
         {
             AgregarAuditoria(eventData.Context);
         }
@@ -57,6 +61,7 @@ public sealed class InterceptorAuditoria : SaveChangesInterceptor
     public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
     {
         ActualizarIdentificadores(eventData.Context);
+        CompletarGuardado(eventData.Context);
         return base.SavedChanges(eventData, result);
     }
 
@@ -66,34 +71,37 @@ public sealed class InterceptorAuditoria : SaveChangesInterceptor
         CancellationToken cancellationToken = default)
     {
         await ActualizarIdentificadoresAsync(eventData.Context, cancellationToken).ConfigureAwait(false);
+        CompletarGuardado(eventData.Context);
         return await base.SavedChangesAsync(eventData, result, cancellationToken).ConfigureAwait(false);
     }
 
-    private static string? Serializar(PropertyValues valores, bool ocultarSensibles)
+    private static string Serializar(PropertyValues valores)
+        => ProteccionAuditoria.Minimizar(JsonSerializer.Serialize(
+            valores.Properties.ToDictionary(propiedad => propiedad.Name, propiedad => valores[propiedad]),
+            OpcionesJson))!;
+
+    public override void SaveChangesFailed(DbContextErrorEventData eventData)
+        => LimpiarPendientes(eventData.Context);
+
+    public override Task SaveChangesFailedAsync(DbContextErrorEventData eventData, CancellationToken cancellationToken = default)
     {
-        Dictionary<string, object?> datos = new(StringComparer.Ordinal);
-
-        foreach (IProperty propiedad in valores.Properties)
-        {
-            if (ocultarSensibles && EsPropiedadOculta(propiedad.Name))
-            {
-                datos[propiedad.Name] = "[OCULTO]";
-                continue;
-            }
-
-            datos[propiedad.Name] = valores[propiedad];
-        }
-
-        return JsonSerializer.Serialize(datos, OpcionesJson);
+        LimpiarPendientes(eventData.Context);
+        return Task.CompletedTask;
     }
 
-    private static bool EsPropiedadOculta(string nombre)
-        => PropiedadesOcultas.Any(
-            oculta => nombre.Contains(oculta, StringComparison.OrdinalIgnoreCase));
+    public override void SaveChangesCanceled(DbContextEventData eventData)
+        => LimpiarPendientes(eventData.Context);
+
+    public override Task SaveChangesCanceledAsync(DbContextEventData eventData, CancellationToken cancellationToken = default)
+    {
+        LimpiarPendientes(eventData.Context);
+        return Task.CompletedTask;
+    }
+
 
     private static string ObtenerIdEntidad(EntityEntry entrada)
     {
-        IKey? clave = entrada.Metadata.FindPrimaryKey();
+        var clave = entrada.Metadata.FindPrimaryKey();
 
         if (clave is null)
         {
@@ -108,22 +116,17 @@ public sealed class InterceptorAuditoria : SaveChangesInterceptor
 
     private void ActualizarIdentificadores(DbContext? contexto)
     {
-        if (contexto is null || _actualizandoIdentificadores || _pendientes.Count == 0)
+        if (contexto is null || !_estados.TryGetValue(contexto, out var estado) || estado.CompletandoAltas || estado.Pendientes.Count == 0)
         {
             return;
         }
 
-        List<(EntityEntry Entrada, Auditoria Registro)> pendientes = [.. _pendientes];
-        _pendientes.Clear();
+        List<(EntityEntry Entrada, Auditoria Registro)> pendientes = [.. estado.Pendientes];
+        estado.Pendientes.Clear();
 
-        bool cambios = ActualizarRegistros(pendientes);
+        PrepararAltas(contexto, pendientes);
 
-        if (!cambios)
-        {
-            return;
-        }
-
-        _actualizandoIdentificadores = true;
+        estado.CompletandoAltas = true;
 
         try
         {
@@ -131,7 +134,7 @@ public sealed class InterceptorAuditoria : SaveChangesInterceptor
         }
         finally
         {
-            _actualizandoIdentificadores = false;
+            estado.CompletandoAltas = false;
         }
     }
 
@@ -139,22 +142,17 @@ public sealed class InterceptorAuditoria : SaveChangesInterceptor
         DbContext? contexto,
         CancellationToken cancellationToken)
     {
-        if (contexto is null || _actualizandoIdentificadores || _pendientes.Count == 0)
+        if (contexto is null || !_estados.TryGetValue(contexto, out var estado) || estado.CompletandoAltas || estado.Pendientes.Count == 0)
         {
             return;
         }
 
-        List<(EntityEntry Entrada, Auditoria Registro)> pendientes = [.. _pendientes];
-        _pendientes.Clear();
+        List<(EntityEntry Entrada, Auditoria Registro)> pendientes = [.. estado.Pendientes];
+        estado.Pendientes.Clear();
 
-        bool cambios = ActualizarRegistros(pendientes);
+        PrepararAltas(contexto, pendientes);
 
-        if (!cambios)
-        {
-            return;
-        }
-
-        _actualizandoIdentificadores = true;
+        estado.CompletandoAltas = true;
 
         try
         {
@@ -162,29 +160,51 @@ public sealed class InterceptorAuditoria : SaveChangesInterceptor
         }
         finally
         {
-            _actualizandoIdentificadores = false;
+            estado.CompletandoAltas = false;
         }
     }
 
-    private static bool ActualizarRegistros(
-        List<(EntityEntry Entrada, Auditoria Registro)> pendientes)
+    private void LimpiarPendientes(DbContext? contexto)
     {
-        bool cambios = false;
+        if (contexto is not null && _estados.TryGetValue(contexto, out var estado))
+        {
+            estado.Pendientes.Clear();
+            foreach (Auditoria registro in estado.Automaticos)
+            {
+                contexto.Entry(registro).State = EntityState.Detached;
+            }
 
+            estado.Automaticos.Clear();
+        }
+    }
+
+    private void CompletarGuardado(DbContext? contexto)
+    {
+        if (contexto is not null && _estados.TryGetValue(contexto, out var estado) && !estado.CompletandoAltas)
+        {
+            estado.Automaticos.Clear();
+        }
+    }
+
+    private sealed class EstadoGuardado
+    {
+        public List<(EntityEntry Entrada, Auditoria Registro)> Pendientes { get; } = [];
+        public List<Auditoria> Automaticos { get; } = [];
+        public bool CompletandoAltas { get; set; }
+    }
+
+
+    private void PrepararAltas(DbContext contexto, List<(EntityEntry Entrada, Auditoria Registro)> pendientes)
+    {
         foreach ((EntityEntry entrada, Auditoria registro) in pendientes)
         {
-            string id = ObtenerIdEntidad(entrada);
-
-            if (!string.IsNullOrEmpty(id)
-                && !string.Equals(registro.IdEntidad, id, StringComparison.Ordinal))
-            {
-                registro.IdEntidad = id;
-                cambios = true;
-            }
+            registro.IdEntidad = ObtenerIdEntidad(entrada);
+            registro.DatosDespues = Serializar(entrada.CurrentValues);
+            contexto.Set<Auditoria>().Add(registro);
+            _estados.GetOrCreateValue(contexto).Automaticos.Add(registro);
         }
-
-        return cambios;
     }
+
 
     private void AgregarAuditoria(DbContext? contexto)
     {
@@ -201,13 +221,18 @@ public sealed class InterceptorAuditoria : SaveChangesInterceptor
             .ToList();
 
         List<Auditoria> registros = [];
+        var eventosAcceso = contexto.ChangeTracker.Entries<Auditoria>()
+            .Where(e => e.State == EntityState.Added && e.Entity.Entidad == "ADMINISTRACION"
+                && e.Entity.Accion is "LOGIN" or "LOGIN_FALLIDO" or "LOGIN_RECHAZADO" or "CAMBIO_PASSWORD")
+            .Select(e => e.Entity.IdEntidad).ToHashSet(StringComparer.Ordinal);
 
         foreach (EntityEntry entrada in cambios)
         {
             string? entidad = entrada.Metadata.GetTableName();
 
             if (string.IsNullOrWhiteSpace(entidad)
-                || EntidadesExcluidas.Contains(entidad, StringComparer.Ordinal))
+                || EntidadesExcluidas.Contains(entidad, StringComparer.Ordinal)
+                || EsCambioTecnicoAuditado(entrada, eventosAcceso))
             {
                 continue;
             }
@@ -219,6 +244,7 @@ public sealed class InterceptorAuditoria : SaveChangesInterceptor
                 IdEntidad = ObtenerIdEntidad(entrada),
                 DireccionIp = _contexto.DireccionIp,
                 Equipo = _contexto.Equipo,
+
                 FechaHora = DateTimeOffset.UtcNow
             };
 
@@ -226,19 +252,18 @@ public sealed class InterceptorAuditoria : SaveChangesInterceptor
             {
                 case EntityState.Added:
                     registro.Accion = "CREAR";
-                    registro.DatosDespues = Serializar(entrada.CurrentValues, ocultarSensibles: true);
-                    _pendientes.Add((entrada, registro));
-                    break;
+                    _estados.GetOrCreateValue(contexto).Pendientes.Add((entrada, registro));
+                    continue;
 
                 case EntityState.Modified:
                     registro.Accion = "ACTUALIZAR";
-                    registro.DatosAntes = Serializar(entrada.OriginalValues, ocultarSensibles: true);
-                    registro.DatosDespues = Serializar(entrada.CurrentValues, ocultarSensibles: true);
+                    registro.DatosAntes = Serializar(entrada.OriginalValues);
+                    registro.DatosDespues = Serializar(entrada.CurrentValues);
                     break;
 
                 case EntityState.Deleted:
                     registro.Accion = "ELIMINAR";
-                    registro.DatosAntes = Serializar(entrada.OriginalValues, ocultarSensibles: true);
+                    registro.DatosAntes = Serializar(entrada.OriginalValues);
                     break;
 
                 default:
@@ -251,8 +276,15 @@ public sealed class InterceptorAuditoria : SaveChangesInterceptor
         if (registros.Count > 0)
         {
             contexto.Set<Auditoria>().AddRange(registros);
+            _estados.GetOrCreateValue(contexto).Automaticos.AddRange(registros);
         }
     }
+
+    private static bool EsCambioTecnicoAuditado(EntityEntry entrada, HashSet<string?> eventosAcceso)
+        => entrada is { Entity: Usuario, State: EntityState.Modified }
+            && eventosAcceso.Contains(ObtenerIdEntidad(entrada))
+            && entrada.Properties.All(propiedad => Equals(propiedad.OriginalValue, propiedad.CurrentValue)
+                || CambiosTecnicosDeAcceso.Contains(propiedad.Metadata.Name));
 }
 
 /// <summary>Datos mutables de la petición que alimentan la auditoría.</summary>

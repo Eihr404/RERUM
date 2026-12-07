@@ -7,6 +7,7 @@ namespace Rerum.Infrastructure.Persistence;
 /// <summary>Contexto de EF Core para el esquema real de RERUM.</summary>
 public sealed class RerumDbContext : DbContext
 {
+    private const string PuntoAuditoria = "rerum_operacion_auditada";
     public RerumDbContext(DbContextOptions<RerumDbContext> options)
         : base(options)
     {
@@ -65,6 +66,86 @@ public sealed class RerumDbContext : DbContext
     public DbSet<Respaldo> Respaldos => Set<Respaldo>();
 
     public DbSet<Importacion> Importaciones => Set<Importacion>();
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        ValidarGuardado(acceptAllChangesOnSuccess);
+        if (!Database.IsRelational() || !HayAltasAuditables())
+        {
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+
+        if (Database.CurrentTransaction is { } existente)
+        {
+            existente.CreateSavepoint(PuntoAuditoria);
+            try
+            {
+                int resultado = base.SaveChanges(acceptAllChangesOnSuccess);
+                existente.ReleaseSavepoint(PuntoAuditoria);
+                return resultado;
+            }
+            catch
+            {
+                existente.RollbackToSavepoint(PuntoAuditoria);
+                existente.ReleaseSavepoint(PuntoAuditoria);
+                ChangeTracker.Clear();
+                throw;
+            }
+        }
+
+        using var transaccion = Database.BeginTransaction();
+        int cambios = base.SaveChanges(acceptAllChangesOnSuccess);
+        transaccion.Commit();
+        return cambios;
+    }
+
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        ValidarGuardado(acceptAllChangesOnSuccess);
+        if (!Database.IsRelational() || !HayAltasAuditables())
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (Database.CurrentTransaction is { } existente)
+        {
+            await existente.CreateSavepointAsync(PuntoAuditoria, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                int resultado = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken).ConfigureAwait(false);
+                await existente.ReleaseSavepointAsync(PuntoAuditoria, cancellationToken).ConfigureAwait(false);
+                return resultado;
+            }
+            catch
+            {
+                await existente.RollbackToSavepointAsync(PuntoAuditoria, CancellationToken.None).ConfigureAwait(false);
+                await existente.ReleaseSavepointAsync(PuntoAuditoria, CancellationToken.None).ConfigureAwait(false);
+                ChangeTracker.Clear();
+                throw;
+            }
+        }
+
+        await using var transaccion = await Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        int cambios = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken).ConfigureAwait(false);
+        await transaccion.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return cambios;
+    }
+
+    private bool HayAltasAuditables() => ChangeTracker.Entries().Any(entrada => entrada.State == EntityState.Added
+        && entrada.Entity is not (Auditoria or SesionUsuario));
+
+    private void ValidarGuardado(bool aceptarCambios)
+    {
+        if (ChangeTracker.Entries<Auditoria>().Any(entrada => entrada.State is EntityState.Modified or EntityState.Deleted))
+        {
+            throw new InvalidOperationException("Los registros de auditoría solo admiten inserciones.");
+        }
+
+        if (!aceptarCambios && HayAltasAuditables())
+        {
+            throw new InvalidOperationException("Las altas auditadas requieren aceptar los cambios de EF Core al guardar.");
+        }
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -135,6 +135,8 @@ Ocultar un botón en WPF **no** es control de acceso.
 
 ## 5. Auditoría
 
+El login de la API dispone de lectura e inserción en auditoría y uso de su secuencia de identidad. El propietario y el rol de mantenimiento se mantienen separados. La instalación aplica las restricciones mediante `database/03_roles.sql`. Para bases existentes, consulta el [procedimiento transaccional de actualización y reversión](Auditoria_Y_Errores.md#privilegios-postgresql-de-auditoría).
+
 Se registra como mínimo:
 
 | Campo | Contenido |

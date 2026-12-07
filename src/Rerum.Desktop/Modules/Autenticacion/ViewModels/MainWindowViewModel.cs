@@ -10,8 +10,6 @@ namespace Rerum.Desktop.Modules.Autenticacion.ViewModels;
 /// <summary>ViewModel de la ventana principal y monitoreo de sesión activa.</summary>
 public sealed class MainWindowViewModel : BaseViewModel, IDisposable
 {
-    private static readonly TimeZoneInfo ZonaLocal = ResolverZonaGuayaquil();
-
     private readonly IAlmacenSesion _almacen;
     private readonly IGestorSesionCliente _gestorSesion;
     private readonly TimeProvider _reloj;
@@ -274,7 +272,7 @@ public sealed class MainWindowViewModel : BaseViewModel, IDisposable
 
     private void ActualizarTextoVerificacion(DateTimeOffset utc)
     {
-        DateTimeOffset local = TimeZoneInfo.ConvertTime(utc, ZonaLocal);
+        DateTimeOffset local = TimeZoneInfo.ConvertTime(utc, ZonaHorariaCliente.Local);
         UltimaVerificacionTexto = local.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture);
     }
 
@@ -282,28 +280,5 @@ public sealed class MainWindowViewModel : BaseViewModel, IDisposable
     {
         (VerificarSesionCommand as ComandoAsincrono)?.NotificarCambioEjecucion();
         (CerrarSesionCommand as ComandoAsincrono)?.NotificarCambioEjecucion();
-    }
-
-    private static TimeZoneInfo ResolverZonaGuayaquil()
-    {
-        try
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById("America/Guayaquil");
-        }
-        catch (TimeZoneNotFoundException)
-        {
-            try
-            {
-                return TimeZoneInfo.FindSystemTimeZoneById("SA Pacific Standard Time");
-            }
-            catch (TimeZoneNotFoundException)
-            {
-                return TimeZoneInfo.CreateCustomTimeZone(
-                    "America/Guayaquil",
-                    TimeSpan.FromHours(-5),
-                    "Hora de Ecuador",
-                    "Hora de Ecuador");
-            }
-        }
     }
 }

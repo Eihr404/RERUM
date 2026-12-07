@@ -2,6 +2,6 @@ namespace Rerum.Server.Autenticacion;
 
 internal static class OrigenAuditoria
 {
-    public static string AcotarEquipo(string valor)
-        => new(valor.Where(caracter => !char.IsControl(caracter)).Take(100).ToArray());
+    public static string? AcotarEquipo(string valor)
+        => string.IsNullOrWhiteSpace(valor) ? null : "Cliente HTTP";
 }

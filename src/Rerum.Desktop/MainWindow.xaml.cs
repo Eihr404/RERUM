@@ -9,7 +9,7 @@ namespace Rerum.Desktop;
 
 public partial class MainWindow : Window
 {
-    internal MainWindow(ConexionViewModel conexion, MainWindowViewModel? sesion = null)
+    internal MainWindow(ConexionViewModel conexion, MainWindowViewModel? sesion = null, AuditoriaViewModel? auditoria = null)
     {
         InitializeComponent();
         DataContext = new ShellViewModel(conexion, () =>
@@ -18,7 +18,7 @@ public partial class MainWindow : Window
             {
                 ConfiguracionConexionWindow.Abrir(this, conexion, sesion);
             }
-        }, sesion);
+        }, sesion, auditoria);
         Width = Math.Min(Width, Math.Max(MinWidth, SystemParameters.WorkArea.Width));
         Height = Math.Min(Height, Math.Max(MinHeight, SystemParameters.WorkArea.Height));
         if (sesion is null)
