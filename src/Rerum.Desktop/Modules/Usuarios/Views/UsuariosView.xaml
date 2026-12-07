@@ -1,0 +1,69 @@
+<UserControl x:Class="Rerum.Desktop.Modules.Usuarios.Views.UsuariosView"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Loaded="OnLoaded" Unloaded="OnUnloaded">
+  <Grid x:Name="Contenido" Margin="24">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <DockPanel Grid.Row="0" Margin="0,0,0,20">
+      <Button Content="Crear usuario" Click="Crear_Click" Style="{StaticResource BotonPrimario}"
+              DockPanel.Dock="Right" AutomationProperties.Name="Crear una cuenta de usuario" />
+      <StackPanel>
+        <TextBlock Text="Usuarios y permisos" Style="{StaticResource TituloPagina}" />
+        <TextBlock Text="Administre cuentas, acceso y modo de solo lectura."
+                   Style="{StaticResource TextoAuxiliar}" />
+      </StackPanel>
+    </DockPanel>
+
+    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,16">
+      <TextBox x:Name="FiltroNombre" Width="280"
+               ToolTip="Filtrar por nombre" AutomationProperties.Name="Filtrar usuarios por nombre" />
+      <ComboBox x:Name="FiltroRol" Width="180" Margin="10,0,0,0" SelectedIndex="0"
+                SelectionChanged="Filtro_SelectionChanged" AutomationProperties.Name="Filtrar por rol">
+        <ComboBoxItem Content="Todos los roles" Tag="" />
+        <ComboBoxItem Content="Administrador" Tag="r_admin" />
+        <ComboBoxItem Content="Asistente" Tag="r_asistente" />
+      </ComboBox>
+      <ComboBox x:Name="FiltroEstado" Width="160" Margin="10,0,0,0" SelectedIndex="0"
+                SelectionChanged="Filtro_SelectionChanged" AutomationProperties.Name="Filtrar por estado">
+        <ComboBoxItem Content="Todos los estados" Tag="todos" />
+        <ComboBoxItem Content="Activos" Tag="activo" />
+        <ComboBoxItem Content="Inactivos" Tag="inactivo" />
+      </ComboBox>
+      <Button Content="Buscar" Click="Buscar_Click" Style="{StaticResource BotonSecundario}"
+              Margin="10,0,0,0" AutomationProperties.Name="Aplicar filtros de usuarios" />
+    </StackPanel>
+
+    <DataGrid MaxHeight="470" x:Name="GridUsuarios" Grid.Row="2" ItemsSource="{Binding Usuarios}"
+              AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+              SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column"
+              AutomationProperties.Name="Lista de cuentas de usuario">
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="Cédula" Binding="{Binding Cedula}" Width="125" />
+        <DataGridTextColumn Header="Nombre" Binding="{Binding Nombres}" Width="*" />
+        <DataGridTextColumn Header="Usuario" Binding="{Binding Usuario}" Width="150" />
+        <DataGridTextColumn Header="Rol" Binding="{Binding Rol}" Width="120" />
+        <DataGridCheckBoxColumn Header="Activo" Binding="{Binding Activo}" Width="75" />
+        <DataGridCheckBoxColumn Header="Presidente" Binding="{Binding EsPresidente}" Width="95" />
+        <DataGridCheckBoxColumn Header="Solo lectura" Binding="{Binding SoloLectura}" Width="100" />
+        <DataGridCheckBoxColumn Header="Debe cambiar contraseña" Binding="{Binding DebeCambiarPassword}" Width="155" />
+      </DataGrid.Columns>
+    </DataGrid>
+
+    <DockPanel Grid.Row="3" Margin="0,16,0,0">
+      <TextBlock x:Name="Mensaje" VerticalAlignment="Center" TextWrapping="Wrap"
+                 Foreground="{DynamicResource Error}" AutomationProperties.LiveSetting="Polite" />
+      <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+        <Button Content="Editar" Click="Editar_Click" Style="{StaticResource BotonSecundario}" Margin="0,0,8,0" />
+        <Button x:Name="BotonEstado" Content="Activar / desactivar" Click="Estado_Click"
+                Style="{StaticResource BotonSecundario}" Margin="0,0,8,0" />
+        <Button Content="Revocar sesiones" Click="Revocar_Click" Style="{StaticResource BotonSecundario}" Margin="0,0,8,0" />
+        <Button Content="Restablecer contraseña" Click="Restablecer_Click" Style="{StaticResource BotonSecundario}" />
+      </StackPanel>
+    </DockPanel>
+  </Grid>
+</UserControl>

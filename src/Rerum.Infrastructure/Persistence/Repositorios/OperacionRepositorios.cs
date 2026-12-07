@@ -93,6 +93,32 @@ public sealed class PrestamoRepositorio : Repositorio<Prestamo, int>, IPrestamoR
             .OrderBy(prestamo => prestamo.FechaHoraLimite)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<Prestamo>> ListarConDetallesAsync(
+        CancellationToken cancellationToken = default)
+        => await Consultar()
+            .Include(prestamo => prestamo.Detalles)
+            .OrderByDescending(prestamo => prestamo.FechaHoraSolicitud)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+    public async Task<Prestamo?> ObtenerAbiertoPorProductoAsync(
+        string codigoBarras,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(codigoBarras);
+
+        return await Consultar()
+            .Include(prestamo => prestamo.Detalles)
+            .Include(prestamo => prestamo.Estado)
+            .Where(prestamo => prestamo.EstadoAprobacion == EstadoAprobacion.Aprobada
+                && prestamo.FechaHoraDevolucion == null
+                && prestamo.Estado!.Codigo != EstadoPrestamoCodigo.Finalizado
+                && prestamo.Detalles.Any(detalle => detalle.CodigoBarras == codigoBarras))
+            .OrderByDescending(prestamo => prestamo.FechaHoraSalida)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
 }
 
 /// <summary>Repositorio de bajas.</summary>

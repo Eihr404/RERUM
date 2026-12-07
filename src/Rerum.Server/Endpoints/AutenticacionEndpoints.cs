@@ -192,13 +192,21 @@ public static class AutenticacionEndpoints
             return Error(StatusCodes.Status401Unauthorized, "no_autenticado", MensajeNoAutenticado);
         }
 
-        int revocadas = await sesiones.RevocarSesionesUsuarioAsync(
+        int revocadas;
+        try
+        {
+            revocadas = await sesiones.RevocarSesionesUsuarioAsync(
                 idUsuario,
                 idAdministrador,
                 OrigenAuditoria.AcotarEquipo(contexto.Request.Headers.UserAgent.ToString()),
                 contexto.Connection.RemoteIpAddress?.ToString(),
                 cancellationToken)
             .ConfigureAwait(false);
+        }
+        catch (Rerum.Application.Operaciones.AccesoOperacionDenegadoException)
+        {
+            return Error(StatusCodes.Status403Forbidden, "acceso_denegado", "Los permisos de la cuenta cambiaron.");
+        }
 
         return Results.Ok(new
         {

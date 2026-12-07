@@ -46,6 +46,9 @@ public sealed class MainWindowViewModel : BaseViewModel, IDisposable
 
     public event EventHandler<SesionFinalizadaEventArgs>? SesionFinalizada;
 
+    /// <summary>Almacén en memoria usado por las vistas que llaman a la API autenticada.</summary>
+    public IAlmacenSesion AlmacenSesion => _almacen;
+
     public string NombreVisible
     {
         get
@@ -75,6 +78,9 @@ public sealed class MainWindowViewModel : BaseViewModel, IDisposable
     public bool EsSoloLectura => _almacen.UsuarioActual?.SoloLectura ?? false;
 
     public bool PuedeEscribir => !EsSoloLectura;
+
+    public bool PuedeGestionarUsuarios
+        => _almacen.UsuarioActual?.Rol == "r_admin" && !EsSoloLectura;
 
     public string UrlServidorVisible => _almacen.UrlServidor?.ToString().TrimEnd('/') ?? string.Empty;
 

@@ -76,6 +76,38 @@ public sealed class ProductoRepositorio : Repositorio<Producto, string>, IProduc
             .AnyAsync(producto => producto.CodigoBarras == codigoBarras, cancellationToken)
             .ConfigureAwait(false);
     }
+
+    public async Task<bool> TieneRelacionesAsync(
+        string codigoBarras,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(codigoBarras);
+
+        return await Contexto.DetallesCompra
+                .AnyAsync(detalle => detalle.CodigoBarras == codigoBarras, cancellationToken)
+                .ConfigureAwait(false)
+            || await Contexto.DetallesMovimiento
+                .AnyAsync(detalle => detalle.CodigoBarras == codigoBarras, cancellationToken)
+                .ConfigureAwait(false)
+            || await Contexto.DetallesPrestamo
+                .AnyAsync(detalle => detalle.CodigoBarras == codigoBarras, cancellationToken)
+                .ConfigureAwait(false)
+            || await Contexto.Bajas
+                .AnyAsync(baja => baja.CodigoBarras == codigoBarras, cancellationToken)
+                .ConfigureAwait(false)
+            || await Contexto.CodigosProveedorProducto
+                .AnyAsync(codigo => codigo.CodigoBarras == codigoBarras, cancellationToken)
+                .ConfigureAwait(false)
+            || await Contexto.FechasProducto
+                .AnyAsync(fecha => fecha.CodigoBarras == codigoBarras, cancellationToken)
+                .ConfigureAwait(false)
+            || await Contexto.MedidasProducto
+                .AnyAsync(medida => medida.CodigoBarras == codigoBarras, cancellationToken)
+                .ConfigureAwait(false)
+            || await Contexto.TallasProducto
+                .AnyAsync(talla => talla.CodigoBarras == codigoBarras, cancellationToken)
+                .ConfigureAwait(false);
+    }
 }
 
 /// <summary>Repositorio de categorías de área.</summary>
