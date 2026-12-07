@@ -4,11 +4,13 @@ using Microsoft.Extensions.DependencyInjection;
 using Rerum.Application.Aprobaciones;
 using Rerum.Application.Bajas;
 using Rerum.Application.Configuration;
+using Rerum.Application.Importaciones;
 using Rerum.Application.Operaciones;
 using Rerum.Application.Prestamos;
 using Rerum.Application.Trabajadores;
 using Rerum.Application.Usuarios;
 using Rerum.Infrastructure.Archivos;
+using Rerum.Infrastructure.Importaciones;
 using Rerum.Server.Configuration;
 
 namespace Rerum.Server.Autorizacion;
@@ -41,6 +43,11 @@ public static class AutorizacionDependencyInjection
             .GetSection(BajaFisicaOptions.SectionName)
             .Get<BajaFisicaOptions>() ?? new BajaFisicaOptions());
         servicios.AddScoped<IBajasService, BajasService>();
+        servicios.AddSingleton(proveedor => proveedor.GetRequiredService<IConfiguration>()
+            .GetSection(ImportacionOptions.SectionName)
+            .Get<ImportacionOptions>() ?? new ImportacionOptions());
+        servicios.AddSingleton<ILectorInventarioExcel, LectorInventarioExcel>();
+        servicios.AddScoped<IImportacionService, ImportacionService>();
 
         return servicios;
     }
