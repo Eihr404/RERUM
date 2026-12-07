@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Rerum.Application.Aprobaciones;
+using Rerum.Application.Bajas;
 using Rerum.Application.Configuration;
 using Rerum.Application.Operaciones;
 using Rerum.Application.Prestamos;
@@ -36,6 +37,10 @@ public static class AutorizacionDependencyInjection
         });
         servicios.AddSingleton<IComprobadorArchivos, ComprobadorArchivosSistema>();
         servicios.AddScoped<IPrestamosService, PrestamosService>();
+        servicios.AddSingleton(proveedor => proveedor.GetRequiredService<IConfiguration>()
+            .GetSection(BajaFisicaOptions.SectionName)
+            .Get<BajaFisicaOptions>() ?? new BajaFisicaOptions());
+        servicios.AddScoped<IBajasService, BajasService>();
 
         return servicios;
     }

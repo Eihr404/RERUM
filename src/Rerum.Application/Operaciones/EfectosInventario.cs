@@ -8,6 +8,7 @@ namespace Rerum.Application.Operaciones;
 internal static class EfectosInventario
 {
     public const string ClaveBloqueoActivos = "INVENTARIO_ACTIVOS";
+    public const string MotivoCierrePorPerdida = "Cerrado por pérdida";
 
     public static Task BloquearActivosAsync(IUnidadDeTrabajo unidad, CancellationToken cancellationToken)
         => unidad.BloquearAprobacionAsync(ClaveBloqueoActivos, 1, cancellationToken);
@@ -61,5 +62,48 @@ internal static class EfectosInventario
                 unidad.Productos.Actualizar(producto);
             }
         }
+    }
+
+    public static async Task<Prestamo?> AplicarBajaLogicaAsync(
+        IUnidadDeTrabajo unidad,
+        Producto producto,
+        CancellationToken cancellationToken)
+    {
+        if (producto.Estado == EstadoProducto.Baja)
+        {
+            throw new ReglaNegocioException($"El producto {producto.CodigoBarras} ya está dado de baja.");
+        }
+
+        Prestamo? cerrado = null;
+        if (producto.Estado == EstadoProducto.Prestado)
+        {
+            Prestamo? abierto = await unidad.Prestamos
+                .ObtenerAbiertoPorProductoAsync(producto.CodigoBarras, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (abierto is not null)
+            {
+                if (abierto.Detalles.Count > 1)
+                {
+                    throw new ReglaNegocioException(
+                        $"El préstamo {abierto.Id} incluye otros activos y no se puede cerrar por la pérdida de "
+                        + "uno solo. Esta situación requiere una decisión de la administración.");
+                }
+
+                EstadoPrestamo finalizado = await ObtenerEstadoAsync(
+                        unidad,
+                        EstadoPrestamoCodigo.Finalizado,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                abierto.IdEstado = finalizado.Id;
+                abierto.MotivoRechazo = MotivoCierrePorPerdida;
+                unidad.Prestamos.Actualizar(abierto);
+                cerrado = abierto;
+            }
+        }
+
+        producto.DarDeBajaLogica();
+        unidad.Productos.Actualizar(producto);
+        return cerrado;
     }
 }

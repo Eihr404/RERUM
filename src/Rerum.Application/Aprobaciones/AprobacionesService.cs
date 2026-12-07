@@ -234,6 +234,16 @@ public sealed class AprobacionesService : IAprobacionesService
         if (aprobar)
         {
             entidad.Aprobar(idAprobador, fecha);
+
+            if (entidad.Tipo == TipoBaja.Logica && entidad.CodigoBarras is { } codigo)
+            {
+                await EfectosInventario.BloquearActivosAsync(_unidadDeTrabajo, cancellationToken).ConfigureAwait(false);
+                Producto producto = await _unidadDeTrabajo.Productos.ObtenerPorIdAsync(codigo, cancellationToken)
+                        .ConfigureAwait(false)
+                    ?? throw new ReglaNegocioException($"El producto {codigo} ya no existe.");
+                await EfectosInventario.AplicarBajaLogicaAsync(_unidadDeTrabajo, producto, cancellationToken)
+                    .ConfigureAwait(false);
+            }
         }
         else
         {

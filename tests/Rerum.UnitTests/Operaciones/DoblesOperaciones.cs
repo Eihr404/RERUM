@@ -79,6 +79,9 @@ internal sealed class ProductosMemoria : RepositorioMemoria<Producto, string>, I
 
     public Task<bool> ExisteAsync(string codigoBarras, CancellationToken cancellationToken = default)
         => Task.FromResult(Lista.Any(producto => producto.CodigoBarras == codigoBarras));
+
+    public Task<bool> TieneRelacionesAsync(string codigoBarras, CancellationToken cancellationToken = default)
+        => Task.FromResult(ConRelaciones.Contains(codigoBarras));
 }
 
 internal sealed class PrestamosMemoria : RepositorioMemoria<Prestamo, int>, IPrestamoRepositorio
