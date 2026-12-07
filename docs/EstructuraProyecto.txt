@@ -1,6 +1,6 @@
 RERUM/
 ├── src/
-│   ├── Rerum.Domain          entidades y reglas (stock no negativo, baja en 7 días, préstamo 17:00)
+│   ├── Rerum.Domain          entidades y reglas (stock no negativo, baja en 48 horas, préstamo 17:30)
 │   ├── Rerum.Application     casos de uso, una carpeta por módulo del alcance
 │   ├── Rerum.Infrastructure  EF Core/Npgsql, seguridad, importación Excel, respaldos
 │   ├── Rerum.Contracts       DTOs compartidos entre servidor y escritorio

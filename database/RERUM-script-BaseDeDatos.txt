@@ -38,6 +38,8 @@ drop index DETALLE_COMPRA_PK;
 
 drop table DETALLE_COMPRA;
 
+drop table DOCUMENTO_MOV;
+
 drop index ESTADO_PRESTAMO_PK;
 
 drop table ESTADO_PRESTAMO;
@@ -304,6 +306,19 @@ create  index RELATIONSHIP_14_FK on DETALLE_COMPRA (
 create  index RELATIONSHIP_21_FK on DETALLE_COMPRA (
 ID_COMPRA
 );
+
+/*==============================================================*/
+/* Table: DOCUMENTO_MOV                                         */
+/*==============================================================*/
+create table DOCUMENTO_MOV (
+   ID_DOCUMENTO         INT4                 not null,
+   ID_MOVIMIENTO        INT                  null,
+   RUTA                 TEXT                 null,
+   constraint PK_DOCUMENTO_MOV primary key (ID_DOCUMENTO)
+);
+
+comment on table DOCUMENTO_MOV is
+'En caso de ser necesario, guarda la dirección de los documentos donde firmaron los trabajadores el recibo de los productos, por ejemplo si recibe 15 guantes, se firma que se recibieron 15 guantes, etc...';
 
 /*==============================================================*/
 /* Table: ESTADO_PRESTAMO                                       */
@@ -693,6 +708,11 @@ alter table DETALLE_COMPRA
 alter table DETALLE_COMPRA
    add constraint FK_DETALLE__RELATIONS_COMPRA foreign key (ID_COMPRA)
       references COMPRA (ID_COMPRA)
+      on delete restrict on update restrict;
+
+alter table DOCUMENTO_MOV
+   add constraint FK_DOCUMENT_REFERENCE_MOVIMIEN foreign key (ID_MOVIMIENTO)
+      references MOVIMIENTO (ID_MOVIMIENTO)
       on delete restrict on update restrict;
 
 alter table FECHA

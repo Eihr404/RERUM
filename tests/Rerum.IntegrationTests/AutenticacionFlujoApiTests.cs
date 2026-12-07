@@ -1,0 +1,607 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Rerum.Application.Abstractions;
+using Rerum.Application.Configuration;
+using Rerum.Application.Seguridad;
+using Rerum.Contracts.Comun;
+using Rerum.Contracts.Usuarios;
+using Rerum.Domain.Entidades;
+using Rerum.Domain.Enums;
+using Rerum.Infrastructure.Autenticacion;
+using Rerum.Server.Autenticacion;
+using Rerum.Server.Endpoints;
+
+namespace Rerum.IntegrationTests;
+
+public sealed class AutenticacionFlujoApiTests
+{
+    private const string PasswordBase = "ClaveSegura2026!";
+    private static readonly JsonSerializerOptions OpcionesJson = new(JsonSerializerDefaults.Web);
+
+    [Fact]
+    public async Task FlujoCompletoLoginMeLogoutYSegundaSesion()
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        entorno.SembrarUsuario("admin.prueba", RolUsuario.Admin, PasswordBase);
+
+        // 1. Login correcto devuelve 200 y token utilizable.
+        LoginResponse? login = await entorno.LoginOkAsync("admin.prueba", PasswordBase);
+        Assert.NotNull(login);
+        Assert.False(login.DebeCambiarPassword);
+        Assert.Equal("admin.prueba", login.Usuario.Usuario);
+
+        // 2. Segunda sesión simultánea devuelve 409 sesion_activa y no cierra la primera.
+        (HttpStatusCode estadoSegunda, RespuestaError? errorSegunda) =
+            await entorno.PostErrorAsync("/auth/login", new LoginRequest
+            {
+                Usuario = "admin.prueba",
+                Password = PasswordBase
+            });
+        Assert.Equal(HttpStatusCode.Conflict, estadoSegunda);
+        Assert.Equal("sesion_activa", errorSegunda?.Codigo);
+
+        // 3. La primera sesión sigue funcionando en /auth/me.
+        using HttpResponseMessage meRespuesta = await entorno.EnviarConTokenAsync(
+            HttpMethod.Get,
+            "/auth/me",
+            login.Token);
+        Assert.Equal(HttpStatusCode.OK, meRespuesta.StatusCode);
+
+        // 4. Logout cierra la sesión (204) e invalida el token (401).
+        using HttpResponseMessage logoutRespuesta = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post,
+            "/auth/logout",
+            login.Token);
+        Assert.Equal(HttpStatusCode.NoContent, logoutRespuesta.StatusCode);
+
+        using HttpResponseMessage mePostLogout = await entorno.EnviarConTokenAsync(
+            HttpMethod.Get,
+            "/auth/me",
+            login.Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, mePostLogout.StatusCode);
+
+        // 5. Tras cerrar sesión, un nuevo login vuelve a funcionar.
+        LoginResponse? relogin = await entorno.LoginOkAsync("admin.prueba", PasswordBase);
+        Assert.NotNull(relogin);
+        Assert.NotEqual(login.Token, relogin.Token);
+    }
+
+    [Fact]
+    public async Task CredencialesInvalidasUsuarioInexistenteYCuentaInactivaCompartenRespuestaGenerica()
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        entorno.SembrarUsuario("activo", RolUsuario.Asistente, PasswordBase, activo: true);
+        entorno.SembrarUsuario("inactivo", RolUsuario.Asistente, PasswordBase, activo: false);
+
+        (HttpStatusCode e1, RespuestaError? err1) = await entorno.PostErrorAsync("/auth/login", new LoginRequest
+        {
+            Usuario = "activo",
+            Password = "ClaveIncorrecta2026!"
+        });
+        (HttpStatusCode e2, RespuestaError? err2) = await entorno.PostErrorAsync("/auth/login", new LoginRequest
+        {
+            Usuario = "no.existe",
+            Password = PasswordBase
+        });
+        (HttpStatusCode e3, RespuestaError? err3) = await entorno.PostErrorAsync("/auth/login", new LoginRequest
+        {
+            Usuario = "inactivo",
+            Password = PasswordBase
+        });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, e1);
+        Assert.Equal(HttpStatusCode.Unauthorized, e2);
+        Assert.Equal(HttpStatusCode.Unauthorized, e3);
+        Assert.Equal("credenciales_invalidas", err1?.Codigo);
+        Assert.Equal(err1?.Codigo, err2?.Codigo);
+        Assert.Equal(err1?.Mensaje, err2?.Mensaje);
+        Assert.Equal(err1?.Codigo, err3?.Codigo);
+        Assert.Equal(err1?.Mensaje, err3?.Mensaje);
+    }
+
+    [Fact]
+    public async Task FuerzaBrutaBloqueaTemporalmenteYDesbloqueaAlVencerElPlazo()
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync(
+            new AuthOptions { MaxIntentosFallidos = 3, MinutosBloqueo = 15 });
+        entorno.SembrarUsuario("asistente.prueba", RolUsuario.Asistente, PasswordBase);
+
+        for (int i = 0; i < 3; i++)
+        {
+            (HttpStatusCode estadoFallo, _) = await entorno.PostErrorAsync("/auth/login", new LoginRequest
+            {
+                Usuario = "asistente.prueba",
+                Password = "Incorrecta!"
+            });
+            Assert.Equal(HttpStatusCode.Unauthorized, estadoFallo);
+        }
+
+        (HttpStatusCode estadoBloqueado, RespuestaError? errorBloqueado) = await entorno.PostErrorAsync(
+            "/auth/login",
+            new LoginRequest
+            {
+                Usuario = "asistente.prueba",
+                Password = PasswordBase
+            });
+        Assert.Equal(HttpStatusCode.Locked, estadoBloqueado);
+        Assert.Equal("cuenta_bloqueada", errorBloqueado?.Codigo);
+
+        // Avanzar 16 minutos permite iniciar sesión nuevamente.
+        entorno.Reloj.Avanzar(TimeSpan.FromMinutes(16));
+        LoginResponse? login = await entorno.LoginOkAsync("asistente.prueba", PasswordBase);
+        Assert.NotNull(login);
+    }
+
+    [Fact]
+    public async Task ExpiracionPorInactividadYAbsolutaInvalidanTokenYPermitenNuevoLogin()
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync(
+            new AuthOptions { TokenHoras = 8, InactividadMinutos = 30 });
+        entorno.SembrarUsuario("admin.prueba", RolUsuario.Admin, PasswordBase);
+
+        LoginResponse? login1 = await entorno.LoginOkAsync("admin.prueba", PasswordBase);
+        Assert.NotNull(login1);
+
+        // Expiración por inactividad (31 min).
+        entorno.Reloj.Avanzar(TimeSpan.FromMinutes(31));
+        using HttpResponseMessage meInactivo = await entorno.EnviarConTokenAsync(
+            HttpMethod.Get,
+            "/auth/me",
+            login1.Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, meInactivo.StatusCode);
+
+        // Nuevo login cierra la sesión vencida y emite nuevo token.
+        LoginResponse? login2 = await entorno.LoginOkAsync("admin.prueba", PasswordBase);
+        Assert.NotNull(login2);
+
+        // Mantener actividad cada 20 min hasta superar 8 horas absolutas.
+        for (int i = 0; i < 24; i++)
+        {
+            entorno.Reloj.Avanzar(TimeSpan.FromMinutes(20));
+            using HttpResponseMessage ping = await entorno.EnviarConTokenAsync(
+                HttpMethod.Get,
+                "/auth/me",
+                login2.Token);
+
+            if (i < 23)
+            {
+                Assert.Equal(HttpStatusCode.OK, ping.StatusCode);
+            }
+            else
+            {
+                Assert.Equal(HttpStatusCode.Unauthorized, ping.StatusCode);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task RevocacionSoloAdminYInvalidacionInmediataDelToken()
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        Usuario admin = entorno.SembrarUsuario("admin.jefe", RolUsuario.Admin, PasswordBase);
+        Usuario asistente = entorno.SembrarUsuario("asistente.op", RolUsuario.Asistente, PasswordBase);
+
+        LoginResponse? loginAdmin = await entorno.LoginOkAsync(admin.Username, PasswordBase);
+        LoginResponse? loginAsistente = await entorno.LoginOkAsync(asistente.Username, PasswordBase);
+        Assert.NotNull(loginAdmin);
+        Assert.NotNull(loginAsistente);
+
+        // El asistente no puede revocar sesiones (403 Forbidden).
+        using HttpResponseMessage revocarAsistente = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post,
+            $"/auth/usuarios/{admin.Id}/revocar",
+            loginAsistente.Token);
+        Assert.Equal(HttpStatusCode.Forbidden, revocarAsistente.StatusCode);
+
+        // El administrador revoca la sesión del asistente (200 OK).
+        using HttpResponseMessage revocarAdmin = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post,
+            $"/auth/usuarios/{asistente.Id}/revocar",
+            loginAdmin.Token);
+        Assert.Equal(HttpStatusCode.OK, revocarAdmin.StatusCode);
+
+        using JsonDocument doc = JsonDocument.Parse(await revocarAdmin.Content.ReadAsStringAsync());
+        Assert.Equal(1, doc.RootElement.GetProperty("sesionesRevocadas").GetInt32());
+
+        // El token revocado ya no es válido.
+        using HttpResponseMessage meRevocado = await entorno.EnviarConTokenAsync(
+            HttpMethod.Get,
+            "/auth/me",
+            loginAsistente.Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, meRevocado.StatusCode);
+    }
+
+    [Fact]
+    public async Task CambioObligatorioDePasswordDesbloqueaElAccesoALaApi()
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        entorno.SembrarUsuario("temporal", RolUsuario.Asistente, PasswordBase, debeCambiarPassword: true);
+
+        LoginResponse? login = await entorno.LoginOkAsync("temporal", PasswordBase);
+        Assert.NotNull(login);
+        Assert.True(login.DebeCambiarPassword);
+
+        // Ruta general bloqueada mientras DebeCambiarPassword == true.
+        using HttpResponseMessage bloqueado = await entorno.EnviarConTokenAsync(
+            HttpMethod.Get,
+            "/api/protegido",
+            login.Token);
+        Assert.Equal(HttpStatusCode.Forbidden, bloqueado.StatusCode);
+        RespuestaError? errBloqueo = await bloqueado.Content.ReadFromJsonAsync<RespuestaError>(OpcionesJson);
+        Assert.Equal("cambio_password_requerido", errBloqueo?.Codigo);
+
+        // Rechaza reutilización y clave débil con 400.
+        using HttpResponseMessage reutilizada = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post,
+            "/auth/change-password",
+            login.Token,
+            new CambiarPasswordRequest
+            {
+                PasswordActual = PasswordBase,
+                PasswordNueva = PasswordBase
+            });
+        Assert.Equal(HttpStatusCode.BadRequest, reutilizada.StatusCode);
+
+        // Cambio válido devuelve 204 y habilita rutas protegidas.
+        const string nuevaPassword = "NuevaClaveSegura2026!";
+        using HttpResponseMessage cambioOk = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post,
+            "/auth/change-password",
+            login.Token,
+            new CambiarPasswordRequest
+            {
+                PasswordActual = PasswordBase,
+                PasswordNueva = nuevaPassword
+            });
+        Assert.Equal(HttpStatusCode.NoContent, cambioOk.StatusCode);
+
+        using HttpResponseMessage permitido = await entorno.EnviarConTokenAsync(
+            HttpMethod.Get,
+            "/api/protegido",
+            login.Token);
+        Assert.Equal(HttpStatusCode.OK, permitido.StatusCode);
+    }
+
+    private sealed class EntornoAuthApi : IAsyncDisposable
+    {
+        private readonly WebApplication _app;
+        private readonly HttpClient _cliente;
+        private readonly UnidadDeTrabajoEnMemoria _unidad;
+        private readonly IServicioPassword _passwords;
+        private int _siguienteUsuarioId = 1;
+
+        private EntornoAuthApi(
+            WebApplication app,
+            HttpClient cliente,
+            UnidadDeTrabajoEnMemoria unidad,
+            RelojControlado reloj,
+            IServicioPassword passwords)
+        {
+            _app = app;
+            _cliente = cliente;
+            _unidad = unidad;
+            Reloj = reloj;
+            _passwords = passwords;
+        }
+
+        public RelojControlado Reloj { get; }
+
+        public static async Task<EntornoAuthApi> CrearAsync(AuthOptions? opciones = null)
+        {
+            AuthOptions authOpciones = opciones ?? new AuthOptions();
+            RelojControlado reloj = new(new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.Zero));
+            UnidadDeTrabajoEnMemoria unidad = new();
+
+            WebApplicationBuilder builder = WebApplication.CreateBuilder(
+                ["--urls=http://127.0.0.1:0"]);
+            builder.Services.AddProblemDetails();
+            builder.Services.AgregarAutenticacion(authOpciones);
+            builder.Services.AddSingleton<TimeProvider>(reloj);
+            builder.Services.AddSingleton<IUnidadDeTrabajo>(unidad);
+            builder.Services.AgregarAutenticacionWeb();
+
+            WebApplication app = builder.Build();
+            app.UseAuthentication();
+            MiddlewarePasswordObligatoria.UsarPasswordObligatoria(app);
+            app.UseAuthorization();
+            app.MapAutenticacionEndpoints();
+            app.MapGet("/api/protegido", static () => Results.Ok(new { ok = true }))
+                .RequireAuthorization();
+
+            await app.StartAsync();
+            HttpClient cliente = new() { BaseAddress = new Uri(app.Urls.Single()) };
+            IServicioPassword passwords = app.Services.GetRequiredService<IServicioPassword>();
+
+            return new EntornoAuthApi(app, cliente, unidad, reloj, passwords);
+        }
+
+        public Usuario SembrarUsuario(
+            string username,
+            RolUsuario rol,
+            string password,
+            bool activo = true,
+            bool debeCambiarPassword = false)
+        {
+            int id = _siguienteUsuarioId++;
+            Usuario usuario = new()
+            {
+                Id = id,
+                Cedula = $"01020304{id:00}",
+                Nombres = $"Usuario {username}",
+                Telefono = "0999999999",
+                Cargo = rol == RolUsuario.Admin ? "Administrador" : "Asistente",
+                Rol = rol,
+                Username = username,
+                PasswordHash = _passwords.Generar(password),
+                Activo = activo,
+                DebeCambiarPassword = debeCambiarPassword
+            };
+            _unidad.Usuarios.Sembrar(usuario);
+            return usuario;
+        }
+
+        public async Task<LoginResponse?> LoginOkAsync(string usuario, string password)
+        {
+            using HttpResponseMessage respuesta = await _cliente.PostAsJsonAsync(
+                "/auth/login",
+                new LoginRequest { Usuario = usuario, Password = password },
+                OpcionesJson);
+            Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+            return await respuesta.Content.ReadFromJsonAsync<LoginResponse>(OpcionesJson);
+        }
+
+        public async Task<(HttpStatusCode Estado, RespuestaError? Error)> PostErrorAsync<T>(
+            string ruta,
+            T cuerpo)
+        {
+            using HttpResponseMessage respuesta = await _cliente.PostAsJsonAsync(ruta, cuerpo, OpcionesJson);
+            RespuestaError? error = await respuesta.Content.ReadFromJsonAsync<RespuestaError>(OpcionesJson);
+            return (respuesta.StatusCode, error);
+        }
+
+        public async Task<HttpResponseMessage> EnviarConTokenAsync(
+            HttpMethod metodo,
+            string ruta,
+            string token,
+            object? cuerpo = null)
+        {
+            using HttpRequestMessage peticion = new(metodo, ruta);
+            peticion.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            if (cuerpo is not null)
+            {
+                peticion.Content = JsonContent.Create(cuerpo, options: OpcionesJson);
+            }
+
+            return await _cliente.SendAsync(peticion).ConfigureAwait(false);
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            _cliente.Dispose();
+            await _app.StopAsync();
+            await _app.DisposeAsync();
+        }
+    }
+
+    private sealed class RelojControlado(DateTimeOffset inicial) : TimeProvider
+    {
+        private DateTimeOffset _ahora = inicial;
+
+        public void Avanzar(TimeSpan incremento) => _ahora = _ahora.Add(incremento);
+
+        public override DateTimeOffset GetUtcNow() => _ahora;
+    }
+
+    private sealed class UnidadDeTrabajoEnMemoria : IUnidadDeTrabajo
+    {
+        public UnidadDeTrabajoEnMemoria()
+        {
+            Sesiones = new SesionesMemoria(Usuarios);
+        }
+
+        public UsuariosMemoria Usuarios { get; } = new();
+
+        public SesionesMemoria Sesiones { get; }
+
+        public AuditoriaMemoria Auditoria { get; } = new();
+
+        IUsuarioRepositorio IUnidadDeTrabajo.Usuarios => Usuarios;
+
+        ISesionRepositorio IUnidadDeTrabajo.Sesiones => Sesiones;
+
+        IAuditoriaRepositorio IUnidadDeTrabajo.Auditoria => Auditoria;
+
+        public IConfiguracionRepositorio Configuracion => throw new NotSupportedException();
+
+        public IProductoRepositorio Productos => throw new NotSupportedException();
+
+        public ICategoriaAreaRepositorio CategoriasArea => throw new NotSupportedException();
+
+        public IProveedorRepositorio Proveedores => throw new NotSupportedException();
+
+        public ITrabajadorRepositorio Trabajadores => throw new NotSupportedException();
+
+        public ICompraRepositorio Compras => throw new NotSupportedException();
+
+        public IMovimientoRepositorio Movimientos => throw new NotSupportedException();
+
+        public IPrestamoRepositorio Prestamos => throw new NotSupportedException();
+
+        public IBajaRepositorio Bajas => throw new NotSupportedException();
+
+        public IDocumentoRepositorio Documentos => throw new NotSupportedException();
+
+        public IRespaldoRepositorio Respaldos => throw new NotSupportedException();
+
+        public IImportacionRepositorio Importaciones => throw new NotSupportedException();
+
+        public IMedidaRepositorio Medidas => throw new NotSupportedException();
+
+        public ITallaRepositorio Tallas => throw new NotSupportedException();
+
+        public IEstadoPrestamoRepositorio EstadosPrestamo => throw new NotSupportedException();
+
+        public IAreaProveedorRepositorio AreasProveedor => throw new NotSupportedException();
+
+        public IAreaTrabajoRepositorio AreasTrabajo => throw new NotSupportedException();
+
+        public Task<int> GuardarCambiosAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult(0);
+
+        public Task IniciarTransaccionAsync(CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
+        public Task ConfirmarTransaccionAsync(CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
+        public Task RevertirTransaccionAsync(CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    private sealed class UsuariosMemoria : IUsuarioRepositorio
+    {
+        private readonly List<Usuario> _elementos = [];
+
+        public void Sembrar(Usuario usuario) => _elementos.Add(usuario);
+
+        public Task<Usuario?> ObtenerPorIdAsync(int id, CancellationToken cancellationToken = default)
+            => Task.FromResult(_elementos.FirstOrDefault(u => u.Id == id));
+
+        public Task<IReadOnlyList<Usuario>> ListarAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<Usuario>>(_elementos);
+
+        public Task AgregarAsync(Usuario entidad, CancellationToken cancellationToken = default)
+        {
+            _elementos.Add(entidad);
+            return Task.CompletedTask;
+        }
+
+        public void Actualizar(Usuario entidad)
+        {
+        }
+
+        public void Eliminar(Usuario entidad) => _elementos.Remove(entidad);
+
+        public IQueryable<Usuario> Consultar() => _elementos.AsQueryable();
+
+        public Task<Usuario?> ObtenerPorNombreUsuarioAsync(
+            string nombreUsuario,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(_elementos.FirstOrDefault(u => u.Username == nombreUsuario));
+
+        public Task<bool> ExisteNombreUsuarioAsync(
+            string nombreUsuario,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(_elementos.Any(u => u.Username == nombreUsuario));
+
+        public Task<Usuario?> ObtenerPresidenteAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult(_elementos.FirstOrDefault(u => u.EsPresidente));
+    }
+
+    private sealed class SesionesMemoria(UsuariosMemoria usuarios) : ISesionRepositorio
+    {
+        private readonly List<SesionUsuario> _elementos = [];
+
+        public Task<SesionUsuario?> ObtenerPorIdAsync(Guid id, CancellationToken cancellationToken = default)
+            => Task.FromResult(_elementos.FirstOrDefault(s => s.Id == id));
+
+        public Task<IReadOnlyList<SesionUsuario>> ListarAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<SesionUsuario>>(_elementos);
+
+        public Task AgregarAsync(SesionUsuario entidad, CancellationToken cancellationToken = default)
+        {
+            if (entidad.Id == Guid.Empty)
+            {
+                entidad.Id = Guid.NewGuid();
+            }
+
+            _elementos.Add(entidad);
+            return Task.CompletedTask;
+        }
+
+        public void Actualizar(SesionUsuario entidad)
+        {
+        }
+
+        public void Eliminar(SesionUsuario entidad) => _elementos.Remove(entidad);
+
+        public IQueryable<SesionUsuario> Consultar() => _elementos.AsQueryable();
+
+        public Task<SesionUsuario?> ObtenerActivaPorUsuarioAsync(
+            int idUsuario,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(_elementos.FirstOrDefault(
+                s => s.IdUsuario == idUsuario && s.Estado == EstadoSesion.Activa));
+
+        public async Task<SesionUsuario?> ObtenerPorTokenHashAsync(
+            string tokenHash,
+            CancellationToken cancellationToken = default)
+        {
+            SesionUsuario? sesion = _elementos.FirstOrDefault(s => s.TokenHash == tokenHash);
+            if (sesion is not null && sesion.Usuario is null)
+            {
+                sesion.Usuario = await usuarios
+                    .ObtenerPorIdAsync(sesion.IdUsuario, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            return sesion;
+        }
+
+        public Task<int> RevocarActivasAsync(
+            int idUsuario,
+            DateTimeOffset fecha,
+            CancellationToken cancellationToken = default)
+        {
+            List<SesionUsuario> activas = _elementos
+                .Where(s => s.IdUsuario == idUsuario && s.Estado == EstadoSesion.Activa)
+                .ToList();
+
+            foreach (SesionUsuario sesion in activas)
+            {
+                sesion.Cerrar(fecha, revocada: true);
+            }
+
+            return Task.FromResult(activas.Count);
+        }
+    }
+
+    private sealed class AuditoriaMemoria : IAuditoriaRepositorio
+    {
+        private readonly List<Auditoria> _elementos = [];
+
+        public Task<Auditoria?> ObtenerPorIdAsync(long id, CancellationToken cancellationToken = default)
+            => Task.FromResult(_elementos.FirstOrDefault(a => a.Id == id));
+
+        public Task<IReadOnlyList<Auditoria>> ListarAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<Auditoria>>(_elementos);
+
+        public Task AgregarAsync(Auditoria entidad, CancellationToken cancellationToken = default)
+        {
+            _elementos.Add(entidad);
+            return Task.CompletedTask;
+        }
+
+        public void Actualizar(Auditoria entidad)
+        {
+        }
+
+        public void Eliminar(Auditoria entidad) => _elementos.Remove(entidad);
+
+        public IQueryable<Auditoria> Consultar() => _elementos.AsQueryable();
+
+        public Task<IReadOnlyList<Auditoria>> ListarPorEntidadAsync(
+            string entidad,
+            string idEntidad,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<Auditoria>>(
+                _elementos.Where(a => a.Entidad == entidad && a.IdEntidad == idEntidad).ToList());
+    }
+}
