@@ -36,6 +36,14 @@
                     HorizontalAlignment="Right"
                     VerticalAlignment="Center"
                     DockPanel.Dock="Right">
+          <Button Content="Usuarios"
+                  Click="OnAbrirUsuariosClick"
+                  Visibility="{Binding PuedeGestionarUsuarios, Converter={StaticResource BoolAVisibilidad}}"
+                  Style="{StaticResource BotonSecundario}"
+                  MinHeight="40"
+                  Padding="14,6"
+                  Margin="0,0,12,0"
+                  AutomationProperties.Name="Gestionar usuarios y permisos" />
           <TextBlock Text="{Binding NombreVisible}"
                      FontFamily="Segoe UI"
                      FontSize="16"

@@ -144,6 +144,8 @@ internal sealed class AuditoriaRepositorioFalso : IAuditoriaRepositorio
 
 internal sealed class UnidadDeTrabajoFalsa : IUnidadDeTrabajo
 {
+    public int BloqueosGestionUsuarios { get; private set; }
+
     public UsuarioRepositorioFalso Usuarios { get; } = new();
 
     public SesionRepositorioFalso Sesiones { get; } = new();
@@ -201,6 +203,12 @@ internal sealed class UnidadDeTrabajoFalsa : IUnidadDeTrabajo
         int idSolicitud,
         CancellationToken cancellationToken = default)
         => Task.CompletedTask;
+
+    public Task BloquearGestionUsuariosAsync(CancellationToken cancellationToken = default)
+    {
+        BloqueosGestionUsuarios++;
+        return Task.CompletedTask;
+    }
 
     public Task ConfirmarTransaccionAsync(CancellationToken cancellationToken = default)
         => Task.CompletedTask;

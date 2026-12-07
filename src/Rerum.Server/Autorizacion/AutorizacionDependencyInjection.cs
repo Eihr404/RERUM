@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Rerum.Application.Aprobaciones;
+using Rerum.Application.Usuarios;
 
 namespace Rerum.Server.Autorizacion;
 
@@ -13,6 +14,7 @@ public static class AutorizacionDependencyInjection
 
         servicios.AddAuthorization(PoliticasRerum.Configurar);
         servicios.AddScoped<IAprobacionesService, AprobacionesService>();
+        servicios.AddScoped<IUsuariosAdministracionService, UsuariosAdministracionService>();
 
         return servicios;
     }

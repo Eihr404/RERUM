@@ -220,6 +220,9 @@ public sealed class AprobacionesServiceTests
             return Task.CompletedTask;
         }
 
+        public Task BloquearGestionUsuariosAsync(CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
         public Task ConfirmarTransaccionAsync(CancellationToken cancellationToken = default)
         {
             Confirmaciones++;

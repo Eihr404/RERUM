@@ -62,6 +62,12 @@ public sealed class AutenticacionApiTests
             ruta: "/aprobaciones/pendientes");
     }
 
+    [Fact]
+    public async Task UsuariosSinTokenDevuelveNoAutenticado()
+    {
+        await VerificarRechazoAsync(agregarToken: false, ruta: "/usuarios");
+    }
+
     [PruebaPostgresFact]
     public async Task FlujoAutenticacionCompletoContraPostgreSqlReal()
     {

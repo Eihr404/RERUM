@@ -56,6 +56,9 @@ public interface IUnidadDeTrabajo : IAsyncDisposable
         int idSolicitud,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Serializa cambios de cuentas que comparten reglas globales.</summary>
+    Task BloquearGestionUsuariosAsync(CancellationToken cancellationToken = default);
+
     Task ConfirmarTransaccionAsync(CancellationToken cancellationToken = default);
 
     Task RevertirTransaccionAsync(CancellationToken cancellationToken = default);

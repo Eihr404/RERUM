@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Threading;
 using Rerum.Desktop.Modules.Autenticacion.ViewModels;
+using Rerum.Desktop.Modules.Usuarios.Views;
 using Rerum.Desktop.Services;
 
 namespace Rerum.Desktop;
@@ -48,6 +49,17 @@ public partial class MainWindow : Window
     }
 
     public SesionFinalizadaEventArgs? MotivoSalida { get; private set; }
+
+    private void OnAbrirUsuariosClick(object sender, RoutedEventArgs e)
+    {
+        if (_almacenSesion.UsuarioActual is not { Rol: "r_admin", SoloLectura: false })
+        {
+            return;
+        }
+
+        UsuariosView ventanaUsuarios = new(_almacenSesion) { Owner = this };
+        ventanaUsuarios.ShowDialog();
+    }
 
     private void OnTemporizadorTick(object? sender, EventArgs e)
     {

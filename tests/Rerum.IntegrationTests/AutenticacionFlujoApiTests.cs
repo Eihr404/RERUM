@@ -128,6 +128,93 @@ public sealed class AutenticacionFlujoApiTests
     }
 
     [Fact]
+    public async Task AsistenteNoPuedeConsultarNiModificarUsuarios()
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        entorno.SembrarUsuario("asistente", RolUsuario.Asistente, PasswordBase);
+        LoginResponse? login = await entorno.LoginOkAsync("asistente", PasswordBase);
+        Assert.NotNull(login);
+
+        using HttpResponseMessage lista = await entorno.EnviarConTokenAsync(
+            HttpMethod.Get, "/usuarios", login.Token);
+        using HttpResponseMessage alta = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post,
+            "/usuarios",
+            login.Token,
+            new CrearUsuarioRequest
+            {
+                Cedula = "0102030499",
+                Nombres = "Cuenta no autorizada",
+                Rol = "r_asistente",
+                Usuario = "no.autorizada",
+                PasswordTemporal = PasswordBase
+            });
+
+        Assert.Equal(HttpStatusCode.Forbidden, lista.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, alta.StatusCode);
+    }
+
+    [Fact]
+    public async Task AdministradorPuedeCrearFiltrarEditarYRestablecerCuenta()
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        entorno.SembrarUsuario("admin", RolUsuario.Admin, PasswordBase, esPresidente: true);
+        LoginResponse? login = await entorno.LoginOkAsync("admin", PasswordBase);
+        Assert.NotNull(login);
+
+        using HttpResponseMessage alta = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post,
+            "/usuarios",
+            login.Token,
+            new CrearUsuarioRequest
+            {
+                Cedula = "0102030499",
+                Nombres = "María Ayala",
+                Telefono = "0991234567",
+                Cargo = "Asistente",
+                Rol = "r_asistente",
+                Usuario = "maria.ayala",
+                PasswordTemporal = "ClaveTemporal2026!"
+            });
+        UsuarioDto? creada = await alta.Content.ReadFromJsonAsync<UsuarioDto>(OpcionesJson);
+        Assert.Equal(HttpStatusCode.Created, alta.StatusCode);
+        Assert.NotNull(creada);
+        Assert.DoesNotContain("ClaveTemporal2026!", await alta.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        using HttpResponseMessage lista = await entorno.EnviarConTokenAsync(
+            HttpMethod.Get,
+            "/usuarios?nombre=Mar%C3%ADa&rol=r_asistente&activo=true",
+            login.Token);
+        UsuarioDto[]? resultado = await lista.Content.ReadFromJsonAsync<UsuarioDto[]>(OpcionesJson);
+        Assert.Equal(HttpStatusCode.OK, lista.StatusCode);
+        Assert.Single(resultado!);
+        Assert.Equal("maria.ayala", resultado![0].Usuario);
+
+        using HttpResponseMessage edicion = await entorno.EnviarConTokenAsync(
+            HttpMethod.Put,
+            $"/usuarios/{creada.Id}",
+            login.Token,
+            new ActualizarUsuarioRequest
+            {
+                Nombres = "María Ayala",
+                Telefono = "0991234567",
+                Cargo = "Asistente",
+                Activo = true,
+                SoloLectura = true
+            });
+        UsuarioDto? actualizada = await edicion.Content.ReadFromJsonAsync<UsuarioDto>(OpcionesJson);
+        Assert.Equal(HttpStatusCode.OK, edicion.StatusCode);
+        Assert.True(actualizada?.SoloLectura);
+
+        using HttpResponseMessage reset = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post,
+            $"/usuarios/{creada.Id}/restablecer-password",
+            login.Token,
+            new RestablecerPasswordUsuarioRequest { PasswordTemporal = "OtraClaveTemporal2026!" });
+        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
+    }
+
+    [Fact]
     public async Task RechazoDeAprobacionExigeMotivo()
     {
         await using var entorno = await EntornoAuthApi.CrearAsync();
@@ -413,6 +500,7 @@ public sealed class AutenticacionFlujoApiTests
             app.UseAuthorization();
             app.MapAutenticacionEndpoints();
             app.MapAprobacionesEndpoints();
+            app.MapUsuariosEndpoints();
             app.MapGet("/api/protegido", static () => Results.Ok(new { ok = true }))
                 .RequireAuthorization();
             app.MapPost("/api/protegido", static () => Results.Ok(new { ok = true }))
@@ -575,6 +663,9 @@ public sealed class AutenticacionFlujoApiTests
             CancellationToken cancellationToken = default)
             => Task.CompletedTask;
 
+        public Task BloquearGestionUsuariosAsync(CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
         public Task ConfirmarTransaccionAsync(CancellationToken cancellationToken = default)
             => Task.CompletedTask;
 
@@ -598,6 +689,11 @@ public sealed class AutenticacionFlujoApiTests
 
         public Task AgregarAsync(Usuario entidad, CancellationToken cancellationToken = default)
         {
+            if (entidad.Id <= 0)
+            {
+                entidad.Id = _elementos.Select(usuario => usuario.Id).DefaultIfEmpty().Max() + 1;
+            }
+
             _elementos.Add(entidad);
             return Task.CompletedTask;
         }

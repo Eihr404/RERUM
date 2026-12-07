@@ -21,9 +21,9 @@
 | Persistencia | Mapeada y probada | Migración EF Core equivalente al esquema, repositorios, unidad de trabajo y auditoría automática. |
 | API | Configuración base lista | Logging JSON, `ProblemDetails`, health check y carpetas; los módulos empiezan en el Paso 1. |
 | Cliente WPF | Autenticación y sesión implementadas | Login, cambio obligatorio y gestión de sesión en `Rerum.Desktop` (Pasos 1.3.7 y 1.3.8). |
-| Pruebas | Dominio, persistencia, autenticación, autorización y WPF cubiertos | 143 pruebas unitarias y 35 de integración (26 aprobadas; 9 omitidas si falta `RERUM_TEST_CONNECTION`). |
-| Módulos funcionales | Pendientes | Secuencia 2.1 a 2.11 del plan. |
-| Push / PR | No realizado | Solo hay commits locales; no se publica hasta cerrar un módulo completo. |
+| Pruebas | Dominio, persistencia, autenticación, autorización, usuarios y WPF cubiertos | 156 pruebas unitarias aprobadas y 40 de integración (29 aprobadas; 11 omitidas si falta `RERUM_TEST_CONNECTION`). |
+| Módulos funcionales | Paso 2.1 implementado | Validación PostgreSQL de auditoría y concurrencia pendiente; siguiente actividad Persona B: trabajadores dentro del Paso 2.2. |
+| Push / PR | Paso 1.4 publicado | `feature/autorizacion-aprobaciones` está publicado; 2.1 sigue sin commit ni PR en `feature/usuarios-permisos`. `origin/develop` diverge de la rama de integración local. |
 
 ---
 
@@ -279,6 +279,16 @@ Falta por hacer el paso X sobre ...
 - **Commit:** `c046670` — `feat(authz): implementar autorización y aprobaciones`.
 - **Falta por hacer el paso 1.5 sobre auditoría y manejo uniforme de errores.**
 
+#### 2026-12-06 — Paso 2.1: usuarios y permisos
+
+- **Paso:** 2.1 — administración de cuentas `r_admin` y `r_asistente`.
+- **Qué se hizo:** se añadieron los casos de uso para listar con filtros por nombre, rol y estado; crear; consultar por ID; editar datos; activar/desactivar; asignar la cuenta presidencial; aplicar o quitar `SOLO_LECTURA` a asistentes y restablecer contraseña. La API expone `/usuarios` bajo la política de Administrador con escritura. Se valida la unicidad de cédula y username, el rol permitido, el último Administrador activo y que la designación presidencial permanezca en una sola cuenta activa. Las mutaciones usan una transacción y un bloqueo asesor global `pg_advisory_xact_lock`; se refrescan las cuentas ya cargadas por autenticación antes de evaluar reglas concurrentes. Al mover el presidente se libera primero la marca anterior y luego se asigna la nueva dentro de la misma transacción, para respetar el índice único parcial existente. Desactivar o restablecer contraseña revoca sesiones activas. La auditoría automática registra el cambio de cuenta, enmascara el hash y participa en la transacción. No se alteró el esquema ni se ejecutaron migraciones.
+- **WPF:** se añadió `UsuariosView`, accesible solo a Administradores con escritura, con filtros, alta y edición modal, confirmación al activar/desactivar, modo solo lectura y restablecimiento con contraseña temporal. El cliente envía el token de sesión y no recibe de vuelta la contraseña temporal. Se reutiliza el nombre del usuario que ya se incluye en la sesión desde el Paso 1.3.7.
+- **Pruebas:** `dotnet build Rerum.sln` correcto (0 advertencias, 0 errores); `dotnet test Rerum.sln` aprobó 156 pruebas unitarias y 29 de integración; 11 pruebas PostgreSQL se omitieron por no configurar `RERUM_TEST_CONNECTION`. Las nuevas pruebas PostgreSQL verifican auditoría/hash y que dos desactivaciones concurrentes no puedan desactivar ambos Administradores, pero no se ejecutaron. `dotnet format Rerum.sln --verify-no-changes` y `git diff --check` pasan. WPF compiló, sin prueba interactiva contra una API.
+- **Decisiones y límites:** el restablecimiento requiere que el Administrador ingrese una contraseña temporal; se guarda únicamente su hash y se fuerza el cambio al iniciar sesión. Los endpoints no permiten cambiar el rol de una cuenta existente. La transferencia presidencial puede elegir automáticamente al primer Administrador activo al desactivar al presidente actual.
+- **Commit:** pendiente de autorización; rama actual `feature/usuarios-permisos`.
+- **Falta por hacer el paso 2.2 sobre catálogos, áreas y gestión de trabajadores.**
+
 ---
 
 #### 2026-12-06 — Paso 1.2.1: consolidación técnica y documental
@@ -313,14 +323,14 @@ Falta por hacer el paso X sobre ...
 | 16 | 1.3.10 | Cierre de autenticación. | Completado, revisión aprobada con observaciones. |
 | 17 | 1.4 | Autorización y aprobaciones. | Implementado en `feature/autorizacion-aprobaciones`; validación PostgreSQL concurrente pendiente de conexión autorizada. |
 | 18 | 1.5 | Auditoría y manejo de errores. | Pendiente. |
-| 19 | 2.1 | Usuarios. | Pendiente. |
-| 20 | 2.2 | Préstamos y devoluciones. | Pendiente. |
+| 19 | 2.1 | Usuarios. | Implementado en `feature/usuarios-permisos`; falta ejecutar 2 pruebas PostgreSQL con conexión autorizada y registrar commit. |
+| 20 | 2.2 | Catálogos, áreas y trabajadores. | Siguiente: Persona A lidera catálogos/áreas; Persona B gestiona trabajadores. |
 | 21 | 2.3 | Bajas. | Pendiente. |
 | 22 | 2.4 | Importación Excel. | Pendiente. |
 | 23 | 2.5 | Respaldos y restauración. | Pendiente. |
 | 24 | 2.6 | Apoyo en indicadores. | Pendiente. |
 
-**Siguiente acción concreta:** ejecutar `ResolucionConcurrenteAplicaUnaSolaAprobacionYUnaSolaAuditoria` con `RERUM_TEST_CONNECTION` autorizado antes de integrar el paso 1.4. El siguiente paso planificado después de este es 1.5, a cargo de Persona A.
+**Siguiente acción concreta:** Persona A ejecuta `UsuariosPostgresTests` con `RERUM_TEST_CONNECTION` autorizado para validar auditoría y concurrencia. No se debe iniciar otro paso de Persona B hasta que se apruebe; la próxima actividad de Persona B corresponde a gestión de trabajadores dentro del Paso 2.2.
 
 ---
 

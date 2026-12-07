@@ -2,6 +2,7 @@ using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Rerum.Application.Abstractions;
+using Rerum.Domain.Entidades;
 
 namespace Rerum.Infrastructure.Persistence;
 
@@ -130,6 +131,41 @@ public sealed class UnidadDeTrabajo : IUnidadDeTrabajo
         comando.Parameters.Add(parametroId);
 
         await comando.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task BloquearGestionUsuariosAsync(CancellationToken cancellationToken = default)
+    {
+        IDbContextTransaction transaccion = _contexto.Database.CurrentTransaction
+            ?? throw new InvalidOperationException(
+                "El bloqueo de gestión de usuarios requiere una transacción activa.");
+
+        await _contexto.Database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+
+        await using DbCommand comando = _contexto.Database.GetDbConnection().CreateCommand();
+        comando.Transaction = transaccion.GetDbTransaction();
+        comando.CommandText = "SELECT pg_advisory_xact_lock(hashtext(@tipo), @id)";
+
+        DbParameter parametroTipo = comando.CreateParameter();
+        parametroTipo.ParameterName = "tipo";
+        parametroTipo.Value = "ADMINISTRACION_CUENTAS";
+        comando.Parameters.Add(parametroTipo);
+
+        DbParameter parametroId = comando.CreateParameter();
+        parametroId.ParameterName = "id";
+        parametroId.Value = 1;
+        comando.Parameters.Add(parametroId);
+
+        await comando.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+
+        // El middleware de sesión puede haber cargado al Administrador antes
+        // de esperar el bloqueo. Refrescar usuarios evita decidir con un
+        // estado anterior al de la operación concurrente que acaba de terminar.
+        foreach (Usuario usuario in _contexto.ChangeTracker.Entries<Usuario>()
+                     .Select(entrada => entrada.Entity)
+                     .ToArray())
+        {
+            await _contexto.Entry(usuario).ReloadAsync(cancellationToken).ConfigureAwait(false);
+        }
     }
 
     public async Task ConfirmarTransaccionAsync(CancellationToken cancellationToken = default)
