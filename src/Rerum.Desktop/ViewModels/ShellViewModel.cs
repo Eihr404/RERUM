@@ -105,6 +105,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
             {
                 Notificar(nameof(EnInicio));
                 Notificar(nameof(EnConfiguracion));
+                Notificar(nameof(EnTrabajadores));
             }
         }
     }
@@ -112,6 +113,8 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     public bool EnInicio => Ruta == Inicio;
 
     public bool EnConfiguracion => Ruta == RutasDisponibles[^1];
+
+    public bool EnTrabajadores => Ruta?.Titulo == "Trabajadores";
 
     public string Busqueda
     {

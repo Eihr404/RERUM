@@ -20,11 +20,10 @@
 | Base de datos | Regularizada, con datos iniciales | `01_schema.sql` a `05_usuarios.sql`; 27 tablas, 21 áreas, 369 productos y 2 cuentas iniciales. |
 | Persistencia | Mapeada y probada | Migración EF Core equivalente al esquema, repositorios, unidad de trabajo y auditoría automática. |
 | API | Configuración base lista | Logging JSON, `ProblemDetails`, health check y carpetas; los módulos empiezan en el Paso 1. |
-feature/usuarios-permisos
 | Cliente WPF | A.1 y A.2 implementados y validados localmente | Configuración manual y pruebas de salud antes del login. Pendientes acceso real, descubrimiento y módulos operativos. |
 | Pruebas | Dominio y persistencia cubiertos | 29 pruebas unitarias y 6 de integración con PostgreSQL; pasan. |
-| Módulos funcionales | Pendientes | Secuencia 2.1 a 2.11 del plan. |
-| Push / PR | No realizado | Solo hay commits locales; no se publica hasta cerrar un módulo completo. |
+| Módulos funcionales | Persona B parcialmente implementada | 2.1 y parte B de 2.2 (trabajadores) implementados y validados; 2.7, 2.8, 2.9 y 2.11 tienen backend pendiente de su validación funcional e integración por dependencias. |
+| Integración | Pendiente | La rama de trabajo es `feature/usuarios-permisos`; `develop` es ancestro de HEAD, pero el merge requiere autorización y coordinación con Persona A. |
 
 
 ---
@@ -351,17 +350,40 @@ Falta por hacer el paso X sobre ...
 | 14 | 1.3.8 | Gestión de sesión WPF. | Completado (`0fff78d`). |
 | 15 | 1.3.9 | Pruebas de autenticación. | Completado (`423a2be`). |
 | 16 | 1.3.10 | Cierre de autenticación. | Completado, revisión aprobada con observaciones. |
-| 17 | 1.4 | Autorización y aprobaciones. | Implementado en `feature/autorizacion-aprobaciones`; validación PostgreSQL concurrente pendiente de conexión autorizada. |
+| 17 | 1.4 | Autorización y aprobaciones. | Implementado; validación PostgreSQL concurrente incluida en la suite aprobada en esta sesión. |
 | 18 | 1.5 | Auditoría y manejo de errores. | Pendiente. |
-| 19 | 2.1 | Usuarios. | Implementado en `feature/usuarios-permisos`; falta ejecutar 2 pruebas PostgreSQL con conexión autorizada y registrar commit. |
-| 20 | 2.2 | Catálogos, áreas y trabajadores. | Siguiente: Persona A lidera catálogos/áreas; Persona B gestiona trabajadores. |
-| 21 | 2.3 | Bajas. | Pendiente. |
-| 22 | 2.4 | Importación Excel. | Pendiente. |
-| 23 | 2.5 | Respaldos y restauración. | Pendiente. |
-| 24 | 2.6 | Apoyo en indicadores. | Pendiente. |
+| 19 | 2.1 | Usuarios. | Implementado; pruebas PostgreSQL de auditoría y concurrencia incluidas en la suite aprobada en esta sesión. |
+| 20 | 2.2 | Catálogos, áreas y trabajadores. | Parte B (trabajadores) implementada y validada; queda aceptación manual WPF y el alcance de catálogos/áreas de A. |
+| 21 | 2.3 | Productos y códigos de barras. | Pendiente de Persona A; dependencia de préstamos, bajas e importación. |
+| 22 | 2.4 | Proveedores. | Pendiente de Persona A; dependencia de compras. |
+| 23 | 2.5 | Compras. | Pendiente de Persona A; necesario para integrar aprobación y validar efectos sobre inventario. |
+| 24 | 2.6 | Inventario y movimientos. | Pendiente de Persona A; necesario para validar en conjunto los efectos de aprobaciones y concurrencia de stock. |
+| 25 | 2.7 | Préstamos y devoluciones. | Backend B en la rama (`df018d7`); requiere validar con productos, trabajadores, aprobación y persistencia integrados. |
+| 26 | 2.8 | Bajas. | Backend B en la rama (`8f16c1f`); requiere validar con productos, movimientos, compras, préstamos y auditoría integrados. |
+| 27 | 2.9 | Importación desde Excel. | Backend B en la rama (`b3d7a34`); faltan pruebas funcionales API y validación con el archivo acordado. |
+| 28 | 2.10 | Alertas. | Pendiente de Persona A. |
+| 29 | 2.11 | Respaldos y restauración. | Backend B en la rama (`a13d84f`); falta ejecución real de herramientas y restauración en base aislada autorizada. |
 
-**Siguiente acción concreta:** Persona A ejecuta `UsuariosPostgresTests` con `RERUM_TEST_CONNECTION` autorizado para validar auditoría y concurrencia. No se debe iniciar otro paso de Persona B hasta que se apruebe; la próxima actividad de Persona B corresponde a gestión de trabajadores dentro del Paso 2.2.
-=======
+#### 2026-12-07 — Revisión de actualización remota e integridad de la integración
+
+- **Qué se hizo:** se sincronizó previamente `feature/usuarios-permisos` con GitHub hasta `4893eae`. Se confirmó que contiene los commits para trabajadores (parte B de 2.2), préstamos (2.7), bajas (2.8), importación (2.9) y respaldos (2.11), además de 2.1. No se encontró una implementación de vistas de esos módulos de Persona B; la interfaz WPF corresponde a Persona A.
+- **Correcciones locales pendientes de validar:** se eliminó la ventana duplicada y el texto/separador suelto del XAML restaurando la versión válida de la integración previa; se reconstruyó su code-behind válido. Se alinearon cuatro llamadas al bloqueo transaccional actual `BloquearOperacionAsync` y el doble de prueba unitario, y se agregó el `using` de la excepción de sesión al proyecto Infrastructure. No se modificó `Program.cs`, contratos ni esquema.
+- **Verificación de merge:** el XAML y code-behind contenían texto conflictivo y el código de backend usaba una abstracción eliminada; por eso el build previo fallaba. La rama remota `develop` es ancestro de HEAD, así que no hay commits de `develop` que deban incorporarse a esta rama ahora. Integrar esta rama en `develop` sería un avance de rama y exige autorización explícita según `AGENTS.md`; además debe coordinarse con A porque esta rama contiene cambios WPF compartidos.
+- **Verificación actual:** los proyectos `Rerum.Application` y `Rerum.Domain` compilaron con `--no-restore`, cero advertencias y cero errores. La solución y `Rerum.Infrastructure` no pudieron completar Restore/Build en esta sesión: el SDK informó error en el destino Restore sin errores detallados; `dotnet --info` mostró acceso denegado al Service Control Manager al consultar workloads. La ejecución de pruebas unitarias no terminó de producir resultados. PostgreSQL no se conectó ni se ejecutaron migraciones.
+- **Estado:** los pasos listados arriba tienen código, pero no se consideran cerrados hasta compilar toda la solución, pasar formato y pruebas, agregar pruebas funcionales HTTP para los flujos B que aún no las tienen y validar la restauración con herramientas/base autorizadas. No avanzar a indicadores mientras estos módulos y las dependencias de A no estén validadas.
+- **Falta por hacer el paso 2.3 sobre productos y códigos de barras (Persona A); para Persona B, el siguiente trabajo independiente es completar la validación funcional del backend de trabajadores y preparar pruebas de API para 2.7, 2.8, 2.9 y 2.11, coordinando dependencias con A.**
+
+**Siguiente acción concreta:** Persona A completa catálogos y áreas de 2.2. El siguiente módulo de Persona B en el plan es 2.7, condicionado a que Persona A termine productos, compras y movimientos (2.3, 2.5 y 2.6). No integrar a `develop` sin coordinarlo con A.
+
+#### 2026-12-07 — Paso 2.2, parte B: trabajadores
+
+- **Qué se hizo:** se completó la vista WPF de trabajadores sobre el shell y recursos visuales de A. Incluye búsqueda por nombre/identificación, filtros por área y estado, selección de área, alta, edición y activación/desactivación con confirmación. El cliente usa la sesión en memoria y el token Bearer. Solo Administrador activo con escritura ve habilitadas las mutaciones; la API conserva la autorización definitiva. La vista carga sus datos al abrirse, no al iniciar el shell.
+- **Backend y corrección de integración:** se reutilizaron los endpoints, contratos y reglas de Persona B existentes. Se reparó el code-behind/XAML mezclado del merge y se alinearon las operaciones de bloqueo con `BloquearOperacionAsync` para que toda la solución vuelva a compilar. No se cambiaron contratos ni `Program.cs`.
+- **Verificación:** `dotnet build Rerum.sln --no-restore -m:1 -p:MSBuildEnableWorkloadResolver=false` compiló los 9 proyectos sin advertencias ni errores. `dotnet format Rerum.sln --verify-no-changes --no-restore` pasó. `dotnet test Rerum.sln --no-build --no-restore -m:1 -p:MSBuildEnableWorkloadResolver=false` con PostgreSQL 19 en 5433 aprobó 258 unitarias, 53 de integración y 41 de escritorio; 352 aprobadas, 0 fallidas y 0 omitidas. La prueba API de administración de trabajadores y la prueba PostgreSQL de persistencia/unicidad también pasaron. El fixture creó una base temporal aleatoria, aplicó su esquema de prueba y la eliminó; no tocó la base de trabajo ni dejó cambios de esquema.
+- **Límite de aceptación:** no se hizo recorrido manual de la vista WPF contra una API viva. La vista compiló y sus flujos de API/permisos y persistencia se probaron automatizadamente.
+- **Commit:** `c6fa499` — `feat(trabajadores): completar gestion WPF y validacion 2.2`; pendiente de push.
+- **Falta por hacer el paso 2.2 sobre catálogos y gestión de áreas de Persona A; el siguiente módulo de Persona B es el paso 2.7 sobre préstamos y devoluciones, condicionado a productos, compras y movimientos.**
+### Continuación del registro de integración
 - **Desarrollador:** validó login HTTPS, logout con regreso al acceso y nuevo login sin reiniciar, cierre con **X** y regreso al acceso al cambiar el destino. En la base aislada observó que un cambio a un puerto sin API dejaba la sesión anterior `ACTIVA` y bloqueaba un nuevo login al restaurar el destino original.
 - **Corrección:** el diálogo solicita confirmación, avisa si la última comprobación del destino falló y reutiliza el logout del shell contra el origen anterior. Una vez resuelto ese intento se elimina la sesión local, se cancelan las operaciones anteriores, se guarda el destino y se vuelve al acceso. Si el cierre no se confirma, se informa al usuario y la sesión remota conserva las reglas vigentes de expiración y revocación.
 - **Verificación de Codex:** compilación sin advertencias ni errores. Pasaron 163 pruebas unitarias, 41 de escritorio y 21 HTTP/HTTPS sin PostgreSQL. Las dos regresiones de escritorio verifican el orden y origen del logout, la ausencia de llamadas duplicadas, la prueba sin guardar, la cancelación, el guardado del mismo destino y la restauración con origen disponible o sin confirmación de cierre. La API volvió a pasar los casos de sesión única, nuevo login tras logout y recuperación por expiración absoluta o por inactividad.

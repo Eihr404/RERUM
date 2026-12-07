@@ -48,6 +48,9 @@ public sealed class MainWindowViewModel : BaseViewModel, IDisposable
 
     public event EventHandler<SesionFinalizadaEventArgs>? SesionFinalizada;
 
+    /// <summary>Almacén en memoria usado por las vistas que llaman a la API autenticada.</summary>
+    public IAlmacenSesion AlmacenSesion => _almacen;
+
     public string NombreVisible
     {
         get

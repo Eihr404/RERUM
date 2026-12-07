@@ -1,0 +1,79 @@
+<UserControl x:Class="Rerum.Desktop.Modules.Trabajadores.Views.TrabajadoresView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Loaded="OnLoaded" IsVisibleChanged="OnIsVisibleChanged">
+    <Grid x:Name="Contenido">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0" Margin="0,0,0,16">
+            <Button Content="Nuevo trabajador" Click="Crear_Click" Style="{StaticResource BotonPrimario}"
+                    DockPanel.Dock="Right" IsEnabled="{Binding PuedeEscribir}"
+                    AutomationProperties.Name="Registrar un trabajador" />
+            <StackPanel>
+                <TextBlock Text="Trabajadores" Style="{StaticResource TituloPagina}" />
+                <TextBlock Text="Consulte y administre las personas habilitadas para las operaciones de inventario."
+                           Style="{StaticResource TextoAuxiliar}" />
+            </StackPanel>
+        </DockPanel>
+
+        <Border Grid.Row="1" Style="{StaticResource BarraFiltros}" Margin="0,0,0,12">
+            <WrapPanel VerticalAlignment="Center">
+                <StackPanel Margin="0,0,10,0">
+                    <TextBlock Text="Buscar" Style="{StaticResource TextoAuxiliar}" Margin="0,0,0,4" />
+                    <TextBox x:Name="FiltroBuscar" Width="240" Style="{StaticResource BuscadorModulo}"
+                             AutomationProperties.Name="Buscar por nombre o identificación" />
+                </StackPanel>
+                <StackPanel Margin="0,0,10,0">
+                    <TextBlock Text="Área de trabajo" Style="{StaticResource TextoAuxiliar}" Margin="0,0,0,4" />
+                    <ComboBox x:Name="FiltroArea" MinWidth="190" SelectedIndex="0"
+                              DisplayMemberPath="Nombre" SelectedValuePath="Id"
+                              AutomationProperties.Name="Filtrar por área de trabajo">
+                        <ComboBoxItem Content="Todas las áreas" Tag="" />
+                    </ComboBox>
+                </StackPanel>
+                <StackPanel Margin="0,0,10,0">
+                    <TextBlock Text="Estado" Style="{StaticResource TextoAuxiliar}" Margin="0,0,0,4" />
+                    <ComboBox x:Name="FiltroEstado" MinWidth="145" SelectedIndex="0"
+                              AutomationProperties.Name="Filtrar por estado">
+                        <ComboBoxItem Content="Todos" Tag="todos" />
+                        <ComboBoxItem Content="Activos" Tag="activo" />
+                        <ComboBoxItem Content="Inactivos" Tag="inactivo" />
+                    </ComboBox>
+                </StackPanel>
+                <Button Content="Aplicar filtros" Click="Buscar_Click" Style="{StaticResource BotonSecundario}"
+                        VerticalAlignment="Bottom" Margin="0,0,0,1" AutomationProperties.Name="Aplicar filtros" />
+            </WrapPanel>
+        </Border>
+
+        <DataGrid x:Name="TablaTrabajadores" Grid.Row="2" ItemsSource="{Binding Trabajadores}"
+                  AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                  SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column"
+                  AutomationProperties.Name="Lista de trabajadores">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Identificación" Binding="{Binding Identificacion}" Width="160" />
+                <DataGridTextColumn Header="Nombres" Binding="{Binding Nombres}" Width="*" />
+                <DataGridTextColumn Header="Área de trabajo" Binding="{Binding AreaTrabajo}" Width="220" />
+                <DataGridTextColumn Header="Contacto" Binding="{Binding Contacto}" Width="180" />
+                <DataGridCheckBoxColumn Header="Activo" Binding="{Binding Activo}" Width="90" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <DockPanel Grid.Row="3" Margin="0,12,0,0">
+            <TextBlock x:Name="Mensaje" VerticalAlignment="Center" TextWrapping="Wrap"
+                       Foreground="{DynamicResource Error}" AutomationProperties.LiveSetting="Polite" />
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <Button Content="Editar" Click="Editar_Click" Style="{StaticResource BotonSecundario}"
+                        Margin="0,0,8,0" IsEnabled="{Binding PuedeEscribir}"
+                        AutomationProperties.Name="Editar trabajador seleccionado" />
+                <Button x:Name="BotonEstado" Content="Activar / desactivar" Click="Estado_Click"
+                        Style="{StaticResource BotonSecundario}" IsEnabled="{Binding PuedeEscribir}"
+                        AutomationProperties.Name="Cambiar estado del trabajador seleccionado" />
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</UserControl>

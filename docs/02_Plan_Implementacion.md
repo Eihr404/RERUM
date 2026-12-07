@@ -275,8 +275,11 @@ La actividad de planificación establece criterios para el despliegue y la recup
 
 **Responsabilidad:** Persona A para catálogos y áreas. Persona B para trabajadores.
 
-- [ ] Implementar catálogos, áreas y gestión de trabajadores con los contratos y permisos existentes.
-- [ ] Verificar filtros y consultas para productos, proveedores, movimientos y préstamos.
+- [ ] Persona A: implementar catálogos y gestión de áreas; verificar filtros y consultas de productos, proveedores, movimientos y préstamos.
+- [x] Persona B: backend de trabajadores con listado y filtros por texto, área y estado; alta, edición, activación/desactivación, identificación única y permisos por rol.
+- [x] Persona B: vista WPF de trabajadores con los recursos y estilos de A, filtros, selección de área, alta, edición y cambio de estado; consultas autenticadas a la API y acciones de escritura solo para Administrador con escritura.
+- [x] Persona B: pruebas unitarias, HTTP de permisos/CRUD y persistencia PostgreSQL temporal de trabajadores.
+- [ ] Aceptación manual de la vista WPF contra una API conectada; la compilación y los flujos HTTP están validados.
 
 ### Paso 2.3 — Productos y códigos de barras
 

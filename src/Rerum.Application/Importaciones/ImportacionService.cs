@@ -72,7 +72,7 @@ public sealed partial class ImportacionService : IImportacionService
         await _unidad.IniciarTransaccionAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await _unidad.BloquearAprobacionAsync(ClaveBloqueo, 1, cancellationToken).ConfigureAwait(false);
+            await _unidad.BloquearOperacionAsync(ClaveBloqueo, 1, cancellationToken).ConfigureAwait(false);
             analisis = await AnalizarAsync(filas, cancellationToken).ConfigureAwait(false);
 
             Dictionary<string, CategoriaArea> categorias = new(StringComparer.Ordinal);

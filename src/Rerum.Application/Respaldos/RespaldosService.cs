@@ -100,7 +100,7 @@ public sealed class RespaldosService : IRespaldosService
         await _unidad.IniciarTransaccionAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await _unidad.BloquearAprobacionAsync(ClaveBloqueo, 1, cancellationToken).ConfigureAwait(false);
+            await _unidad.BloquearOperacionAsync(ClaveBloqueo, 1, cancellationToken).ConfigureAwait(false);
             resultado = await _herramientas.RestaurarEnPruebaAsync(respaldo.Ruta, cancellationToken)
                 .ConfigureAwait(false);
 
@@ -204,7 +204,7 @@ public sealed class RespaldosService : IRespaldosService
         await _unidad.IniciarTransaccionAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await _unidad.BloquearAprobacionAsync(ClaveBloqueo, 1, cancellationToken).ConfigureAwait(false);
+            await _unidad.BloquearOperacionAsync(ClaveBloqueo, 1, cancellationToken).ConfigureAwait(false);
 
             int numero = await _unidad.Respaldos.ObtenerUltimoNumeroAsync(cancellationToken).ConfigureAwait(false) + 1;
             string nombre = NombreRespaldo.Crear(numero, _zona.ALocal(ahora)).Valor;

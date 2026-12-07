@@ -294,7 +294,7 @@ internal sealed class UnidadDeTrabajoOperaciones : IUnidadDeTrabajo
     public Task IniciarTransaccionAsync(CancellationToken cancellationToken = default)
         => Task.CompletedTask;
 
-    public Task BloquearAprobacionAsync(
+    public Task BloquearOperacionAsync(
         string tipo,
         int idSolicitud,
         CancellationToken cancellationToken = default)

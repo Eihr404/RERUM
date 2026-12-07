@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 using Rerum.Application.Abstractions;
+using Rerum.Application.Autenticacion;
 using Rerum.Domain.Entidades;
 
 namespace Rerum.Infrastructure.Persistence;
