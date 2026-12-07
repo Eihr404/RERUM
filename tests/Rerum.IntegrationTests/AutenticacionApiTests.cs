@@ -54,6 +54,14 @@ public sealed class AutenticacionApiTests
             ruta: "/auth/usuarios/1/revocar");
     }
 
+    [Fact]
+    public async Task BandejaAprobacionesSinTokenDevuelveNoAutenticado()
+    {
+        await VerificarRechazoAsync(
+            agregarToken: false,
+            ruta: "/aprobaciones/pendientes");
+    }
+
     [PruebaPostgresFact]
     public async Task FlujoAutenticacionCompletoContraPostgreSqlReal()
     {

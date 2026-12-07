@@ -21,7 +21,7 @@
 | Persistencia | Mapeada y probada | Migración EF Core equivalente al esquema, repositorios, unidad de trabajo y auditoría automática. |
 | API | Configuración base lista | Logging JSON, `ProblemDetails`, health check y carpetas; los módulos empiezan en el Paso 1. |
 | Cliente WPF | Autenticación y sesión implementadas | Login, cambio obligatorio y gestión de sesión en `Rerum.Desktop` (Pasos 1.3.7 y 1.3.8). |
-| Pruebas | Dominio, persistencia, autenticación y WPF cubiertos | 129 pruebas unitarias (124 previas + 5 adicionales de auditoría, expiración y login WPF) y 29 de integración (21 aprobadas sin BD y 8 omitidas si falta `RERUM_TEST_CONNECTION`). |
+| Pruebas | Dominio, persistencia, autenticación, autorización y WPF cubiertos | 143 pruebas unitarias y 35 de integración (26 aprobadas; 9 omitidas si falta `RERUM_TEST_CONNECTION`). |
 | Módulos funcionales | Pendientes | Secuencia 2.1 a 2.11 del plan. |
 | Push / PR | No realizado | Solo hay commits locales; no se publica hasta cerrar un módulo completo. |
 
@@ -271,6 +271,14 @@ Falta por hacer el paso X sobre ...
 - **Commit:** `9307d51` — `docs(auth): cerrar modulo de autenticacion`.
 - **Falta por hacer el paso 1.4 sobre autorización y aprobaciones.**
 
+#### 2026-12-06 — Paso 1.4: autorización y aprobaciones
+
+- **Paso:** 1.4 — autorización por rol y acción, bloqueo global de escritura de cuentas `SOLO_LECTURA`, política presidencial y servicio de aprobaciones.
+- **Qué se hizo:** se agregaron políticas del servidor para Administrador, Asistente, escritura, aprobación, operaciones administrativas y cambio de hora límite por la cuenta presidencial. Se integró `MiddlewareSoloLectura` en `Program.cs`. `AprobacionesService` lista solicitudes pendientes y permite aprobar o rechazar compras, movimientos, préstamos y bajas; los endpoints exigen una cuenta Administrador activa con escritura. El rechazo requiere motivo. `IUnidadDeTrabajo` y `UnidadDeTrabajo` exponen un bloqueo transaccional por tipo e ID mediante `pg_advisory_xact_lock`; tras el bloqueo se reconsulta la solicitud, el dominio rechaza una ya resuelta y el interceptor registra el cambio y su auditoría dentro de la misma transacción. Se reutilizaron las abstracciones, entidades y DTOs existentes y se añadió `MotivoRechazoRequest`. Los agregados operacionales se crean desde los comandos propios de cada módulo, donde se aplican las validaciones de stock, disponibilidad y bajas. No se modificó el esquema ni se ejecutaron migraciones.
+- **Verificación:** `dotnet build Rerum.sln` correcto (8 proyectos, 0 advertencias y 0 errores); `dotnet test Rerum.sln` aprobó 143 pruebas unitarias y 26 de integración. Las pruebas HTTP cubren acceso administrativo, rechazo del Asistente, modo solo lectura, excepciones de sesión, política presidencial y motivo obligatorio; las unitarias cubren aprobación, rechazo, motivo obligatorio, bloqueo del Asistente y no reaplicar una solicitud resuelta. Nueve pruebas PostgreSQL se omitieron por no estar configurada `RERUM_TEST_CONNECTION`; una es `ResolucionConcurrenteAplicaUnaSolaAprobacionYUnaSolaAuditoria`, por lo que la concurrencia real en PostgreSQL queda pendiente de ejecutar con una conexión de pruebas autorizada. `dotnet format Rerum.sln --verify-no-changes` y `git diff --check` pasan.
+- **Commit:** pendiente de autorización.
+- **Falta por hacer el paso 1.5 sobre auditoría y manejo uniforme de errores.**
+
 ---
 
 #### 2026-12-06 — Paso 1.2.1: consolidación técnica y documental
@@ -303,7 +311,7 @@ Falta por hacer el paso X sobre ...
 | 14 | 1.3.8 | Gestión de sesión WPF. | Completado (`0fff78d`). |
 | 15 | 1.3.9 | Pruebas de autenticación. | Completado (`423a2be`). |
 | 16 | 1.3.10 | Cierre de autenticación. | Completado, revisión aprobada con observaciones. |
-| 17 | 1.4 | Autorización y aprobaciones. | Pendiente. |
+| 17 | 1.4 | Autorización y aprobaciones. | Implementado en `feature/autorizacion-aprobaciones`; validación PostgreSQL concurrente pendiente de conexión autorizada. |
 | 18 | 1.5 | Auditoría y manejo de errores. | Pendiente. |
 | 19 | 2.1 | Usuarios. | Pendiente. |
 | 20 | 2.2 | Préstamos y devoluciones. | Pendiente. |
@@ -312,7 +320,7 @@ Falta por hacer el paso X sobre ...
 | 23 | 2.5 | Respaldos y restauración. | Pendiente. |
 | 24 | 2.6 | Apoyo en indicadores. | Pendiente. |
 
-**Siguiente acción concreta:** iniciar el Paso 1.4 sobre autorización y aprobaciones. Para completar la aceptación ambiental del módulo de autenticación faltan una conexión PostgreSQL autorizada y la validación interactiva de WPF contra la API.
+**Siguiente acción concreta:** ejecutar `ResolucionConcurrenteAplicaUnaSolaAprobacionYUnaSolaAuditoria` con `RERUM_TEST_CONNECTION` autorizado antes de integrar el paso 1.4. El siguiente paso planificado después de este es 1.5, a cargo de Persona A.
 
 ---
 

@@ -218,19 +218,20 @@ La actividad de planificación establece criterios para el despliegue y la recup
 
 **Responsabilidad:** Persona B.
 
-- [ ] Implementar autorización por rol (`r_admin`, `r_asistente`).
-- [ ] Implementar el bloqueo global de escrituras para cuentas con `SOLO_LECTURA=TRUE`.
-- [ ] Implementar la restricción de `HORA_LIMITE_PRESTAMO` solo para `ES_PRESIDENTE`.
-- [ ] Implementar políticas por módulo y por acción.
-- [ ] Implementar el servicio de aprobaciones:
-  - crear solicitud;
-  - aprobar;
-  - rechazar;
-  - consultar pendientes;
-  - registrar auditoría.
-- [ ] Definir la regla: operación de Asistente → `PENDIENTE`; operación de Admin → `APROBADA` (con `ID_AUTORIZA` = mismo admin).
-- [ ] Endpoints de aprobación por módulo.
-- [ ] Pruebas de permisos: Asistente no puede crear productos, ni comprar, ni dar de baja, ni gestionar usuarios/categorías; una cuenta `SOLO_LECTURA` no puede escribir.
+- [x] Implementar autorización por rol (`r_admin`, `r_asistente`) y políticas por capacidad (`PuedeComprar`, `PuedeDarBaja`, `PuedeGestionarUsuarios`, `PuedeGestionarCatalogos`, `PuedeAprobar`, entre otras).
+- [x] Implementar el bloqueo global de escrituras para cuentas con `SOLO_LECTURA=TRUE`, conservando login, logout y cambio de contraseña.
+- [x] Implementar la restricción de `HORA_LIMITE_PRESTAMO` solo para `ES_PRESIDENTE` con permisos de escritura.
+- [x] Implementar políticas por módulo y por acción.
+- [x] Implementar el servicio compartido de aprobaciones para consultar pendientes, aprobar y rechazar compras, movimientos, préstamos y bajas, con auditoría automática.
+- [x] Definir y reutilizar la regla: operación de Asistente → `PENDIENTE`; operación de Admin → `APROBADA` (con `ID_AUTORIZA` = mismo admin).
+- [x] Endpoints de bandeja, aprobación y rechazo por módulo.
+- [x] Pruebas HTTP de permisos: el Asistente no puede aprobar, las acciones administrativas exigen Administrador y la cuenta `SOLO_LECTURA` no puede escribir.
+
+- [x] Serializar la resolución de cada solicitud con `pg_advisory_xact_lock` dentro de la transacción; el interceptor guarda el cambio y su auditoría en la misma transacción.
+
+**Verificación de cierre:** build y formato correctos; 143 pruebas unitarias y 26 de integración aprobadas. Nueve pruebas dependientes de PostgreSQL quedaron omitidas por falta de `RERUM_TEST_CONNECTION`, incluida la prueba concurrente de aprobación y auditoría.
+
+**Límite de alcance:** los comandos de cada módulo crean sus propios agregados operacionales en los pasos funcionales y usan las reglas de estado inicial ya definidas en Domain. Este servicio compartido administra la bandeja y la resolución, sin aceptar objetos arbitrarios de solicitud ni duplicar la validación de stock, disponibilidad o baja de esos módulos.
 
 **Commit:** `feat(auth): autorización por roles y flujo de aprobación`
 

@@ -8,12 +8,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Rerum.Application.Abstractions;
 using Rerum.Application.Configuration;
 using Rerum.Application.Seguridad;
+using Rerum.Contracts.Aprobaciones;
 using Rerum.Contracts.Comun;
 using Rerum.Contracts.Usuarios;
 using Rerum.Domain.Entidades;
 using Rerum.Domain.Enums;
 using Rerum.Infrastructure.Autenticacion;
 using Rerum.Server.Autenticacion;
+using Rerum.Server.Autorizacion;
 using Rerum.Server.Endpoints;
 
 namespace Rerum.IntegrationTests;
@@ -102,6 +104,104 @@ public sealed class AutenticacionFlujoApiTests
         Assert.Equal(err1?.Mensaje, err2?.Mensaje);
         Assert.Equal(err1?.Codigo, err3?.Codigo);
         Assert.Equal(err1?.Mensaje, err3?.Mensaje);
+    }
+
+    [Fact]
+    public async Task AsistenteNoPuedeConsultarLaBandejaNiUsarPoliticaAdministrativa()
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        entorno.SembrarUsuario("asistente", RolUsuario.Asistente, PasswordBase);
+        LoginResponse? login = await entorno.LoginOkAsync("asistente", PasswordBase);
+        Assert.NotNull(login);
+
+        using HttpResponseMessage bandeja = await entorno.EnviarConTokenAsync(
+            HttpMethod.Get,
+            "/aprobaciones/pendientes",
+            login.Token);
+        using HttpResponseMessage admin = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post,
+            "/api/solo-administrador",
+            login.Token);
+
+        Assert.Equal(HttpStatusCode.Forbidden, bandeja.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, admin.StatusCode);
+    }
+
+    [Fact]
+    public async Task RechazoDeAprobacionExigeMotivo()
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        entorno.SembrarUsuario("admin", RolUsuario.Admin, PasswordBase);
+        LoginResponse? login = await entorno.LoginOkAsync("admin", PasswordBase);
+        Assert.NotNull(login);
+
+        using HttpResponseMessage respuesta = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post,
+            "/aprobaciones/bajas/1/rechazar",
+            login.Token,
+            new MotivoRechazoRequest { Motivo = "   " });
+
+        Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+    }
+
+    [Fact]
+    public async Task SoloLecturaBloqueaEscrituraPeroPermiteConsultaCambioPasswordYLogout()
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        entorno.SembrarUsuario("consulta", RolUsuario.Asistente, PasswordBase, soloLectura: true);
+        LoginResponse? login = await entorno.LoginOkAsync("consulta", PasswordBase);
+        Assert.NotNull(login);
+
+        using HttpResponseMessage lectura = await entorno.EnviarConTokenAsync(
+            HttpMethod.Get,
+            "/api/protegido",
+            login.Token);
+        using HttpResponseMessage escritura = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post,
+            "/api/protegido",
+            login.Token);
+        using HttpResponseMessage cambioPassword = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post,
+            "/auth/change-password",
+            login.Token,
+            new CambiarPasswordRequest
+            {
+                PasswordActual = PasswordBase,
+                PasswordNueva = "OtraClaveSegura2026!"
+            });
+        using HttpResponseMessage logout = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post,
+            "/auth/logout",
+            login.Token);
+
+        Assert.Equal(HttpStatusCode.OK, lectura.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, escritura.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, cambioPassword.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+    }
+
+    [Fact]
+    public async Task PoliticaDeHoraLimiteSoloPermiteAlPresidenteConEscritura()
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        entorno.SembrarUsuario("admin", RolUsuario.Admin, PasswordBase);
+        entorno.SembrarUsuario("presidente", RolUsuario.Admin, PasswordBase, esPresidente: true);
+        LoginResponse? adminLogin = await entorno.LoginOkAsync("admin", PasswordBase);
+        LoginResponse? presidenteLogin = await entorno.LoginOkAsync("presidente", PasswordBase);
+        Assert.NotNull(adminLogin);
+        Assert.NotNull(presidenteLogin);
+
+        using HttpResponseMessage admin = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post,
+            "/api/hora-limite",
+            adminLogin.Token);
+        using HttpResponseMessage presidente = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post,
+            "/api/hora-limite",
+            presidenteLogin.Token);
+
+        Assert.Equal(HttpStatusCode.Forbidden, admin.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, presidente.StatusCode);
     }
 
     [Fact]
@@ -304,14 +404,23 @@ public sealed class AutenticacionFlujoApiTests
             builder.Services.AddSingleton<TimeProvider>(reloj);
             builder.Services.AddSingleton<IUnidadDeTrabajo>(unidad);
             builder.Services.AgregarAutenticacionWeb();
+            builder.Services.AgregarAutorizacionRerum();
 
             WebApplication app = builder.Build();
             app.UseAuthentication();
+            app.UsarSoloLectura();
             MiddlewarePasswordObligatoria.UsarPasswordObligatoria(app);
             app.UseAuthorization();
             app.MapAutenticacionEndpoints();
+            app.MapAprobacionesEndpoints();
             app.MapGet("/api/protegido", static () => Results.Ok(new { ok = true }))
                 .RequireAuthorization();
+            app.MapPost("/api/protegido", static () => Results.Ok(new { ok = true }))
+                .RequireAuthorization();
+            app.MapPost("/api/solo-administrador", static () => Results.NoContent())
+                .RequireAuthorization(PoliticasRerum.PuedeComprar);
+            app.MapPost("/api/hora-limite", static () => Results.NoContent())
+                .RequireAuthorization(PoliticasRerum.PuedeCambiarHoraLimite);
 
             await app.StartAsync();
             HttpClient cliente = new() { BaseAddress = new Uri(app.Urls.Single()) };
@@ -325,7 +434,9 @@ public sealed class AutenticacionFlujoApiTests
             RolUsuario rol,
             string password,
             bool activo = true,
-            bool debeCambiarPassword = false)
+            bool debeCambiarPassword = false,
+            bool soloLectura = false,
+            bool esPresidente = false)
         {
             int id = _siguienteUsuarioId++;
             Usuario usuario = new()
@@ -339,7 +450,9 @@ public sealed class AutenticacionFlujoApiTests
                 Username = username,
                 PasswordHash = _passwords.Generar(password),
                 Activo = activo,
-                DebeCambiarPassword = debeCambiarPassword
+                DebeCambiarPassword = debeCambiarPassword,
+                SoloLectura = soloLectura,
+                EsPresidente = esPresidente
             };
             _unidad.Usuarios.Sembrar(usuario);
             return usuario;
@@ -454,6 +567,12 @@ public sealed class AutenticacionFlujoApiTests
             => Task.FromResult(0);
 
         public Task IniciarTransaccionAsync(CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
+        public Task BloquearAprobacionAsync(
+            string tipo,
+            int idSolicitud,
+            CancellationToken cancellationToken = default)
             => Task.CompletedTask;
 
         public Task ConfirmarTransaccionAsync(CancellationToken cancellationToken = default)
