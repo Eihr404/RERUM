@@ -200,7 +200,8 @@ La actividad de planificación establece criterios para el despliegue y la recup
 
 **Responsabilidad:** Persona B, pasos 1.3.2 a 1.3.10.
 
-- [ ] Implementar hash de contraseñas con un algoritmo recomendado (Argon2id o PBKDF2 con iteraciones adecuadas).
+- [x] Implementar hash de contraseñas con un algoritmo recomendado (Argon2id o PBKDF2 con iteraciones adecuadas). El paso 1.3.2 fue implementado por Persona B y corregido por Persona A en la rama de integración. Solo se admite PBKDF2-HMAC-SHA256 con 600.000 iteraciones, sal aleatoria de 16 bytes y resultado de 32 bytes, compatible con el script inicial.
+- [ ] Aplicar la política documentada de bloqueo de contraseñas comunes o reutilizadas en los flujos que establecen o cambian contraseñas.
 - [ ] Implementar login con usuario/contraseña.
 - [ ] Validar `ESTADO_ADMIN`, bloqueo e intentos fallidos.
 - [ ] Crear sesión con token opaco; guardar solo el hash.
