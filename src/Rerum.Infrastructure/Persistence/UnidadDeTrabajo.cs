@@ -1,6 +1,7 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Npgsql;
 using Rerum.Application.Abstractions;
 using Rerum.Domain.Entidades;
 
@@ -91,8 +92,18 @@ public sealed class UnidadDeTrabajo : IUnidadDeTrabajo
     public IAreaTrabajoRepositorio AreasTrabajo
         => _areasTrabajo ??= new Repositorios.AreaTrabajoRepositorio(_contexto);
 
-    public Task<int> GuardarCambiosAsync(CancellationToken cancellationToken = default)
-        => _contexto.SaveChangesAsync(cancellationToken);
+    public async Task<int> GuardarCambiosAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await _contexto.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+        { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ux_sesion_usuario_activa" })
+        {
+            throw new SesionActivaConcurrenteException(ex);
+        }
+    }
 
     public async Task IniciarTransaccionAsync(CancellationToken cancellationToken = default)
     {
@@ -101,7 +112,7 @@ public sealed class UnidadDeTrabajo : IUnidadDeTrabajo
             .ConfigureAwait(false);
     }
 
-    public async Task BloquearAprobacionAsync(
+    public async Task BloquearOperacionAsync(
         string tipo,
         int idSolicitud,
         CancellationToken cancellationToken = default)
@@ -112,7 +123,7 @@ public sealed class UnidadDeTrabajo : IUnidadDeTrabajo
 
         IDbContextTransaction transaccion = _contexto.Database.CurrentTransaction
             ?? throw new InvalidOperationException(
-                "El bloqueo de aprobación requiere una transacción activa.");
+                "El bloqueo de operación requiere una transacción activa.");
 
         await _contexto.Database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
 

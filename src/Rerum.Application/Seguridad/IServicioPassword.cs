@@ -17,8 +17,8 @@ public interface IServicioPassword
     ResultadoVerificacionPassword Verificar(string? password, string? hashAlmacenado);
 
     /// <summary>
-    /// Indica si un hash almacenado debe regenerarse porque usa parámetros
-    /// distintos a los actuales o porque no tiene un formato válido.
+    /// Indica si un perfil verificado es candidato a actualizarse. El único
+    /// perfil admitido es el vigente. Los formatos inválidos se rechazan.
     /// </summary>
     bool NecesitaRehash(string? hashAlmacenado);
 

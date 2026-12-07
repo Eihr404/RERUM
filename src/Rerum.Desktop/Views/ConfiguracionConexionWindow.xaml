@@ -1,0 +1,56 @@
+<Window x:Class="Rerum.Desktop.Views.ConfiguracionConexionWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Conexión con el servidor" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Width="550" Height="485" MinWidth="420" MinHeight="390"
+        Background="{DynamicResource Fondo}" Foreground="{DynamicResource Texto}"
+        FontFamily="{StaticResource FuenteRerum}" FontSize="14">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <Border Style="{StaticResource Tarjeta}" Margin="16" Padding="20">
+            <StackPanel>
+                <HeaderedContentControl Header="Conexión con el servidor" Style="{StaticResource EncabezadoPagina}">
+                    <TextBlock Text="Indica el destino de la API en la red local." Style="{StaticResource TextoAuxiliar}" />
+                </HeaderedContentControl>
+                <Label Content="_Servidor o dirección IP" Target="{Binding ElementName=CampoServidor}" Padding="0,0,0,4" />
+                <TextBox x:Name="CampoServidor" Text="{Binding Servidor, UpdateSourceTrigger=PropertyChanged}"
+                         IsEnabled="{Binding Editable}" MaxLength="253" Margin="0,0,0,12" />
+                <Grid Margin="0,0,0,16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="2*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <Label Content="_Puerto" Target="{Binding ElementName=CampoPuerto}" Padding="0,0,0,4" />
+                        <TextBox x:Name="CampoPuerto" Text="{Binding Puerto, UpdateSourceTrigger=PropertyChanged}"
+                                 IsEnabled="{Binding Editable}" MaxLength="5" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <Label Content="P_rotocolo" Target="{Binding ElementName=CampoProtocolo}" Padding="0,0,0,4" />
+                        <ComboBox x:Name="CampoProtocolo" ItemsSource="{Binding Protocolos}" DisplayMemberPath="Etiqueta"
+                                  SelectedValuePath="Valor" SelectedValue="{Binding Protocolo}"
+                                  IsEnabled="{Binding Editable}">
+                            <ComboBox.ItemContainerStyle>
+                                <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding Etiqueta}" />
+                                </Style>
+                            </ComboBox.ItemContainerStyle>
+                        </ComboBox>
+                    </StackPanel>
+                </Grid>
+                <Border Style="{StaticResource Notificacion}" Padding="10" Margin="0,0,0,14">
+                    <TextBlock Text="{Binding Resultado}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                </Border>
+                <WrapPanel>
+                    <Button Content="_Probar conexión" Command="{Binding Probar}" Style="{StaticResource BotonSecundario}"
+                            Margin="0,0,8,7" />
+                    <Button Content="_Guardar configuración" Command="{Binding Guardar}" Style="{StaticResource BotonPrimario}"
+                            Margin="0,0,8,7" />
+                    <Button Content="_Cancelar operación" Command="{Binding CancelarOperacion}"
+                            Style="{StaticResource BotonSecundario}" Margin="0,0,8,7" />
+                    <Button Content="_Cerrar" IsCancel="True" Style="{StaticResource BotonSecundario}" Margin="0,0,0,7" />
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+    </ScrollViewer>
+</Window>

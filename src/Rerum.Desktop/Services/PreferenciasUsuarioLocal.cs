@@ -10,8 +10,6 @@ namespace Rerum.Desktop.Services;
 public sealed record PreferenciasLocalesDto
 {
     public string? UltimoUsuario { get; init; }
-
-    public string? UrlServidor { get; init; }
 }
 
 /// <summary>Lee y guarda preferencias locales no sensibles del cliente WPF.</summary>

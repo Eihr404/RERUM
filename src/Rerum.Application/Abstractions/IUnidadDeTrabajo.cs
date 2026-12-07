@@ -51,7 +51,7 @@ public interface IUnidadDeTrabajo : IAsyncDisposable
     /// Serializa la resolución de una solicitud con la misma clave dentro de
     /// la transacción actual.
     /// </summary>
-    Task BloquearAprobacionAsync(
+    Task BloquearOperacionAsync(
         string tipo,
         int idSolicitud,
         CancellationToken cancellationToken = default);

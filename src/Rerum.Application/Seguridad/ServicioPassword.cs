@@ -11,7 +11,11 @@ namespace Rerum.Application.Seguridad;
 /// </summary>
 public sealed class ServicioPassword : IServicioPassword
 {
-    private const int IteracionesMaximas = 5_000_000;
+    private const int LongitudSalBase64 = ((PoliticaPassword.LongitudSal + 2) / 3) * 4;
+    private const int LongitudHashBase64 = ((PoliticaPassword.LongitudHash + 2) / 3) * 4;
+    private static readonly string Iteraciones = PoliticaPassword.IteracionesActuales.ToString(CultureInfo.InvariantCulture);
+    private static readonly int LongitudFormato = PoliticaPassword.Prefijo.Length
+        + Iteraciones.Length + LongitudSalBase64 + LongitudHashBase64 + 3;
     private static readonly HashAlgorithmName Algoritmo = HashAlgorithmName.SHA256;
 
     /// <inheritdoc />
@@ -27,40 +31,33 @@ public sealed class ServicioPassword : IServicioPassword
             Algoritmo,
             PoliticaPassword.LongitudHash);
 
-        string iteraciones = PoliticaPassword.IteracionesActuales.ToString(CultureInfo.InvariantCulture);
         string salBase64 = Convert.ToBase64String(sal);
         string hashBase64 = Convert.ToBase64String(hash);
 
-        return $"{PoliticaPassword.Prefijo}:{iteraciones}:{salBase64}:{hashBase64}";
+        return $"{PoliticaPassword.Prefijo}:{Iteraciones}:{salBase64}:{hashBase64}";
     }
 
     /// <inheritdoc />
     public ResultadoVerificacionPassword Verificar(string? password, string? hashAlmacenado)
     {
-        if (string.IsNullOrEmpty(password)
-            || !TryParsear(hashAlmacenado, out HashAlmacenado partes))
+        Span<byte> sal = stackalloc byte[PoliticaPassword.LongitudSal];
+        Span<byte> esperado = stackalloc byte[PoliticaPassword.LongitudHash];
+
+        if (string.IsNullOrEmpty(password) || !TryParsear(hashAlmacenado, sal, esperado))
         {
             return ResultadoVerificacionPassword.Incorrecta;
         }
 
-        byte[] calculado = Rfc2898DeriveBytes.Pbkdf2(
-            password,
-            partes.Sal,
-            partes.Iteraciones,
-            Algoritmo,
-            partes.Hash.Length);
+        Span<byte> calculado = stackalloc byte[PoliticaPassword.LongitudHash];
+        Rfc2898DeriveBytes.Pbkdf2(password, sal, calculado, PoliticaPassword.IteracionesActuales, Algoritmo);
 
-        if (!CryptographicOperations.FixedTimeEquals(calculado, partes.Hash))
-        {
-            return ResultadoVerificacionPassword.Incorrecta;
-        }
-
-        return new ResultadoVerificacionPassword(true, RequiereRehash(partes));
+        return CryptographicOperations.FixedTimeEquals(calculado, esperado)
+            ? new ResultadoVerificacionPassword(true, false)
+            : ResultadoVerificacionPassword.Incorrecta;
     }
 
     /// <inheritdoc />
-    public bool NecesitaRehash(string? hashAlmacenado)
-        => !TryParsear(hashAlmacenado, out HashAlmacenado partes) || RequiereRehash(partes);
+    public bool NecesitaRehash(string? hashAlmacenado) => false;
 
     /// <inheritdoc />
     public void ValidarPolitica(string password)
@@ -79,77 +76,22 @@ public sealed class ServicioPassword : IServicioPassword
         }
     }
 
-    private static bool RequiereRehash(HashAlmacenado partes)
-        => partes.Iteraciones != PoliticaPassword.IteracionesActuales
-            || partes.Sal.Length != PoliticaPassword.LongitudSal
-            || partes.Hash.Length != PoliticaPassword.LongitudHash;
-
-    private static bool TryParsear(string? hashAlmacenado, out HashAlmacenado partes)
+    private static bool TryParsear(string? hashAlmacenado, Span<byte> sal, Span<byte> hash)
     {
-        partes = default;
-
-        if (string.IsNullOrWhiteSpace(hashAlmacenado))
+        if (hashAlmacenado is null || hashAlmacenado.Length != LongitudFormato)
         {
             return false;
         }
 
         string[] segmentos = hashAlmacenado.Split(':');
-
-        if (segmentos.Length != 4
-            || !string.Equals(segmentos[0], PoliticaPassword.Prefijo, StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        if (!int.TryParse(
-                segmentos[1],
-                NumberStyles.None,
-                CultureInfo.InvariantCulture,
-                out int iteraciones)
-            || iteraciones < 1
-            || iteraciones > IteracionesMaximas)
-        {
-            return false;
-        }
-
-        if (!TryDecodificar(
-                segmentos[2],
-                minimo: 1,
-                maximo: PoliticaPassword.LongitudSalMaxima,
-                out byte[] sal)
-            || !TryDecodificar(
-                segmentos[3],
-                minimo: 1,
-                maximo: PoliticaPassword.LongitudHashMaxima,
-                out byte[] hash))
-        {
-            return false;
-        }
-
-        partes = new HashAlmacenado(iteraciones, sal, hash);
-        return true;
+        return segmentos.Length == 4
+            && string.Equals(segmentos[0], PoliticaPassword.Prefijo, StringComparison.Ordinal)
+            && string.Equals(segmentos[1], Iteraciones, StringComparison.Ordinal)
+            && segmentos[2].Length == LongitudSalBase64
+            && segmentos[3].Length == LongitudHashBase64
+            && Convert.TryFromBase64String(segmentos[2], sal, out int bytesSal)
+            && bytesSal == sal.Length
+            && Convert.TryFromBase64String(segmentos[3], hash, out int bytesHash)
+            && bytesHash == hash.Length;
     }
-
-    private static bool TryDecodificar(string texto, int minimo, int maximo, out byte[] bytes)
-    {
-        bytes = [];
-
-        if (texto.Length == 0)
-        {
-            return false;
-        }
-
-        byte[] buffer = new byte[maximo];
-
-        if (!Convert.TryFromBase64String(texto, buffer, out int escritos)
-            || escritos < minimo)
-        {
-            return false;
-        }
-
-        bytes = buffer[..escritos];
-        return true;
-    }
-
-    private readonly record struct HashAlmacenado(int Iteraciones, byte[] Sal, byte[] Hash);
 }

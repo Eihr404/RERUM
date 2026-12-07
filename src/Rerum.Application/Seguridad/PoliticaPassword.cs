@@ -19,10 +19,4 @@ public static class PoliticaPassword
 
     /// <summary>Longitud del hash en bytes (256 bits).</summary>
     public const int LongitudHash = 32;
-
-    /// <summary>Límite defensivo para sales de formatos antiguos o ajenos.</summary>
-    internal const int LongitudSalMaxima = 64;
-
-    /// <summary>Límite defensivo para hashes de formatos antiguos o ajenos.</summary>
-    internal const int LongitudHashMaxima = 128;
 }

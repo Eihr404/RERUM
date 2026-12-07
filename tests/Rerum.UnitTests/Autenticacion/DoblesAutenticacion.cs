@@ -88,6 +88,37 @@ internal sealed class SesionRepositorioFalso : ISesionRepositorio
         CancellationToken cancellationToken = default)
         => Task.FromResult(_sesiones.FirstOrDefault(sesion => sesion.TokenHash == tokenHash));
 
+    public async Task<bool> RegistrarActividadActivaAsync(Guid id, DateTimeOffset ahora,
+        DateTimeOffset limiteAbsoluto, DateTimeOffset limiteInactividad, CancellationToken cancellationToken = default)
+    {
+        var sesion = await ObtenerPorIdAsync(id, cancellationToken);
+        if (sesion is not { EstaActiva: true } || sesion.FechaInicio <= limiteAbsoluto
+            || sesion.UltimaActividad <= limiteInactividad)
+        {
+            return false;
+        }
+
+        if (sesion.UltimaActividad < ahora)
+        {
+            sesion.RegistrarActividad(ahora);
+        }
+
+        return true;
+    }
+
+    public async Task<bool> CerrarActivaAsync(Guid id, int idUsuario, DateTimeOffset ahora,
+        CancellationToken cancellationToken = default)
+    {
+        var sesion = await ObtenerPorIdAsync(id, cancellationToken);
+        if (sesion is not { EstaActiva: true } || sesion.IdUsuario != idUsuario)
+        {
+            return false;
+        }
+
+        sesion.Cerrar(ahora);
+        return true;
+    }
+
     public Task<int> RevocarActivasAsync(
         int idUsuario,
         DateTimeOffset fecha,
@@ -208,7 +239,7 @@ internal sealed class UnidadDeTrabajoFalsa : IUnidadDeTrabajo
     public Task IniciarTransaccionAsync(CancellationToken cancellationToken = default)
         => Task.CompletedTask;
 
-    public Task BloquearAprobacionAsync(
+    public Task BloquearOperacionAsync(
         string tipo,
         int idSolicitud,
         CancellationToken cancellationToken = default)

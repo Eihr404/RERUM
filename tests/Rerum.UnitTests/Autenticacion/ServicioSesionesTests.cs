@@ -45,6 +45,20 @@ public sealed class ServicioSesionesTests
         Assert.True(sesion.EstaActiva);
     }
 
+    [Fact]
+    public async Task SondeoNoExtiendeInactividadYLaSesionExpira()
+    {
+        var sesion = CrearSesion(CrearUsuario(), actividad: Ahora.AddMinutes(-29));
+        _unidadDeTrabajo.Sesiones.Sembrar(sesion);
+
+        Assert.NotNull(await _servicio.ValidarTokenAsync("token-de-prueba", registrarActividad: false));
+        Assert.Equal(Ahora.AddMinutes(-29), sesion.UltimaActividad);
+
+        _reloj.Ahora = Ahora.AddMinutes(2);
+        Assert.Null(await _servicio.ValidarTokenAsync("token-de-prueba", registrarActividad: false));
+        Assert.Equal(EstadoSesion.Cerrada, sesion.Estado);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]

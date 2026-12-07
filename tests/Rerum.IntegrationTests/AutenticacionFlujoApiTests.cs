@@ -446,23 +446,24 @@ public sealed class AutenticacionFlujoApiTests
         LoginResponse? login2 = await entorno.LoginOkAsync("admin.prueba", PasswordBase);
         Assert.NotNull(login2);
 
-        // Mantener actividad cada 20 min hasta superar 8 horas absolutas.
+        // Un sondeo exitoso antes del límite no renueva la sesión.
+        entorno.Reloj.Avanzar(TimeSpan.FromMinutes(20));
+        using HttpResponseMessage sondeo = await entorno.EnviarConTokenAsync(HttpMethod.Get, "/auth/me", login2.Token);
+        Assert.Equal(HttpStatusCode.OK, sondeo.StatusCode);
+        entorno.Reloj.Avanzar(TimeSpan.FromMinutes(11));
+        using HttpResponseMessage trasSondeo = await entorno.EnviarConTokenAsync(HttpMethod.Get, "/auth/me", login2.Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, trasSondeo.StatusCode);
+
+        LoginResponse? login3 = await entorno.LoginOkAsync("admin.prueba", PasswordBase);
+        Assert.NotNull(login3);
+
+        // Una consulta protegida de negocio sí cuenta como actividad. El límite absoluto permanece.
         for (int i = 0; i < 24; i++)
         {
             entorno.Reloj.Avanzar(TimeSpan.FromMinutes(20));
-            using HttpResponseMessage ping = await entorno.EnviarConTokenAsync(
-                HttpMethod.Get,
-                "/auth/me",
-                login2.Token);
-
-            if (i < 23)
-            {
-                Assert.Equal(HttpStatusCode.OK, ping.StatusCode);
-            }
-            else
-            {
-                Assert.Equal(HttpStatusCode.Unauthorized, ping.StatusCode);
-            }
+            using HttpResponseMessage consulta = await entorno.EnviarConTokenAsync(
+                HttpMethod.Get, "/api/protegido", login3.Token);
+            Assert.Equal(i < 23 ? HttpStatusCode.OK : HttpStatusCode.Unauthorized, consulta.StatusCode);
         }
     }
 
@@ -762,7 +763,7 @@ public sealed class AutenticacionFlujoApiTests
         public Task IniciarTransaccionAsync(CancellationToken cancellationToken = default)
             => Task.CompletedTask;
 
-        public Task BloquearAprobacionAsync(
+        public Task BloquearOperacionAsync(
             string tipo,
             int idSolicitud,
             CancellationToken cancellationToken = default)
@@ -930,6 +931,37 @@ public sealed class AutenticacionFlujoApiTests
             }
 
             return sesion;
+        }
+
+        public async Task<bool> RegistrarActividadActivaAsync(Guid id, DateTimeOffset ahora,
+            DateTimeOffset limiteAbsoluto, DateTimeOffset limiteInactividad, CancellationToken cancellationToken = default)
+        {
+            var sesion = await ObtenerPorIdAsync(id, cancellationToken);
+            if (sesion is not { EstaActiva: true } || sesion.FechaInicio <= limiteAbsoluto
+                || sesion.UltimaActividad <= limiteInactividad)
+            {
+                return false;
+            }
+
+            if (sesion.UltimaActividad < ahora)
+            {
+                sesion.RegistrarActividad(ahora);
+            }
+
+            return true;
+        }
+
+        public async Task<bool> CerrarActivaAsync(Guid id, int idUsuario, DateTimeOffset ahora,
+            CancellationToken cancellationToken = default)
+        {
+            var sesion = await ObtenerPorIdAsync(id, cancellationToken);
+            if (sesion is not { EstaActiva: true } || sesion.IdUsuario != idUsuario)
+            {
+                return false;
+            }
+
+            sesion.Cerrar(ahora);
+            return true;
         }
 
         public Task<int> RevocarActivasAsync(

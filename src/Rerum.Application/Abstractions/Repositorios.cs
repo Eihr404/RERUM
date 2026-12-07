@@ -18,6 +18,12 @@ public interface ISesionRepositorio : IRepositorio<SesionUsuario, Guid>
 
     Task<SesionUsuario?> ObtenerPorTokenHashAsync(string tokenHash, CancellationToken cancellationToken = default);
 
+    Task<bool> RegistrarActividadActivaAsync(Guid id, DateTimeOffset ahora,
+        DateTimeOffset limiteAbsoluto, DateTimeOffset limiteInactividad, CancellationToken cancellationToken = default);
+
+    Task<bool> CerrarActivaAsync(Guid id, int idUsuario, DateTimeOffset ahora,
+        CancellationToken cancellationToken = default);
+
     Task<int> RevocarActivasAsync(int idUsuario, DateTimeOffset fecha, CancellationToken cancellationToken = default);
 }
 

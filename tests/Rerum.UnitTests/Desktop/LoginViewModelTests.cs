@@ -2,6 +2,7 @@ using System.Net;
 using Rerum.Contracts.Usuarios;
 using Rerum.Desktop.Modules.Autenticacion.ViewModels;
 using Rerum.Desktop.Services;
+using Rerum.Desktop.Services.Conexion;
 
 namespace Rerum.UnitTests.Desktop;
 
@@ -12,14 +13,13 @@ public sealed class LoginViewModelTests
     {
         PreferenciasFalsas preferencias = new(new PreferenciasLocalesDto
         {
-            UltimoUsuario = "admin.inicial",
-            UrlServidor = "http://192.168.1.50:5246"
+            UltimoUsuario = "admin.inicial"
         });
 
         LoginViewModel vm = new(new ClienteAuthFalso(), new AlmacenSesionEnMemoria(), preferencias);
 
         Assert.Equal("admin.inicial", vm.Usuario);
-        Assert.Equal("http://192.168.1.50:5246", vm.UrlServidor);
+        Assert.Empty(vm.UrlServidor);
     }
 
     [Fact]
@@ -30,6 +30,7 @@ public sealed class LoginViewModelTests
         PreferenciasFalsas preferencias = new();
         LoginViewModel vm = new(cliente, almacen, preferencias)
         {
+            UrlServidor = "https://inventario.local:7250/",
             Usuario = "admin.inicial",
             Password = "ClaveSegura2026!"
         };
@@ -57,6 +58,7 @@ public sealed class LoginViewModelTests
         AlmacenSesionEnMemoria almacen = new();
         LoginViewModel vm = new(cliente, almacen, new PreferenciasFalsas())
         {
+            UrlServidor = "https://inventario.local:7250/",
             Usuario = "admin.inicial",
             Password = "ClaveSegura2026!"
         };
@@ -77,6 +79,7 @@ public sealed class LoginViewModelTests
         AlmacenSesionEnMemoria almacen = new();
         LoginViewModel vm = new(cliente, almacen, new PreferenciasFalsas())
         {
+            UrlServidor = "https://inventario.local:7250/",
             Usuario = "admin.inicial",
             Password = "Temporal2026!"
         };
@@ -110,6 +113,7 @@ public sealed class LoginViewModelTests
         AlmacenSesionEnMemoria almacen = new();
         LoginViewModel vm = new(cliente, almacen, new PreferenciasFalsas())
         {
+            UrlServidor = "https://inventario.local:7250/",
             Usuario = "admin.inicial",
             Password = "Temporal2026!"
         };
@@ -138,6 +142,7 @@ public sealed class LoginViewModelTests
         AlmacenSesionEnMemoria almacen = new();
         LoginViewModel vm = new(cliente, almacen, new PreferenciasFalsas())
         {
+            UrlServidor = "https://inventario.local:7250/",
             Usuario = "admin.inicial",
             Password = "Temporal2026!"
         };
@@ -163,6 +168,7 @@ public sealed class LoginViewModelTests
         AlmacenSesionEnMemoria almacen = new();
         LoginViewModel vm = new(cliente, almacen, new PreferenciasFalsas())
         {
+            UrlServidor = "https://inventario.local:7250/",
             Usuario = "admin.inicial",
             Password = "ClaveSegura2026!"
         };
@@ -177,11 +183,11 @@ public sealed class LoginViewModelTests
     [Theory]
     [InlineData("ftp://servidor:21", false)]
     [InlineData("", false)]
-    [InlineData("http://192.168.10.20:5246", true)]
+    [InlineData("http://192.168.10.20:5246", false)]
     [InlineData("https://inventario.local:7250/", true)]
     public void ConfiguracionValidaEsquemasPermitidos(string url, bool esperado)
     {
-        bool ok = ConfiguracionCliente.TryNormalizarUrl(url, out _);
+        bool ok = ConfiguracionServidor.IntentarDesdeHttps(url, out _);
         Assert.Equal(esperado, ok);
     }
 
@@ -189,7 +195,10 @@ public sealed class LoginViewModelTests
     public async Task ProbarConexionActualizaEstadoSegunRespuestaDelServidor()
     {
         ClienteAuthFalso cliente = new() { ServidorValido = true };
-        LoginViewModel vm = new(cliente, new AlmacenSesionEnMemoria(), new PreferenciasFalsas());
+        LoginViewModel vm = new(cliente, new AlmacenSesionEnMemoria(), new PreferenciasFalsas())
+        {
+            UrlServidor = "https://inventario.local:7250/"
+        };
 
         await vm.ProbarConexionAsync();
         Assert.True(vm.ServidorVerificado);
@@ -206,6 +215,7 @@ public sealed class LoginViewModelTests
         ClienteAuthFalso cliente = new();
         LoginViewModel vm = new(cliente, new AlmacenSesionEnMemoria(), new PreferenciasFalsas())
         {
+            UrlServidor = "https://inventario.local:7250/",
             Usuario = "   ",
             Password = string.Empty
         };

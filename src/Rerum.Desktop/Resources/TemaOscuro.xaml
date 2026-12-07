@@ -1,0 +1,15 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="Fondo" Color="#0D1626" />
+    <SolidColorBrush x:Key="Superficie" Color="#172337" />
+    <SolidColorBrush x:Key="Texto" Color="#ECF1F7" />
+    <SolidColorBrush x:Key="TextoSecundario" Color="#9AA9BB" />
+    <SolidColorBrush x:Key="Borde" Color="#293850" />
+    <SolidColorBrush x:Key="Hover" Color="#1D2B41" />
+    <SolidColorBrush x:Key="Seleccion" Color="#1C3A39" />
+    <SolidColorBrush x:Key="TextoSeleccion" Color="#78E2BF" />
+    <SolidColorBrush x:Key="FondoError" Color="#382128" />
+    <SolidColorBrush x:Key="Error" Color="#FFABB4" />
+    <SolidColorBrush x:Key="Foco" Color="#6CDEB6" />
+    <SolidColorBrush x:Key="SecundarioMarca" Color="#9AA9BB" />
+    <SolidColorBrush x:Key="Desplazamiento" Color="#647791" />
+</ResourceDictionary>

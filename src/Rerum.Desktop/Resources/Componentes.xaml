@@ -1,0 +1,135 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Controles.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+    <BooleanToVisibilityConverter x:Key="VisibleSi" />
+    <Style x:Key="TituloPagina" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="28" />
+        <Setter Property="Foreground" Value="{DynamicResource Texto}" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style x:Key="TituloSeccion" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="Foreground" Value="{DynamicResource Texto}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style x:Key="TextoAuxiliar" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource TextoSecundario}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style x:Key="Tarjeta" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource Superficie}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Borde}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="{StaticResource PaddingTarjeta}" />
+        <Setter Property="CornerRadius" Value="{StaticResource RadioTarjeta}" />
+    </Style>
+    <Style x:Key="TarjetaAcceso" TargetType="Border" BasedOn="{StaticResource Tarjeta}">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="CornerRadius" Value="{StaticResource RadioAcceso}" />
+    </Style>
+    <Style x:Key="PanelMarcaAcceso" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource FondoMarcaAcceso}" />
+        <Setter Property="Padding" Value="28" />
+        <Setter Property="CornerRadius" Value="18,0,0,18" />
+    </Style>
+    <Style x:Key="EncabezadoPagina" TargetType="HeaderedContentControl">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="HeaderedContentControl">
+                    <StackPanel Margin="0,0,0,18">
+                        <TextBlock Text="{TemplateBinding Header}" AutomationProperties.HeadingLevel="Level1"
+                                   Style="{StaticResource TituloPagina}" />
+                        <ContentPresenter Margin="0,4,0,0" />
+                    </StackPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="PanelSeccion" TargetType="HeaderedContentControl">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="HeaderedContentControl">
+                    <Border Style="{StaticResource Tarjeta}">
+                        <StackPanel>
+                            <TextBlock Text="{TemplateBinding Header}" AutomationProperties.HeadingLevel="Level2"
+                                       Style="{StaticResource TituloSeccion}" />
+                            <ContentPresenter Margin="0,12,0,0" />
+                        </StackPanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="PanelGrafico" TargetType="HeaderedContentControl" BasedOn="{StaticResource PanelSeccion}">
+        <Setter Property="MinHeight" Value="170" />
+    </Style>
+    <Style x:Key="BarraFiltros" TargetType="Border" BasedOn="{StaticResource Tarjeta}">
+        <Setter Property="Padding" Value="10" />
+    </Style>
+    <Style x:Key="BarraPaginacion" TargetType="Border" BasedOn="{StaticResource BarraFiltros}" />
+    <Style x:Key="BuscadorModulo" TargetType="TextBox" BasedOn="{StaticResource CampoBase}">
+        <Setter Property="MinWidth" Value="160" />
+        <Setter Property="AutomationProperties.Name" Value="Buscar en el módulo" />
+    </Style>
+    <Style x:Key="EtiquetaEstado" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource Seleccion}" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Padding" Value="8,3" />
+    </Style>
+    <Style x:Key="MensajeError" TargetType="Border" BasedOn="{StaticResource EtiquetaEstado}">
+        <Setter Property="Background" Value="{DynamicResource FondoError}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Error}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="10" />
+    </Style>
+    <Style x:Key="Notificacion" TargetType="Border" BasedOn="{StaticResource Tarjeta}">
+        <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
+    </Style>
+    <Style x:Key="EstadoVacio" TargetType="TextBlock" BasedOn="{StaticResource TextoAuxiliar}">
+        <Setter Property="Margin" Value="0,8" />
+    </Style>
+    <DataTemplate x:Key="EstadoCarga">
+        <StackPanel AutomationProperties.Name="Cargando">
+            <TextBlock Text="Cargando…" Style="{StaticResource TextoAuxiliar}" Margin="0,0,0,6" />
+            <ProgressBar IsIndeterminate="True" Height="5" Foreground="{StaticResource Verde}" />
+        </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="PaginacionModulo">
+        <Border Style="{StaticResource BarraPaginacion}">
+            <WrapPanel HorizontalAlignment="Right">
+                <TextBlock Text="{Binding Resumen}" Style="{StaticResource TextoAuxiliar}"
+                           VerticalAlignment="Center" Margin="0,0,12,0" />
+                <Button Content="Anterior" Command="{Binding Anterior}" Style="{StaticResource BotonSecundario}" Margin="0,0,6,0" />
+                <Button Content="Siguiente" Command="{Binding Siguiente}" Style="{StaticResource BotonSecundario}" />
+            </WrapPanel>
+        </Border>
+    </DataTemplate>
+    <DataTemplate x:Key="AccionesFila">
+        <WrapPanel>
+            <Button Content="&#xE890;" Style="{StaticResource BotonIcono}" Command="{Binding Consultar}"
+                    ToolTip="Consultar" AutomationProperties.Name="Consultar" Margin="0,0,6,0" />
+            <Button Content="&#xE70F;" Style="{StaticResource BotonIcono}" Command="{Binding Editar}"
+                    ToolTip="Editar" AutomationProperties.Name="Editar" />
+        </WrapPanel>
+    </DataTemplate>
+    <Style x:Key="TarjetaIndicador" TargetType="HeaderedContentControl">
+        <Setter Property="Margin" Value="{StaticResource MargenTarjeta}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="HeaderedContentControl">
+                    <Border Style="{StaticResource Tarjeta}" Padding="12">
+                        <StackPanel>
+                            <Border Background="{TemplateBinding Background}" Width="4" Height="12"
+                                    HorizontalAlignment="Left" CornerRadius="2" Margin="0,0,0,6" />
+                            <TextBlock Text="{TemplateBinding Header}" Style="{StaticResource TextoAuxiliar}" />
+                            <ContentPresenter Margin="0,5,0,0" />
+                        </StackPanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

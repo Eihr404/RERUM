@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Rerum.Application.Seguridad;
 using Rerum.Domain.Comun;
 
@@ -83,26 +82,41 @@ public sealed class ServicioPasswordTests
     }
 
     [Fact]
-    public void NecesitaRehashEsVerdaderoConIteracionesMenores()
+    public void VerificarAceptaUnVectorPowerShellConCaracteresNoAscii()
     {
-        string hash = CrearHashManual("ClaveSegura2026!", iteraciones: 100_000);
+        // Vector sintético generado con scripts/Generar-HashPassword.ps1.
+        const string hash =
+            "PBKDF2-SHA256:600000:JdFlR3H0mf8oQQfGSJ0+9A==:LErFDA8eq8KoGAHZnaFhup4LLPfcRqQfFxCEuKzDdYc=";
 
-        ResultadoVerificacionPassword resultado = _servicio.Verificar("ClaveSegura2026!", hash);
-
-        Assert.True(resultado.EsValida);
-        Assert.True(resultado.NecesitaRehash);
-        Assert.True(_servicio.NecesitaRehash(hash));
+        Assert.True(_servicio.Verificar("Fixture-Rerum-ñé漢", hash).EsValida);
+        Assert.False(_servicio.Verificar("Fixture-Rerum-ne漢", hash).EsValida);
     }
 
-    [Fact]
-    public void NecesitaRehashEsVerdaderoConSalDeOtroTamano()
+    [Theory]
+    [InlineData(100_000, 16, 32)]
+    [InlineData(599_999, 16, 32)]
+    [InlineData(600_001, 16, 32)]
+    [InlineData(6_000_000, 16, 32)]
+    [InlineData(600_000, 8, 32)]
+    [InlineData(600_000, 15, 32)]
+    [InlineData(600_000, 17, 32)]
+    [InlineData(600_000, 64, 32)]
+    [InlineData(600_000, 16, 1)]
+    [InlineData(600_000, 16, 31)]
+    [InlineData(600_000, 16, 33)]
+    [InlineData(600_000, 16, 128)]
+    public void VerificarRechazaParametrosNoAutorizados(int iteraciones, int longitudSal, int longitudHash)
     {
-        string hash = CrearHashManual("ClaveSegura2026!", iteraciones: 600_000, longitudSal: 8);
+        string[] segmentos = HashDelScript.Split(':');
+        byte[] sal = Convert.FromBase64String(segmentos[2]);
+        byte[] hash = Convert.FromBase64String(segmentos[3]);
+        Array.Resize(ref sal, longitudSal);
+        Array.Resize(ref hash, longitudHash);
+        string alterado =
+            FormattableString.Invariant($"PBKDF2-SHA256:{iteraciones}:{Convert.ToBase64String(sal)}:{Convert.ToBase64String(hash)}");
 
-        ResultadoVerificacionPassword resultado = _servicio.Verificar("ClaveSegura2026!", hash);
-
-        Assert.True(resultado.EsValida);
-        Assert.True(resultado.NecesitaRehash);
+        Assert.Equal(ResultadoVerificacionPassword.Incorrecta, _servicio.Verificar("PruebaRerum2026!", alterado));
+        Assert.False(_servicio.NecesitaRehash(alterado));
     }
 
     [Fact]
@@ -135,13 +149,19 @@ public sealed class ServicioPasswordTests
     }
 
     [Fact]
-    public void VerificarRechazaUnHashConIteracionesExcesivas()
+    public void VerificarRechazaUnHashSobredimensionado()
     {
-        string hash = CrearHashManual("ClaveSegura2026!", iteraciones: 6_000_000);
+        string hash = HashDelScript + new string(':', 65_536);
 
-        ResultadoVerificacionPassword resultado = _servicio.Verificar("ClaveSegura2026!", hash);
+        Assert.Equal(ResultadoVerificacionPassword.Incorrecta, _servicio.Verificar("PruebaRerum2026!", hash));
+    }
 
-        Assert.False(resultado.EsValida);
+    [Fact]
+    public void VerificarRechazaBase64InvalidoDeLongitudCorrecta()
+    {
+        string hash = HashDelScript[..^1] + "@";
+
+        Assert.Equal(ResultadoVerificacionPassword.Incorrecta, _servicio.Verificar("PruebaRerum2026!", hash));
     }
 
     [Fact]
@@ -176,22 +196,5 @@ public sealed class ServicioPasswordTests
     public void GenerarRechazaUnaContrasenaCorta()
     {
         Assert.Throws<ReglaNegocioException>(() => _servicio.Generar("corta"));
-    }
-
-    private static string CrearHashManual(
-        string password,
-        int iteraciones,
-        int longitudSal = PoliticaPassword.LongitudSal,
-        int longitudHash = PoliticaPassword.LongitudHash)
-    {
-        byte[] sal = RandomNumberGenerator.GetBytes(longitudSal);
-        byte[] hash = Rfc2898DeriveBytes.Pbkdf2(
-            password,
-            sal,
-            iteraciones,
-            HashAlgorithmName.SHA256,
-            longitudHash);
-
-        return $"PBKDF2-SHA256:{iteraciones}:{Convert.ToBase64String(sal)}:{Convert.ToBase64String(hash)}";
     }
 }

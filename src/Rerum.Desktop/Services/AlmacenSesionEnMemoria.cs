@@ -1,4 +1,5 @@
 using Rerum.Contracts.Usuarios;
+using Rerum.Desktop.Services.Conexion;
 
 namespace Rerum.Desktop.Services;
 
@@ -19,9 +20,14 @@ public sealed class AlmacenSesionEnMemoria : IAlmacenSesion
         ArgumentNullException.ThrowIfNull(usuario);
         ArgumentNullException.ThrowIfNull(urlServidor);
 
+        if (!ConfiguracionServidor.IntentarDesdeHttps(urlServidor.OriginalString, out var configuracion))
+        {
+            throw new ArgumentException("La sesión requiere un origen HTTPS.", nameof(urlServidor));
+        }
+
         Token = token;
         UsuarioActual = usuario;
-        UrlServidor = urlServidor;
+        UrlServidor = configuracion.DireccionBase;
     }
 
     public void ActualizarUsuario(UsuarioDto usuario)

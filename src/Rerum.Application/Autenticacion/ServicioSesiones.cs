@@ -46,6 +46,7 @@ public sealed class ServicioSesiones : IServicioSesiones
     /// <inheritdoc />
     public async Task<ResultadoValidacionSesion?> ValidarTokenAsync(
         string? token,
+        bool registrarActividad = true,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(token))
@@ -88,9 +89,13 @@ public sealed class ServicioSesiones : IServicioSesiones
             return null;
         }
 
-        sesion.RegistrarActividad(ahora);
-        _unidadDeTrabajo.Sesiones.Actualizar(sesion);
-        await _unidadDeTrabajo.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
+        if (registrarActividad && !await _unidadDeTrabajo.Sesiones.RegistrarActividadActivaAsync(
+                sesion.Id, ahora,
+                ahora.AddHours(-Math.Max(1, _opciones.TokenHoras)),
+                ahora.AddMinutes(-Math.Max(1, _opciones.InactividadMinutos)), cancellationToken).ConfigureAwait(false))
+        {
+            return null;
+        }
 
         return new ResultadoValidacionSesion
         {
@@ -107,34 +112,39 @@ public sealed class ServicioSesiones : IServicioSesiones
         string? direccionIp = null,
         CancellationToken cancellationToken = default)
     {
-        SesionUsuario? sesion = await _unidadDeTrabajo.Sesiones
-            .ObtenerPorIdAsync(idSesion, cancellationToken)
-            .ConfigureAwait(false);
-
-        if (sesion is null || sesion.IdUsuario != idUsuario || !sesion.EstaActiva)
-        {
-            return false;
-        }
-
         DateTimeOffset ahora = _reloj.GetUtcNow();
-        sesion.Cerrar(ahora);
-        _unidadDeTrabajo.Sesiones.Actualizar(sesion);
+        await _unidadDeTrabajo.IniciarTransaccionAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!await _unidadDeTrabajo.Sesiones.CerrarActivaAsync(idSesion, idUsuario, ahora, cancellationToken)
+                .ConfigureAwait(false))
+            {
+                await _unidadDeTrabajo.ConfirmarTransaccionAsync(cancellationToken).ConfigureAwait(false);
+                return false;
+            }
 
-        await AuditarAsync(
-                idUsuario,
-                "LOGOUT",
-                idUsuario.ToString(CultureInfo.InvariantCulture),
-                "Cierre de sesión",
-                sesion.Id,
-                sesionesRevocadas: null,
-                equipo,
-                direccionIp,
-                ahora,
-                cancellationToken)
-            .ConfigureAwait(false);
+            await AuditarAsync(
+                    idUsuario,
+                    "LOGOUT",
+                    idUsuario.ToString(CultureInfo.InvariantCulture),
+                    "Cierre de sesión",
+                    idSesion,
+                    sesionesRevocadas: null,
+                    equipo,
+                    direccionIp,
+                    ahora,
+                    cancellationToken)
+                .ConfigureAwait(false);
 
-        await _unidadDeTrabajo.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
-        return true;
+            await _unidadDeTrabajo.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
+            await _unidadDeTrabajo.ConfirmarTransaccionAsync(cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch
+        {
+            await _unidadDeTrabajo.RevertirTransaccionAsync(CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
     }
 
     /// <inheritdoc />
@@ -147,30 +157,41 @@ public sealed class ServicioSesiones : IServicioSesiones
     {
         DateTimeOffset ahora = _reloj.GetUtcNow();
 
-        int revocadas = await _unidadDeTrabajo.Sesiones
-            .RevocarActivasAsync(idUsuario, ahora, cancellationToken)
-            .ConfigureAwait(false);
-
-        if (revocadas == 0)
+        await _unidadDeTrabajo.IniciarTransaccionAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
-            return 0;
+            int revocadas = await _unidadDeTrabajo.Sesiones
+                .RevocarActivasAsync(idUsuario, ahora, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (revocadas == 0)
+            {
+                await _unidadDeTrabajo.ConfirmarTransaccionAsync(cancellationToken).ConfigureAwait(false);
+                return 0;
+            }
+
+            await AuditarAsync(
+                    idAdministrador,
+                    "SESION_REVOCADA",
+                    idUsuario.ToString(CultureInfo.InvariantCulture),
+                    $"Revocación de {revocadas} sesión(es) activa(s)",
+                    idSesion: null,
+                    revocadas,
+                    equipo,
+                    direccionIp,
+                    ahora,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            await _unidadDeTrabajo.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
+            await _unidadDeTrabajo.ConfirmarTransaccionAsync(cancellationToken).ConfigureAwait(false);
+            return revocadas;
         }
-
-        await AuditarAsync(
-                idAdministrador,
-                "SESION_REVOCADA",
-                idUsuario.ToString(CultureInfo.InvariantCulture),
-                $"Revocación de {revocadas} sesión(es) activa(s)",
-                idSesion: null,
-                revocadas,
-                equipo,
-                direccionIp,
-                ahora,
-                cancellationToken)
-            .ConfigureAwait(false);
-
-        await _unidadDeTrabajo.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
-        return revocadas;
+        catch
+        {
+            await _unidadDeTrabajo.RevertirTransaccionAsync(CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
     }
 
     private async Task CerrarPorVencimientoAsync(
@@ -178,9 +199,8 @@ public sealed class ServicioSesiones : IServicioSesiones
         DateTimeOffset ahora,
         CancellationToken cancellationToken)
     {
-        sesion.Cerrar(ahora);
-        _unidadDeTrabajo.Sesiones.Actualizar(sesion);
-        await _unidadDeTrabajo.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
+        await _unidadDeTrabajo.Sesiones.CerrarActivaAsync(sesion.Id, sesion.IdUsuario, ahora, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private Task AuditarAsync(

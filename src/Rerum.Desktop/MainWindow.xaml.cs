@@ -1,43 +1,19 @@
-using System.ComponentModel;
 using System.Windows;
 using System.Windows.Threading;
 using Rerum.Desktop.Modules.Autenticacion.ViewModels;
 using Rerum.Desktop.Modules.Usuarios.Views;
 using Rerum.Desktop.Services;
+using Rerum.Desktop.ViewModels;
+using Rerum.Desktop.Views;
 
 namespace Rerum.Desktop;
 
-/// <summary>Ventana principal con monitoreo de sesión activa y cierre controlado.</summary>
 public partial class MainWindow : Window
 {
-    private static readonly TimeSpan IntervaloVerificacion = TimeSpan.FromSeconds(60);
-
-    private readonly MainWindowViewModel _viewModel;
-    private readonly IGestorSesionCliente _gestorSesion;
-    private readonly IAlmacenSesion _almacenSesion;
-    private readonly DispatcherTimer _temporizador;
-
-    private bool _cerradaPorSesion;
-
-    public MainWindow(
-        MainWindowViewModel viewModel,
-        IGestorSesionCliente gestorSesion,
-        IAlmacenSesion almacenSesion)
+    internal MainWindow(ConexionViewModel conexion, MainWindowViewModel? sesion = null)
     {
-        ArgumentNullException.ThrowIfNull(viewModel);
-        ArgumentNullException.ThrowIfNull(gestorSesion);
-        ArgumentNullException.ThrowIfNull(almacenSesion);
-
         InitializeComponent();
-
-        _viewModel = viewModel;
-        _gestorSesion = gestorSesion;
-        _almacenSesion = almacenSesion;
-        DataContext = _viewModel;
-
-        _viewModel.SesionFinalizada += OnSesionFinalizada;
-
-        _temporizador = new DispatcherTimer
+        DataContext = new ShellViewModel(conexion, () =>
         {
             Interval = IntervaloVerificacion
         };
@@ -64,45 +40,44 @@ public partial class MainWindow : Window
     private void OnTemporizadorTick(object? sender, EventArgs e)
     {
         if (_viewModel.VerificarSesionCommand.CanExecute(null))
-        {
-            _viewModel.VerificarSesionCommand.Execute(null);
-        }
-    }
-
-    private void OnSesionFinalizada(object? sender, SesionFinalizadaEventArgs e)
-    {
-        _cerradaPorSesion = true;
-        MotivoSalida = e;
-        _temporizador.Stop();
-        Close();
-    }
-
-    private void OnVentanaClosing(object? sender, CancelEventArgs e)
-    {
-        _temporizador.Stop();
-
-        if (!_cerradaPorSesion && _almacenSesion.EstaAutenticado)
-        {
-            _viewModel.SesionFinalizada -= OnSesionFinalizada;
-
-            try
+            if (sesion?.PuedeConfigurarServidor != false)
             {
-                using CancellationTokenSource cts = new(TimeSpan.FromSeconds(2));
-                Task.Run(() => _gestorSesion.CerrarSesionAsync(cts.Token), CancellationToken.None)
-                    .GetAwaiter()
-                    .GetResult();
+                ConfiguracionConexionWindow.Abrir(this, conexion, sesion);
             }
-            catch (OperationCanceledException)
-            {
-                _almacenSesion.Limpiar();
-            }
+        }, sesion);
+        Width = Math.Min(Width, Math.Max(MinWidth, SystemParameters.WorkArea.Width));
+        Height = Math.Min(Height, Math.Max(MinHeight, SystemParameters.WorkArea.Height));
+        if (sesion is null)
+        {
+            return;
         }
+
+        var temporizador = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
+        temporizador.Tick += (_, _) =>
+        {
+            if (sesion.VerificarSesionCommand.CanExecute(null))
+            {
+                sesion.VerificarSesionCommand.Execute(null);
+            }
+        };
+        bool cerrada = false;
+        EventHandler<SesionFinalizadaEventArgs> finalizar = (_, evento) => Dispatcher.BeginInvoke(() =>
+        {
+            if (!cerrada)
+            {
+                MotivoSalida = evento;
+                Close();
+            }
+        });
+        sesion.SesionFinalizada += finalizar;
+        Closed += (_, _) =>
+        {
+            cerrada = true;
+            temporizador.Stop();
+            sesion.SesionFinalizada -= finalizar;
+        };
+        temporizador.Start();
     }
 
-    private void OnVentanaClosed(object? sender, EventArgs e)
-    {
-        _temporizador.Tick -= OnTemporizadorTick;
-        _viewModel.SesionFinalizada -= OnSesionFinalizada;
-        _viewModel.Dispose();
-    }
+    internal SesionFinalizadaEventArgs? MotivoSalida { get; private set; }
 }
