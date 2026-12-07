@@ -166,6 +166,14 @@ Un paso se considera terminado cuando:
 - [x] Crear instrucciones permanentes en `AGENTS.md` y consolidar el plan individual.
 - [x] Registrar pendientes técnicos y funcionales y documentar la comparación de la línea base de EF Core en solo lectura.
 
+### Paso 1.3.1 — Integración de persistencia con la API
+
+- [x] Registrar la persistencia existente y conservar el control de vida del proceso.
+- [x] Validar el control de disponibilidad de PostgreSQL con `rerum_app` y las respuestas cuando no hay conexión.
+- [x] Registrar los resultados de compilación y pruebas en la [guía de progreso](03_Guia_Progreso.md).
+
+La reconciliación del historial de EF Core permanece pendiente y requiere aprobación independiente.
+
 ### Paso 1.3 — Autenticación y sesión única
 
 - [ ] Implementar hash de contraseñas con un algoritmo recomendado (Argon2id o PBKDF2 con iteraciones adecuadas).

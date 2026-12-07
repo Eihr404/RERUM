@@ -204,6 +204,41 @@ La respuesta es JSON estructurado:
 
 La API registra en consola con formato JSON y devuelve los errores no controlados como `ProblemDetails`. En desarrollo, las carpetas de imágenes, documentos y respaldos se crean bajo `src/Rerum.Server/storage/`; en producción se usan las rutas configuradas en `appsettings.json` o en variables de entorno.
 
+#### Verificar PostgreSQL desde la API
+
+`GET /health` comprueba el proceso y responde 200 aunque PostgreSQL esté inaccesible. `GET /health/ready` comprueba la conexión con el proveedor EF Core/Npgsql y responde 200 con `postgresql: Healthy` o 503 con `postgresql: Unhealthy`. La respuesta contiene el estado y la duración. La comprobación abre una conexión y no opera sobre tablas.
+
+Desde la raíz del repositorio, configura la variable en la sesión que inicia la API. El siguiente ejemplo solicita la contraseña sin mostrarla y retira la variable al detener el servidor.
+
+```powershell
+$rerumSecreto = Read-Host 'Contraseña de rerum_app' -AsSecureString
+$rerumConfiguracion = [System.Data.Common.DbConnectionStringBuilder]::new()
+$rerumConfiguracion['Host'] = 'localhost'
+$rerumConfiguracion['Port'] = 5432
+$rerumConfiguracion['Database'] = 'rerum'
+$rerumConfiguracion['Username'] = 'rerum_app'
+$rerumConfiguracion['Password'] = [System.Net.NetworkCredential]::new('', $rerumSecreto).Password
+try {
+    $env:ConnectionStrings__Rerum = $rerumConfiguracion.ConnectionString
+    dotnet run --project src/Rerum.Server
+} finally {
+    Remove-Item Env:ConnectionStrings__Rerum -ErrorAction SilentlyContinue
+    $rerumConfiguracion.Clear()
+    $rerumSecreto.Dispose()
+}
+```
+
+En una segunda consola, comprueba ambos estados. `-SkipHttpErrorCheck` está disponible en PowerShell 7.
+
+```powershell
+Invoke-WebRequest 'http://localhost:5246/health' -SkipHttpErrorCheck |
+    Select-Object StatusCode, Content
+Invoke-WebRequest 'http://localhost:5246/health/ready' -SkipHttpErrorCheck |
+    Select-Object StatusCode, Content
+```
+
+Para comprobar el 503 sin detener PostgreSQL, inicia otra ejecución con `ConnectionStrings__Rerum` ausente. Si se configuró la clave mediante otro proveedor, sobrescríbela para ese proceso con un destino local de prueba inaccesible. Verifica que `/health` conserve el 200.
+
 ### 3.8 Ejecutar el cliente WPF
 
 ```powershell
@@ -258,7 +293,7 @@ La carpeta de documentos debe ser accesible desde los equipos cliente por UNC. N
 
 El proyecto `Rerum.Infrastructure` ya incluye la migración inicial `20261206013632_Inicial`, que reproduce `database/01_schema.sql`. La herramienta `dotnet-ef` está declarada como herramienta local en `.config/dotnet-tools.json` (10.0.15); restaurarla con `dotnet tool restore`.
 
-La fábrica de diseño usa `RERUM_CONNECTION` y tiene una configuración local de respaldo. Configura el acceso autorizado fuera del repositorio. En tiempo de ejecución la clave prevista es `ConnectionStrings:Rerum`. El registro de persistencia en la API sigue pendiente.
+La fábrica de diseño usa `RERUM_CONNECTION` y tiene una configuración local de respaldo. Configura el acceso autorizado fuera del repositorio. En tiempo de ejecución la API registra la persistencia con `ConnectionStrings:Rerum` cuando la clave está configurada.
 
 #### Comprobación de la línea base en solo lectura
 

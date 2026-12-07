@@ -213,23 +213,32 @@ Falta por hacer el paso X sobre ...
 
 ## 4. Próximos pasos
 
+### 2026-12-06 — Paso 1.3.1: integración de persistencia con la API
+
+- **Estado:** validado y aprobado por el desarrollador.
+- **Cambios:** la API registra `AgregarPersistencia` cuando se configura `ConnectionStrings:Rerum`. La unidad de trabajo comparte el contexto por alcance. El contexto de auditoría conserva el actor sin asignar hasta que exista identidad autenticada. `/health` comprueba el proceso y `/health/ready` comprueba PostgreSQL.
+- **Verificación ejecutada por el agente durante la implementación:** compilaron los ocho proyectos con cero advertencias y errores en una ruta separada porque una instancia existente bloqueaba el directorio habitual. Pasaron las 29 pruebas unitarias. Con un servidor local temporal se comprobó HTTP 200 para `/health` y 503 para `/health/ready`, tanto sin conexión configurada como con un puerto inaccesible. El JSON se limitó al estado, las comprobaciones y la duración.
+- **Verificación ejecutada por el desarrollador:** compilación correcta y 38 pruebas aprobadas, 0 fallidas y 0 omitidas. `GET /health` devolvió HTTP 200, estado `ok` y 0.7 ms. `GET /health/ready` devolvió HTTP 200, estado `ok`, PostgreSQL `Healthy` y 918.4 ms. Se confirmó la conexión a `rerum` como `rerum_app`. El desarrollador retiró `RERUM_TEST_CONNECTION` al terminar las pruebas.
+- **Pendiente independiente:** reconciliar el historial de migraciones de EF Core, previa autorización.
+- **Commit:** pendiente de autorización. El paso 1.3.2 queda sujeto a aprobación.
+
 | Fase | Secuencia |
 |---|---|
 | 0 | Preparación completada (0.1 a 0.5). |
-| 1 | 1.1 Dominio, 1.2 Persistencia y 1.2.1 Consolidación completados. Pendientes 1.3 Autenticación y sesión única, 1.4 Autorización y aprobaciones, 1.5 Auditoría y errores. |
+| 1 | 1.1 Dominio, 1.2 Persistencia y 1.2.1 Consolidación completados. 1.3.1 Integración de persistencia validado. Pendientes el resto de 1.3 Autenticación y sesión única, 1.4 Autorización y aprobaciones, 1.5 Auditoría y errores. |
 | 2 | 2.1 Usuarios, 2.2 Catálogos, áreas y trabajadores, 2.3 Productos y códigos de barras, 2.4 Proveedores, 2.5 Compras, 2.6 Inventario y movimientos, 2.7 Préstamos y devoluciones, 2.8 Bajas, 2.9 Importación desde Excel, 2.10 Alertas, 2.11 Respaldos y restauración. |
 | 3 | Dashboard, indicadores de consumo, compras e inventario, y exportación a Excel. |
 | 4 | Integración y aceptación. |
 | 5 | Instaladores, manuales y entrega. |
 
-El próximo paso funcional es 1.3, previa aprobación. La reconciliación del historial de EF Core requiere autorización independiente.
+El paso 1.3.2 queda pendiente de aprobación. La reconciliación del historial de EF Core requiere autorización independiente.
 
 ### Pendientes técnicos
 
 | Pendiente | Acción futura |
 |---|---|
 | Historial EF Core | Comparar el esquema instalado mediante SQL y consultar el historial con el procedimiento de la guía de desarrollo. |
-| Registro de persistencia | Conectar `AgregarPersistencia` en la API. |
+| Registro de persistencia | Validado en el paso 1.3.1 con `rerum_app`. |
 | Concurrencia | Verificar saldos, préstamos simultáneos y efectos de aprobación dentro de transacciones con control de concurrencia. |
 | Auditoría e identidad | Obtener el actor desde la sesión autenticada. Probar atomicidad entre la operación auditada y el guardado posterior que completa identificadores. |
 | Formato de errores | Alinear `ProblemDetails` con `RespuestaError` antes de consumir errores en WPF. |
