@@ -5,7 +5,7 @@
 **Versión:** 1.0 — borrador para revisión  
 **Fecha:** 2026-12-05  
 **Rama del paso 1.2.1:** `feature/base-transversal`
-**Responsable del seguimiento:** desarrollador único.
+**Responsables del seguimiento:** Persona A y Persona B, cada una en sus actividades.
 
 > Esta guía es la fuente de verdad del avance real. Cada paso terminado se registra aquí con lo que se hizo y con la frase **“falta por hacer el paso X sobre …”**. Si un paso no está en esta guía, no se considera terminado.
 
@@ -238,7 +238,13 @@ Falta por hacer el paso X sobre ...
 | 4 | Integración y aceptación. |
 | 5 | Instaladores, manuales y entrega. |
 
-El paso 1.3.2 queda pendiente de aprobación. La reconciliación del historial de EF Core requiere autorización independiente.
+### Reorganización del desarrollo paralelo
+
+- **Persona A:** puede iniciar el diseño visual común de WPF y el análisis del paso 1.5, auditoría y manejo de errores.
+- **Persona B:** retomará el paso 1.3.2 y continuará con las actividades de autenticación y sesión única hasta 1.3.10.
+- **Compartido:** acordar los contratos transversales, aislar los entornos y coordinar el orden de cambios compartidos según el plan. Esta actualización documental queda a la espera de aprobación antes de iniciar implementación.
+
+La reconciliación del historial de EF Core requiere autorización independiente.
 
 ### Pendientes técnicos
 

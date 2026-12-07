@@ -70,11 +70,11 @@ git status --short --branch
 
 Reglas de ramas:
 
-- `main`: versión estable.
-- `feature/<modulo>`: trabajo de un módulo.
-- `fix/<tema>`: correcciones.
+- `main`: versiones estables.
+- `develop`: integración de actividades mediante PR.
+- `feature/*`: ramas de actividades individuales. Cada PR se dirige a `develop`.
 
-Verifica la rama autorizada antes de editar. En el paso 1.2.1 es `feature/base-transversal`. Si difiere, detente e informa. Commit, push, merge y cambio de rama requieren autorización.
+Promueve `develop` a `main` únicamente tras validar la integración. Antes de editar, verifica la rama autorizada y coordina cambios en entidades, contratos compartidos, migraciones, `Program.cs`, dependencias, configuración y `AGENTS.md`. Si la rama difiere de la prevista, detente e informa. Commit, push, merge y cambio de rama requieren autorización.
 
 ### 3.2 Verificar el SDK
 
@@ -339,6 +339,8 @@ Compara columnas, tipos, nulabilidad, valores por defecto, identidades, secuenci
 - Crea una migración incremental por cambio coherente. Conserva las ya aplicadas, revisa el SQL y prueba en una base limpia y en una copia representativa. Separa la cuenta de mantenimiento del rol operativo y el aprovisionamiento de roles y semillas del historial del esquema.
 
 ### 5.3 Pruebas de integración con PostgreSQL
+
+Cada desarrollador dispone de su propia base local y su entorno de pruebas, con conexiones y configuración independientes. Verifica el destino antes de ejecutar el fixture o comandos de mantenimiento. Comunica en el PR cualquier cambio de esquema y su orden de aplicación. Coordina el snapshot y las migraciones antes de generar cambios desde ambos entornos.
 
 Las pruebas de `Rerum.IntegrationTests` crean una base temporal, aplican la migración y la eliminan al terminar. Requieren una base de mantenimiento accesible en la variable `RERUM_TEST_CONNECTION`; si la variable no existe, las pruebas de persistencia se omiten.
 

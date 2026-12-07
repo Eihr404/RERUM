@@ -72,6 +72,10 @@ La API expone `GET /health` para comprobar que está viva. Responde JSON, regist
 
 ## Estado
 
-Fase 0 y pasos 1.1 (dominio y contratos) y 1.2 (persistencia) completados. El paso 1.2.1 consolida el desarrollo individual y registra los pendientes de la base transversal. El paso **1.3.1 — Integración de persistencia con la API** está validado. El paso 1.3.2 queda pendiente de aprobación y la reconciliación del historial de EF Core sigue pendiente por separado.
+Fase 0 y pasos 1.1 (dominio y contratos) y 1.2 (persistencia) completados. El paso 1.2.1 consolidó la documentación y la base transversal. El paso **1.3.1 — Integración de persistencia con la API** está validado con 38 pruebas aprobadas y conexión satisfactoria a PostgreSQL. El paso 1.3.2 queda pendiente de aprobación y la reconciliación del historial de EF Core sigue pendiente por separado.
+
+Persona A y Persona B continúan en paralelo. Persona A puede iniciar el diseño visual común de WPF y el análisis de auditoría y errores (1.5). Persona B retomará autenticación y sesión única desde 1.3.2. Los criterios de instalación, LAN y recuperación de 1.3.1.A se conservan y el descubrimiento automático sigue pendiente.
+
+Las actividades se desarrollan en `feature/*` mediante PR hacia `develop`. Tras la validación se integra `develop` en `main`. Cada persona usa su propia base local y su entorno de pruebas.
 
 Consulta [AGENTS.md](AGENTS.md), la [hoja de ruta](docs/02_Plan_Implementacion.md) y el [procedimiento de migraciones](docs/04_Guia_Desarrollo.md).

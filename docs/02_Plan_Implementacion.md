@@ -4,7 +4,7 @@
 **Documento:** Plan de implementación  
 **Versión:** 1.0 — borrador para revisión  
 **Fecha:** 2026-12-04  
-**Alcance:** sistema completo a cargo de un solo desarrollador.
+**Alcance:** sistema completo a cargo de Persona A y Persona B.
 
 > Este plan es una guía de ejecución. No se escribe código de aplicación hasta que la administración apruebe los documentos base. Cada paso debe terminar con pruebas y documentación breve. El commit se realiza cuando esté autorizado.
 
@@ -52,6 +52,8 @@ Un paso se considera terminado cuando:
 ---
 
 ## 4. Fase 0 — Preparación completada
+
+La preparación y los pasos 1.1, 1.2, 1.2.1 y 1.3.1 forman parte de la base ya completada o validada. Ambas personas conservan esta base y su evidencia histórica. La planificación 1.3.1.A se mantiene documentada y su implementación sigue pendiente.
 
 ### Paso 0.1 — Crear la solución y los proyectos
 
@@ -196,6 +198,8 @@ La actividad de planificación establece criterios para el despliegue y la recup
 
 ### Paso 1.3 — Autenticación y sesión única
 
+**Responsabilidad:** Persona B, pasos 1.3.2 a 1.3.10.
+
 - [ ] Implementar hash de contraseñas con un algoritmo recomendado (Argon2id o PBKDF2 con iteraciones adecuadas).
 - [ ] Implementar login con usuario/contraseña.
 - [ ] Validar `ESTADO_ADMIN`, bloqueo e intentos fallidos.
@@ -210,6 +214,8 @@ La actividad de planificación establece criterios para el despliegue y la recup
 **Commit:** `feat(auth): login, sesión única y cambio de contraseña`
 
 ### Paso 1.4 — Autorización y aprobaciones
+
+**Responsabilidad:** Persona B.
 
 - [ ] Implementar autorización por rol (`r_admin`, `r_asistente`).
 - [ ] Implementar el bloqueo global de escrituras para cuentas con `SOLO_LECTURA=TRUE`.
@@ -229,6 +235,8 @@ La actividad de planificación establece criterios para el despliegue y la recup
 
 ### Paso 1.5 — Auditoría y errores
 
+**Responsabilidad:** Persona A.
+
 - [ ] Registrar en `AUDITORIA` las acciones sensibles.
 - [ ] Guardar `DATOS_ANTES` y `DATOS_DESPUES` en JSONB.
 - [ ] Middleware de errores con códigos y mensajes claros, sin stack trace al cliente.
@@ -243,6 +251,8 @@ La actividad de planificación establece criterios para el despliegue y la recup
 ## 6. Fase 2 — Módulos funcionales
 
 ### Paso 2.1 — Usuarios
+
+**Responsabilidad:** Persona B.
 
 **Objetivo:** administrar cuentas de Administrador y Asistente.
 
@@ -260,10 +270,14 @@ La actividad de planificación establece criterios para el despliegue y la recup
 
 ### Paso 2.2 — Catálogos, áreas y trabajadores
 
+**Responsabilidad:** Persona A para catálogos y áreas. Persona B para trabajadores.
+
 - [ ] Implementar catálogos, áreas y gestión de trabajadores con los contratos y permisos existentes.
 - [ ] Verificar filtros y consultas para productos, proveedores, movimientos y préstamos.
 
 ### Paso 2.3 — Productos y códigos de barras
+
+**Responsabilidad:** Persona A.
 
 - [ ] CRUD de productos.
 - [ ] Código interno y códigos de proveedor.
@@ -278,6 +292,8 @@ La actividad de planificación establece criterios para el despliegue y la recup
 
 ### Paso 2.4 — Proveedores
 
+**Responsabilidad:** Persona A.
+
 - [ ] CRUD.
 - [ ] Código único.
 - [ ] Área/rubro.
@@ -285,6 +301,8 @@ La actividad de planificación establece criterios para el despliegue y la recup
 - [ ] Filtros.
 
 ### Paso 2.5 — Compras
+
+**Responsabilidad:** Persona A.
 
 - [ ] Registrar compra con proveedor, fecha, monto y detalles. **Solo Administrador.**
 - [ ] El Asistente no ve el módulo ni puede crear compras.
@@ -296,6 +314,8 @@ La actividad de planificación establece criterios para el despliegue y la recup
 
 ### Paso 2.6 — Inventario y movimientos
 
+**Responsabilidad:** Persona A.
+
 - [ ] Registrar salida de consumibles con detalle y cantidad.
 - [ ] Validar stock.
 - [ ] Aprobar/rechazar movimientos del Asistente.
@@ -305,6 +325,8 @@ La actividad de planificación establece criterios para el despliegue y la recup
 - [ ] Documentos por ruta (abrir, mostrar, verificar, actualizar).
 
 ### Paso 2.7 — Préstamos y devoluciones
+
+**Responsabilidad:** Persona B.
 
 **Objetivo:** registrar préstamos de activos, aprobarlos y devolverlos.
 
@@ -327,6 +349,8 @@ La actividad de planificación establece criterios para el despliegue y la recup
 
 ### Paso 2.8 — Bajas
 
+**Responsabilidad:** Persona B.
+
 **Objetivo:** dar de baja activos con justificación y control.
 
 - [ ] Backend: crear baja con motivo y justificación.
@@ -347,6 +371,8 @@ La actividad de planificación establece criterios para el despliegue y la recup
 **Commit:** `feat(bajas): baja física/lógica, aprobación e historial`
 
 ### Paso 2.9 — Importación desde Excel
+
+**Responsabilidad:** Persona B.
 
 **Objetivo:** importar el inventario real y, más adelante, plantillas de terceros.
 
@@ -370,12 +396,16 @@ La actividad de planificación establece criterios para el despliegue y la recup
 
 ### Paso 2.10 — Alertas
 
+**Responsabilidad:** Persona A.
+
 - [ ] Productos bajo stock mínimo.
 - [ ] Panel de alertas.
 - [ ] Uso opcional de lead time.
 - [ ] Filtros por área y tipo.
 
 ### Paso 2.11 — Respaldos y restauración
+
+**Responsabilidad:** Persona B.
 
 **Objetivo:** generar, listar, verificar y restaurar respaldos.
 
@@ -398,6 +428,10 @@ La actividad de planificación establece criterios para el despliegue y la recup
 
 ## 7. Fase 3 — Indicadores y reportes
 
+- **Persona A:** dashboard e indicadores de compras, consumo e inventario.
+- **Persona B:** indicadores administrativos, de préstamos y de bajas, e infraestructura común de exportación Excel.
+- **Compartida:** acordar filtros y totales, validar resultados y comprobar la exportación de todos los módulos.
+
 - [ ] Dashboard general.
 - [ ] Indicadores de consumo, compras e inventario.
 - [ ] Consultas de consumo por producto, área y período.
@@ -413,6 +447,8 @@ La actividad de planificación establece criterios para el despliegue y la recup
 
 ### Paso 4.1 — Integración de módulos
 
+**Responsabilidad:** Compartida.
+
 - [ ] Menú principal con todas las pantallas.
 - [ ] Navegación por rol.
 - [ ] Contratos estables entre módulos.
@@ -420,12 +456,16 @@ La actividad de planificación establece criterios para el despliegue y la recup
 
 ### Paso 4.2 — Pruebas de concurrencia
 
+**Responsabilidad:** Compartida.
+
 - [ ] Dos clientes intentan prestar el mismo activo.
 - [ ] Dos clientes descuentan el mismo consumible.
 - [ ] Dos sesiones de la misma cuenta.
 - [ ] Verificar transacciones y bloqueos.
 
 ### Paso 4.3 — Pruebas de seguridad
+
+**Responsabilidad:** Compartida, con Persona B a cargo de autorización y Persona A de auditoría y errores.
 
 - [ ] Asistente no puede crear productos, comprar, dar de baja, gestionar usuarios/categorías ni respaldos.
 - [ ] Asistente no puede aprobar.
@@ -438,12 +478,16 @@ La actividad de planificación establece criterios para el despliegue y la recup
 
 ### Paso 4.4 — Pruebas de respaldo y restauración
 
+**Responsabilidad:** Compartida, con Persona B a cargo de respaldos y restauración.
+
 - [ ] Generar respaldo.
 - [ ] Verificar.
 - [ ] Restaurar en base de prueba.
 - [ ] Comparar datos clave.
 
 ### Paso 4.5 — Aceptación con la administración
+
+**Responsabilidad:** Compartida.
 
 - [ ] Recorrer CA-01 a CA-09.
 - [ ] Registrar observaciones.
@@ -453,6 +497,10 @@ La actividad de planificación establece criterios para el despliegue y la recup
 ---
 
 ## 9. Fase 5 — Instaladores, manuales y entrega
+
+- **Persona A:** instalador de cliente y documentación técnica de instalación del cliente.
+- **Persona B:** instalador del servidor, recuperación y procedimientos técnicos correspondientes.
+- **Compartida:** manuales, capacitación, pruebas LAN, restauración verificable, documentación y entrega final.
 
 - [ ] Instalador del servidor (servicio/API + configuración).
 - [ ] Instalador del cliente WPF.
@@ -512,15 +560,31 @@ La actividad de planificación establece criterios para el despliegue y la recup
 |---|---|
 | Fase 0 — Preparación | 3–5 días |
 | Fase 1 — Base transversal | 5–8 días |
-| Fases 2 y 3 — Módulos funcionales e indicadores | Por reestimar según la secuencia individual. |
+| Fases 2 y 3 — Módulos funcionales e indicadores | Por reestimar según dependencias y trabajo paralelo. |
 | Fase 4 — Integración y aceptación | 5–8 días |
 | Fase 5 — Entrega | 3–5 días |
 
-Completar los módulos según sus dependencias y validar cada paso antes de solicitar la aprobación del siguiente.
+A y B pueden avanzar en actividades independientes según la matriz. Validar cada paso antes de solicitar aprobación del siguiente.
 
 ---
 
 ## 13. Dependencias y riesgos del plan
+
+### Trabajo paralelo
+
+Las actividades sin número propio se mantienen dentro de las fases existentes. Los acuerdos previos se registran en los [contratos transversales](01_Contexto_Y_Arquitectura.md#93-contratos-compartidos). El diseño visual común y el análisis de 1.5 pueden comenzar en paralelo con 1.3.2. Cada integración funcional espera a que estén disponibles sus dependencias.
+
+| Frente | Persona A | Persona B | Dependencia de integración |
+|---|---|---|---|
+| Base transversal | Diseño visual común y componentes WPF, configuración del cliente HTTP y análisis de 1.5. | Retomar 1.3.2 y continuar hasta 1.3.10. Preparar 1.4 conforme avance la base de sesión. | A y B acuerdan sesión, errores y navegación. La auditoría con actor real depende de la identidad de B. Las pantallas autenticadas usan el cliente HTTP y los recursos comunes de A. |
+| Datos maestros | Catálogos, áreas, productos, códigos de barras y proveedores. | Usuarios, permisos y trabajadores. | Identificadores, consultas y políticas comunes. Trabajadores de B habilitan el flujo de movimientos de A cuando corresponde. |
+| Operaciones | Compras, inventario, movimientos y alertas. | Préstamos, devoluciones, bajas e importación Excel. | Los flujos de B requieren catálogo y productos de A. Los efectos de aprobación de ambos utilizan 1.4 y la auditoría de A. A y B validan juntos stock y disponibilidad concurrentes. |
+| Información | Dashboard e indicadores de compras, consumo e inventario. | Indicadores administrativos, de préstamos y bajas. Infraestructura común para exportar Excel. | Los indicadores consumen datos de operaciones validadas. La exportación de A depende de la interfaz común de B. |
+| Despliegue y recuperación | Descubrimiento automático del servidor e instalador del cliente. | Respaldos y restauración, instalador del servidor y recuperación. | A y B acuerdan HTTPS, identidad del servidor y configuración manual. Prueban juntos instalación sin Internet, cambio de IP y recuperación en otro equipo. |
+
+La coordinación de migraciones, las pruebas de concurrencia y LAN, la integración, la aceptación y la entrega son compartidas. Cada persona mantiene sus pruebas y documenta su avance. Los PR hacia `develop` registran dependencias, cambios compartidos y verificación de los contratos afectados. El descubrimiento automático y la reconciliación del historial de EF Core permanecen pendientes.
+
+### Riesgos registrados
 
 | Dependencia / riesgo | Mitigación |
 |---|---|

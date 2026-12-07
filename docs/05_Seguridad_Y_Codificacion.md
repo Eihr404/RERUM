@@ -207,6 +207,8 @@ La administración decidió **no subir ni copiar** estos archivos: solo se guard
 
 ## 8. Red y transporte
 
+Persona A y Persona B comparten el diseño y la validación de HTTPS. A integra el cliente HTTP y el descubrimiento pendiente. B integra la autenticación y el despliegue del servidor. Antes de integrar estos cambios, acuerdan el establecimiento de confianza, la comprobación de identidad antes de enviar credenciales y su recuperación tras cambiar la IP o el equipo. Ambos verifican los escenarios LAN y la configuración manual alternativa.
+
 - La API escucha solo en la interfaz de la red local, no en Internet.
 - Firewall del servidor: abrir únicamente el puerto de la API y PostgreSQL solo para administración.
 - Preferir **HTTPS** con certificado local emitido por la organización.

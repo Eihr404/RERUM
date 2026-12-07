@@ -663,7 +663,7 @@ Cada pantalla debe respetar el rol: el Asistente no ve compras, categorías/áre
 
 ## 9. Organización del desarrollo
 
-Un solo desarrollador es responsable de los módulos completos, desde la persistencia hasta API, WPF y pruebas. Seguir la secuencia del [plan](02_Plan_Implementacion.md). La base transversal precede a los módulos funcionales. Catálogos, productos y proveedores habilitan compras e inventario. Préstamos y bajas reutilizan productos, trabajadores, permisos, auditoría y aprobaciones.
+Persona A y Persona B son responsables de sus módulos desde la aplicación hasta la API, WPF y pruebas. El [plan de implementación](02_Plan_Implementacion.md) asigna los pasos y contiene la matriz de trabajo paralelo. Los cambios transversales requieren acuerdo de ambas personas.
 
 ### 9.3 Contratos compartidos
 
@@ -675,22 +675,35 @@ Un solo desarrollador es responsable de los módulos completos, desde la persist
 - Enums serializados como texto.
 - Identificadores de entidad estables.
 
+Antes de comenzar el desarrollo paralelo, acordar y registrar estas interfaces. Sus detalles siguen pendientes de acuerdo.
+
+| Contrato transversal | Acuerdo necesario |
+|---|---|
+| Identidad, sesión y permisos (B y A) | Propagación de identidad de sesión al cliente HTTP, contexto de auditoría y políticas. Estados y errores de sesión, roles, solo lectura, presidente y cierre o revocación. |
+| API y WPF (A y B) | Métodos y rutas, DTO, errores y códigos HTTP, paginación y fechas. Alinear `ProblemDetails` con el formato de error acordado. Definir navegación, estados de carga y validación para las vistas de ambos. |
+| Aprobaciones, auditoría y transacciones (B y A) | Solicitante y autorizador, estados y efectos de aprobación, eventos registrados, límites transaccionales, reintentos y comportamiento ante concurrencia. |
+| Productos, áreas y trabajadores (A y B) | Identificadores estables, búsquedas y DTO compartidos. Acordar interfaces para reposición, préstamos, bajas e importación. Mantener abiertas las decisiones funcionales sin confirmar. |
+| Indicadores y Excel (A y B) | Filtros, fechas, unidades y totales. Acordar la entrada de la infraestructura Excel común de B y su consumo por los indicadores de A. |
+| Conexión LAN, HTTPS y recuperación (A y B) | Configuración de destino manual y descubierto, validación de identidad antes de enviar credenciales y recuperación de conexión o confianza al cambiar IP o equipo. Coordinar los instaladores y las pruebas sin Internet. |
+| Persistencia y despliegue (A y B) | Propiedad del cambio, migración incremental y orden de incorporación, entornos de prueba, configuración compatible y evidencia de restauración. |
+
 ### 9.4 Archivos compartidos
 
-Para evitar conflictos:
-
-- `DbContext`: configuraciones por entidad en archivos separados.
-- `Program.cs`: cada módulo registra sus servicios en un método propio (`AddInventario()`, `AddPrestamos()`, etc.).
-- Menú principal: cada módulo agrega su entrada en un archivo de configuración de navegación.
-- Conservar las migraciones aplicadas y crear cambios incrementales.
+| Archivo o componente | Riesgo y coordinación |
+|---|---|
+| `Rerum.Domain` y `Rerum.Contracts` | Cambios incompatibles de entidades, DTO o reglas. Acordar forma, consumidores y secuencia antes de editar. |
+| `RerumDbContext`, configuraciones EF, migraciones y snapshot | Colisiones del modelo o dependencias entre migraciones. Coordinar un responsable por cambio, incorporar en orden y conservar las migraciones aplicadas. |
+| `Program.cs`, registro de dependencias y configuración | Colisión de registros, opciones, rutas o ciclos de vida. Cada módulo concentra sus registros en su extensión y coordina la composición central. |
+| Menú, navegación, recursos WPF y cliente HTTP | Vistas con estilos o contratos divergentes. A mantiene los componentes comunes y coordina con B los puntos de extensión. Cada módulo agrega sus entradas conforme al contrato de navegación. |
+| Configuración, infraestructura de pruebas, documentación y `AGENTS.md` | Resultados irreproducibles o instrucciones contradictorias. Acordar el orden de edición y actualizar la bitácora con evidencia por actividad. |
 
 ### 9.5 Git
 
-- Rama estable: `main`. Comprobar la rama autorizada antes de editar.
-- Ramas de trabajo: `feature/<modulo>` y `fix/<tema>`.
-- Commits locales frecuentes, incluso sin push, para permitir rollback.
-- Commit, push y merge requieren autorización.
-- Mensajes de commit en formato claro: `feat(prestamos): ...`, `fix(bajas): ...`, `docs: ...`, `test: ...`.
+- `main` contiene versiones estables. `develop` integra el trabajo. Cada actividad se desarrolla en `feature/*` y propone un PR hacia `develop`.
+- Integrar `develop` en `main` únicamente después de validar la integración. Registrar pruebas y cambios compartidos en el PR.
+- Antes de editar un archivo compartido, acordar quién lo toca, en qué rama y en qué orden entra. Cada persona dispone de una base local y un entorno de pruebas propios.
+- Comprobar la rama autorizada antes de editar. Commit, push, merge y cambios de rama requieren autorización. Usar mensajes claros, por ejemplo `feat(prestamos): registrar devoluciones`.
+
 
 ---
 

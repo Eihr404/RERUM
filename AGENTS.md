@@ -1,6 +1,6 @@
 # Instrucciones de trabajo para RERUM
 
-RERUM centraliza el inventario del Conjunto Habitacional Dos Hemisferios. Un solo desarrollador completa el sistema para Windows y la red local. Consulta los documentos 01 a 05 de `docs/` para alcance, secuencia, progreso, desarrollo y seguridad. Conserva las decisiones aprobadas. Registra como pendiente cualquier regla por confirmar y solicita decisión antes de implementarla.
+RERUM centraliza el inventario del Conjunto Habitacional Dos Hemisferios. Persona A y Persona B desarrollan en paralelo el sistema para Windows y la red local según el plan vigente. Consulta los documentos 01 a 05 de `docs/` para alcance, secuencia, progreso, desarrollo y seguridad. Conserva las decisiones aprobadas. Registra como pendiente cualquier regla por confirmar y solicita decisión antes de implementarla.
 
 ## Arquitectura y convenciones
 
@@ -27,9 +27,16 @@ RERUM centraliza el inventario del Conjunto Habitacional Dos Hemisferios. Un sol
 - Verifica la identidad del servidor antes de enviar credenciales. Aplica la misma comprobación al configurar una dirección manual, redescubrir el servidor o recuperar el servicio en otro equipo.
 - Conserva los datos en el servidor al reinstalar clientes. Documenta instalación, migración a otro equipo y recuperación. Verifica la restauración de la base y de los archivos necesarios, incluidas las rutas compartidas y la configuración aplicable.
 
+## Coordinación entre Persona A y Persona B
+
+- A lidera auditoría y errores, WPF común y cliente HTTP, catálogos, áreas, productos, proveedores, compras, movimientos, alertas, dashboard operativo, descubrimiento LAN e instalador del cliente.
+- B lidera autenticación desde 1.3.2 hasta 1.3.10, autorización y aprobaciones, usuarios, trabajadores, préstamos, bajas, importación, respaldos, indicadores administrativos, exportación Excel común e instalador y recuperación del servidor.
+- Ambas personas acuerdan contratos transversales y HTTPS, coordinan base de datos y migraciones, y comparten concurrencia, integración, aceptación, pruebas LAN, documentación y entrega. Antes de tocar entidades, contratos, migraciones, `Program.cs`, registro de dependencias o `AGENTS.md`, acuerden responsable, alcance y orden de incorporación. Eviten editar el mismo archivo compartido en paralelo sin coordinación.
+- Cada persona usa su propia base local, configuración y entorno de pruebas. Consulta la matriz del plan y los contratos previos de la arquitectura antes de abrir una actividad.
+
 ## Flujo y cierre
 
-1. Comprueba `git status --short --branch`, la rama esperada y el alcance antes de editar. Si la rama difiere, informa y detente. Respeta los cambios existentes. Usa `main` como rama estable y ramas `feature/*` o `fix/*` para trabajo autorizado. Commit, push, merge y cambios de rama requieren autorización.
+1. Comprueba `git status --short --branch`, la rama esperada y el alcance antes de editar. Si la rama difiere, informa y detente. Respeta los cambios existentes. Usa `main` para versiones estables, `develop` para integración y `feature/*` para actividades individuales. Dirige los PR a `develop` y promueve `develop` a `main` únicamente después de la validación. Commit, push, merge y cambios de rama requieren autorización.
 2. Ejecuta `dotnet build Rerum.sln` y `dotnet test tests/Rerum.UnitTests/Rerum.UnitTests.csproj`. Ejecuta la integración solo con `RERUM_TEST_CONNECTION` autorizada. Valida en WPF contra la API cuando el paso incluya flujo de usuario y verifica permisos y auditoría cuando correspondan.
 3. Un paso termina al cubrir sus criterios de aceptación, compilar sin advertencias, superar las pruebas aplicables y revisar alcance y formato con Git. Actualiza obligatoriamente la guía de progreso con evidencia, decisiones, limitaciones y siguiente paso. Registra el commit cuando se autorice y exista.
 4. Informa los archivos cambiados, errores, decisiones, verificaciones y funcionalidades pendientes. Distingue resultados ejecutados de verificaciones históricas y pruebas omitidas. Detente al concluir el paso y espera aprobación antes de iniciar el siguiente.
