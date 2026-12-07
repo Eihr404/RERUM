@@ -7,6 +7,12 @@ public sealed class AuthOptions
     public int TokenHoras { get; set; } = 8;
 
     public int InactividadMinutos { get; set; } = 30;
+
+    /// <summary>Intentos fallidos consecutivos antes de bloquear la cuenta.</summary>
+    public int MaxIntentosFallidos { get; set; } = 5;
+
+    /// <summary>Duración del bloqueo temporal tras superar los intentos permitidos.</summary>
+    public int MinutosBloqueo { get; set; } = 15;
 }
 
 public sealed class BajaFisicaOptions

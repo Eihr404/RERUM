@@ -4,15 +4,15 @@
 **Documento:** Plan de implementación  
 **Versión:** 1.0 — borrador para revisión  
 **Fecha:** 2026-12-04  
-**Alcance:** Persona B (autenticación/usuarios, préstamos, bajas, importación, respaldos) y dependencias con Persona A.
+**Alcance:** sistema completo a cargo de Persona A y Persona B.
 
-> Este plan es una guía de ejecución. No se escribe código de aplicación hasta que la administración apruebe los documentos base. Cada paso debe terminar con pruebas, documentación breve y un commit local.
+> Este plan es una guía de ejecución. No se escribe código de aplicación hasta que la administración apruebe los documentos base. Cada paso debe terminar con pruebas y documentación breve. El commit se realiza cuando esté autorizado.
 
 ---
 
 ## 1. Principios de trabajo
 
-1. **Un paso, un commit.** Cada paso del plan se cierra con un commit local descriptivo.
+1. **Un paso, un commit.** Cada paso del plan prepara un commit local descriptivo para su autorización.
 2. **No avanzar con errores abiertos.** Si una prueba falla, se corrige antes de seguir.
 3. **No suponer reglas.** Cualquier duda funcional se consulta y se documenta.
 4. **Módulos completos.** Cada módulo incluye base de datos, dominio, aplicación, API, WPF y pruebas.
@@ -34,7 +34,7 @@ Un paso se considera terminado cuando:
 - [ ] La operación sensible genera auditoría.
 - [ ] No hay secretos, credenciales ni datos de demostración en el código.
 - [ ] La documentación y la guía de progreso se actualizaron.
-- [ ] Existe un commit local con mensaje claro.
+- [ ] Se preparó un mensaje de commit claro y se registró el commit si fue autorizado.
 
 ---
 
@@ -44,14 +44,16 @@ Un paso se considera terminado cuando:
 |---|---|---|
 | 0 | Preparación del repositorio, solución, base de datos y convenciones. | Proyecto compilable y base regularizada. |
 | 1 | Base transversal: dominio, contratos, infraestructura, autenticación, sesión, auditoría, aprobaciones. | Plataforma mínima segura. |
-| 2 | Módulos de Persona B. | Autenticación/usuarios, préstamos, bajas, importación y respaldos completos. |
-| 3 | Módulos de Persona A. | Productos, inventario, proveedores, compras y alertas. |
+| 2 | Módulos funcionales. | Operación y administración de inventario. |
+| 3 | Indicadores y reportes. | Dashboard, indicadores y exportación a Excel. |
 | 4 | Indicadores, integración y pruebas de aceptación. | Sistema completo y probado. |
 | 5 | Instalador, manuales y entrega. | Entrega instalable y documentada. |
 
 ---
 
-## 4. Fase 0 — Preparación
+## 4. Fase 0 — Preparación completada
+
+La preparación y los pasos 1.1, 1.2, 1.2.1 y 1.3.1 forman parte de la base ya completada o validada. Ambas personas conservan esta base y su evidencia histórica. La planificación 1.3.1.A se mantiene documentada y su implementación sigue pendiente.
 
 ### Paso 0.1 — Crear la solución y los proyectos
 
@@ -161,40 +163,81 @@ Un paso se considera terminado cuando:
 
 **Commit:** `feat(infra): DbContext, mapeos y repositorios`
 
+### Paso 1.2.1 — Consolidación técnica y documental
+
+- [x] Crear instrucciones permanentes en `AGENTS.md` y consolidar el plan individual.
+- [x] Registrar pendientes técnicos y funcionales y documentar la comparación de la línea base de EF Core en solo lectura.
+
+### Paso 1.3.1 — Integración de persistencia con la API
+
+- [x] Registrar la persistencia existente y conservar el control de vida del proceso.
+- [x] Validar el control de disponibilidad de PostgreSQL con `rerum_app` y las respuestas cuando no hay conexión.
+- [x] Registrar los resultados de compilación y pruebas en la [guía de progreso](03_Guia_Progreso.md).
+
+La reconciliación del historial de EF Core permanece pendiente y requiere aprobación independiente.
+
+### Paso 1.3.1.A — Planificación técnica de instalación, conectividad y recuperación
+
+La actividad de planificación establece criterios para el despliegue y la recuperación. El descubrimiento automático en la LAN queda como **requisito técnico pendiente de implementación y validación**. Los criterios se verificarán al implementar los componentes correspondientes y durante la aceptación del despliegue.
+
+| Criterio | Evidencia de aceptación futura |
+|---|---|
+| Instalación sin editar código fuente | Instalar servidor y cliente con los recursos de distribución y configurar el entorno por medios externos al código. |
+| Funcionamiento sin IP estática | Ejecutar ambos componentes en una LAN con dirección asignada dinámicamente. |
+| Descubrimiento automático en la LAN | Desde un cliente sin dirección configurada, encontrar el servidor autorizado en la LAN de prueba. |
+| Configuración manual alternativa | Con el descubrimiento indisponible, indicar manualmente la dirección o nombre del servidor y conectar después de validar su identidad. |
+| Recuperación ante cambios de IP | Cambiar la IP del servidor y recuperar la conexión mediante redescubrimiento o actualización manual, conservando la validación de identidad. |
+| Identidad antes de credenciales | Confirmar que el cliente solo envía credenciales después de verificar al servidor. Probar rechazo ante identidad desconocida o no válida, tanto por descubrimiento como por configuración manual. |
+| Reinstalación de clientes | Reinstalar un cliente y verificar que los datos del servidor siguen disponibles. |
+| Migración o recuperación en otro computador | Recuperar el servicio en un equipo de reemplazo y verificar una conexión desde el cliente conforme al procedimiento documentado. |
+| Restauración de información y archivos | Restaurar el respaldo en un entorno aislado y verificar datos de inventario, imágenes y acceso a los documentos referenciados. Los documentos compartidos requieren respaldo y restauración de sus archivos además de las rutas guardadas en PostgreSQL. |
+| Operación sin Internet | Instalar con los recursos disponibles localmente y comprobar conectividad, acceso y recuperación con Internet desconectado y la LAN disponible. |
+| Procedimientos documentados | Ejecutar instalación y recuperación siguiendo los procedimientos y registrar el resultado, la versión y los datos y archivos comprobados. |
+
+**Riesgos y limitaciones.** El descubrimiento puede estar limitado por cortafuegos, aislamiento de clientes, segmentación de red o restricciones de difusión. Puede haber varios candidatos o anuncios que suplanten al servidor. La detección solo aporta direcciones candidatas. La identidad debe validarse por un mecanismo de confianza antes de autenticar al usuario. La selección ante varios candidatos y el mecanismo de descubrimiento y confianza quedan pendientes de diseño. Debe documentarse cómo se conserva o vuelve a establecer la confianza al reemplazar el servidor. La configuración manual cubre el caso en que el descubrimiento no funciona, siempre que exista conectividad entre cliente y servidor.
+
 ### Paso 1.3 — Autenticación y sesión única
 
-- [ ] Implementar hash de contraseñas con un algoritmo recomendado (Argon2id o PBKDF2 con iteraciones adecuadas).
-- [ ] Implementar login con usuario/contraseña.
-- [ ] Validar `ESTADO_ADMIN`, bloqueo e intentos fallidos.
-- [ ] Crear sesión con token opaco; guardar solo el hash.
-- [ ] Aplicar la regla de una sola sesión activa.
-- [ ] Implementar logout, expiración por inactividad y revocación por Administrador.
-- [ ] Implementar cambio de contraseña obligatorio.
-- [ ] Registrar login/logout en auditoría.
-- [ ] Endpoints: `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/change-password`.
-- [ ] Pruebas: credenciales válidas/inválidas, cuenta inactiva, bloqueo, segunda sesión, expiración.
+**Responsabilidad:** Persona B, pasos 1.3.2 a 1.3.10.
+
+- [x] Implementar hash de contraseñas con un algoritmo recomendado (Argon2id o PBKDF2 con iteraciones adecuadas). — **Paso 1.3.2 completado:** `ServicioPassword` con PBKDF2-HMAC-SHA256, 600.000 iteraciones, sal de 128 bits y formato compatible con `scripts/Generar-HashPassword.ps1`.
+- [x] Implementar login con usuario/contraseña. — **Paso 1.3.3:** `ServicioAutenticacion` + `POST /auth/login`.
+- [x] Validar `ESTADO_ADMIN`, bloqueo e intentos fallidos. — **Paso 1.3.3:** valida cuenta activa, bloqueo vigente y bloquea tras 5 intentos fallidos (configurable).
+- [x] Crear sesión con token opaco; guardar solo el hash. — **Paso 1.3.3:** token de 256 bits y hash SHA-256 en `SESION_USUARIO`; la validación del token corresponde al Paso 1.3.4.
+- [x] Aplicar la regla de una sola sesión activa. — **Paso 1.3.3:** rechaza un segundo inicio sin cerrar la sesión existente.
+- [x] Validar el token de sesión en cada petición autenticada. — **Paso 1.3.4:** `ServicioSesiones` y esquema `Sesion`; valida sesión activa, expiración absoluta e inactividad, cierra sesiones vencidas y protege `GET /auth/me`.
+- [x] Implementar logout, expiración por inactividad y revocación por Administrador. — **Paso 1.3.5:** `POST /auth/logout` cierra la sesión actual y `POST /auth/usuarios/{idUsuario}/revocar` permite al rol `r_admin` revocar las sesiones activas; la expiración se aplica al validar el token y antes de aceptar un nuevo login.
+- [x] Implementar cambio de contraseña obligatorio. — **Paso 1.3.6:** `ServicioAutenticacion.CambiarPasswordAsync`, endpoint `POST /auth/change-password` y `MiddlewarePasswordObligatoria` para bloquear otras rutas mientras `DEBE_CAMBIAR_PASSWORD` siga activo.
+- [x] Registrar login/logout en auditoría. — **Pasos 1.3.3, 1.3.5 y 1.3.6:** se auditan `LOGIN`, `LOGIN_FALLIDO`, `LOGIN_RECHAZADO`, `LOGOUT`, `SESION_REVOCADA`, `CAMBIO_PASSWORD` y `CAMBIO_PASSWORD_FALLIDO`.
+- [x] Endpoints: `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/change-password`. — **Paso 1.3.6:** todos disponibles, además de `POST /auth/usuarios/{idUsuario}/revocar`.
+- [x] Pruebas: credenciales válidas/inválidas, cuenta inactiva, bloqueo, segunda sesión, expiración. — **Paso 1.3.9:** cubiertos en pruebas unitarias y en las 6 pruebas HTTP de `AutenticacionFlujoApiTests`. El cierre aprobó 129 unitarias y 21 de integración; 8 pruebas de PostgreSQL, incluida `FlujoAutenticacionCompletoContraPostgreSqlReal`, quedaron omitidas por no configurar `RERUM_TEST_CONNECTION`.
 
 **Commit:** `feat(auth): login, sesión única y cambio de contraseña`
 
 ### Paso 1.4 — Autorización y aprobaciones
 
-- [ ] Implementar autorización por rol (`r_admin`, `r_asistente`).
-- [ ] Implementar el bloqueo global de escrituras para cuentas con `SOLO_LECTURA=TRUE`.
-- [ ] Implementar la restricción de `HORA_LIMITE_PRESTAMO` solo para `ES_PRESIDENTE`.
-- [ ] Implementar políticas por módulo y por acción.
-- [ ] Implementar el servicio de aprobaciones:
-  - crear solicitud;
-  - aprobar;
-  - rechazar;
-  - consultar pendientes;
-  - registrar auditoría.
-- [ ] Definir la regla: operación de Asistente → `PENDIENTE`; operación de Admin → `APROBADA` (con `ID_AUTORIZA` = mismo admin).
-- [ ] Endpoints de aprobación por módulo.
-- [ ] Pruebas de permisos: Asistente no puede crear productos, ni comprar, ni dar de baja, ni gestionar usuarios/categorías; una cuenta `SOLO_LECTURA` no puede escribir.
+**Responsabilidad:** Persona B.
+
+- [x] Implementar autorización por rol (`r_admin`, `r_asistente`) y políticas por capacidad (`PuedeComprar`, `PuedeDarBaja`, `PuedeGestionarUsuarios`, `PuedeGestionarCatalogos`, `PuedeAprobar`, entre otras).
+- [x] Implementar el bloqueo global de escrituras para cuentas con `SOLO_LECTURA=TRUE`, conservando login, logout y cambio de contraseña.
+- [x] Implementar la restricción de `HORA_LIMITE_PRESTAMO` solo para `ES_PRESIDENTE` con permisos de escritura.
+- [x] Implementar políticas por módulo y por acción.
+- [x] Implementar el servicio compartido de aprobaciones para consultar pendientes, aprobar y rechazar compras, movimientos, préstamos y bajas, con auditoría automática.
+- [x] Definir y reutilizar la regla: operación de Asistente → `PENDIENTE`; operación de Admin → `APROBADA` (con `ID_AUTORIZA` = mismo admin).
+- [x] Endpoints de bandeja, aprobación y rechazo por módulo.
+- [x] Pruebas HTTP de permisos: el Asistente no puede aprobar, las acciones administrativas exigen Administrador y la cuenta `SOLO_LECTURA` no puede escribir.
+
+- [x] Serializar la resolución de cada solicitud con `pg_advisory_xact_lock` dentro de la transacción; el interceptor guarda el cambio y su auditoría en la misma transacción.
+
+**Verificación de cierre:** build y formato correctos; 143 pruebas unitarias y 26 de integración aprobadas. Nueve pruebas dependientes de PostgreSQL quedaron omitidas por falta de `RERUM_TEST_CONNECTION`, incluida la prueba concurrente de aprobación y auditoría.
+
+**Límite de alcance:** los comandos de cada módulo crean sus propios agregados operacionales en los pasos funcionales y usan las reglas de estado inicial ya definidas en Domain. Este servicio compartido administra la bandeja y la resolución, sin aceptar objetos arbitrarios de solicitud ni duplicar la validación de stock, disponibilidad o baja de esos módulos.
 
 **Commit:** `feat(auth): autorización por roles y flujo de aprobación`
 
 ### Paso 1.5 — Auditoría y errores
+
+**Responsabilidad:** Persona A.
 
 - [ ] Registrar en `AUDITORIA` las acciones sensibles.
 - [ ] Guardar `DATOS_ANTES` y `DATOS_DESPUES` en JSONB.
@@ -207,9 +250,11 @@ Un paso se considera terminado cuando:
 
 ---
 
-## 6. Fase 2 — Módulos de Persona B
+## 6. Fase 2 — Módulos funcionales
 
 ### Paso 2.1 — Usuarios
+
+**Responsabilidad:** Persona B.
 
 **Objetivo:** administrar cuentas de Administrador y Asistente.
 
@@ -225,7 +270,65 @@ Un paso se considera terminado cuando:
 
 **Commit:** `feat(usuarios): CRUD y reglas de cuentas`
 
-### Paso 2.2 — Base de préstamos
+### Paso 2.2 — Catálogos, áreas y trabajadores
+
+**Responsabilidad:** Persona A para catálogos y áreas. Persona B para trabajadores.
+
+- [ ] Implementar catálogos, áreas y gestión de trabajadores con los contratos y permisos existentes.
+- [ ] Verificar filtros y consultas para productos, proveedores, movimientos y préstamos.
+
+### Paso 2.3 — Productos y códigos de barras
+
+**Responsabilidad:** Persona A.
+
+- [ ] CRUD de productos.
+- [ ] Código interno y códigos de proveedor.
+- [ ] Imagen.
+- [ ] Tipo consumible/activo.
+- [ ] Estado operativo y estado de disponibilidad.
+- [ ] Categoría/área.
+- [ ] Fechas de adquisición, fabricación y caducidad.
+- [ ] Filtros por nombre, código, área, tipo y estado.
+- [ ] Solo Administrador crea/edita.
+- [ ] Vincular el alta de productos nuevos con compras y comprobar la búsqueda por código interno y de proveedor.
+
+### Paso 2.4 — Proveedores
+
+**Responsabilidad:** Persona A.
+
+- [ ] CRUD.
+- [ ] Código único.
+- [ ] Área/rubro.
+- [ ] Lead time opcional.
+- [ ] Filtros.
+
+### Paso 2.5 — Compras
+
+**Responsabilidad:** Persona A.
+
+- [ ] Registrar compra con proveedor, fecha, monto y detalles. **Solo Administrador.**
+- [ ] El Asistente no ve el módulo ni puede crear compras.
+- [ ] Estado `PENDIENTE/APROBADA/RECHAZADA/ANULADA`.
+- [ ] Aprobación.
+- [ ] Al aprobar, ingresar stock y actualizar costo si corresponde.
+- [ ] Documentos por ruta (abrir, mostrar, verificar, actualizar).
+- [ ] Filtros.
+
+### Paso 2.6 — Inventario y movimientos
+
+**Responsabilidad:** Persona A.
+
+- [ ] Registrar salida de consumibles con detalle y cantidad.
+- [ ] Validar stock.
+- [ ] Aprobar/rechazar movimientos del Asistente.
+- [ ] Reposición de stock de productos existentes (escaneo o manual), con aprobación.
+- [ ] La reposición es un ajuste de stock: **no crea compra** y no permite crear productos.
+- [ ] Historial y filtros.
+- [ ] Documentos por ruta (abrir, mostrar, verificar, actualizar).
+
+### Paso 2.7 — Préstamos y devoluciones
+
+**Responsabilidad:** Persona B.
 
 **Objetivo:** registrar préstamos de activos, aprobarlos y devolverlos.
 
@@ -246,7 +349,9 @@ Un paso se considera terminado cuando:
 
 **Commit:** `feat(prestamos): registro, aprobación, devolución y rutas de documentos`
 
-### Paso 2.3 — Bajas
+### Paso 2.8 — Bajas
+
+**Responsabilidad:** Persona B.
 
 **Objetivo:** dar de baja activos con justificación y control.
 
@@ -267,7 +372,9 @@ Un paso se considera terminado cuando:
 
 **Commit:** `feat(bajas): baja física/lógica, aprobación e historial`
 
-### Paso 2.4 — Importación desde Excel
+### Paso 2.9 — Importación desde Excel
+
+**Responsabilidad:** Persona B.
 
 **Objetivo:** importar el inventario real y, más adelante, plantillas de terceros.
 
@@ -289,7 +396,18 @@ Un paso se considera terminado cuando:
 
 **Commit:** `feat(importacion): lectura, validación e importación transaccional`
 
-### Paso 2.5 — Respaldos y restauración
+### Paso 2.10 — Alertas
+
+**Responsabilidad:** Persona A.
+
+- [ ] Productos bajo stock mínimo.
+- [ ] Panel de alertas.
+- [ ] Uso opcional de lead time.
+- [ ] Filtros por área y tipo.
+
+### Paso 2.11 — Respaldos y restauración
+
+**Responsabilidad:** Persona B.
 
 **Objetivo:** generar, listar, verificar y restaurar respaldos.
 
@@ -308,8 +426,16 @@ Un paso se considera terminado cuando:
 
 **Commit:** `feat(respaldos): generación, verificación y restauración`
 
-### Paso 2.6 — Apoyo en indicadores
+---
 
+## 7. Fase 3 — Indicadores y reportes
+
+- **Persona A:** dashboard e indicadores de compras, consumo e inventario.
+- **Persona B:** indicadores administrativos, de préstamos y de bajas, e infraestructura común de exportación Excel.
+- **Compartida:** acordar filtros y totales, validar resultados y comprobar la exportación de todos los módulos.
+
+- [ ] Dashboard general.
+- [ ] Indicadores de consumo, compras e inventario.
 - [ ] Consultas de consumo por producto, área y período.
 - [ ] Exportación a Excel.
 - [ ] Filtros y vistas guardadas.
@@ -319,62 +445,11 @@ Un paso se considera terminado cuando:
 
 ---
 
-## 7. Fase 3 — Módulos de Persona A (referencia e integración)
-
-Estos módulos los implementa Persona A, pero Persona B depende de ellos para probar préstamos, bajas e importación. Se documentan para acordar contratos.
-
-### Paso 3.1 — Productos
-
-- [ ] CRUD de productos.
-- [ ] Código interno y códigos de proveedor.
-- [ ] Imagen.
-- [ ] Tipo consumible/activo.
-- [ ] Estado operativo y estado de disponibilidad.
-- [ ] Categoría/área.
-- [ ] Fechas de adquisición, fabricación y caducidad.
-- [ ] Filtros por nombre, código, área, tipo y estado.
-- [ ] Solo Administrador crea/edita.
-
-### Paso 3.2 — Inventario y movimientos
-
-- [ ] Registrar salida de consumibles con detalle y cantidad.
-- [ ] Validar stock.
-- [ ] Aprobar/rechazar movimientos del Asistente.
-- [ ] Reposición de stock de productos existentes (escaneo o manual), con aprobación.
-- [ ] La reposición es un ajuste de stock: **no crea compra** y no permite crear productos.
-- [ ] Historial y filtros.
-- [ ] Documentos por ruta (abrir, mostrar, verificar, actualizar).
-
-### Paso 3.3 — Proveedores
-
-- [ ] CRUD.
-- [ ] Código único.
-- [ ] Área/rubro.
-- [ ] Lead time opcional.
-- [ ] Filtros.
-
-### Paso 3.4 — Compras
-
-- [ ] Registrar compra con proveedor, fecha, monto y detalles. **Solo Administrador.**
-- [ ] El Asistente no ve el módulo ni puede crear compras.
-- [ ] Estado `PENDIENTE/APROBADA/RECHAZADA/ANULADA`.
-- [ ] Aprobación.
-- [ ] Al aprobar, ingresar stock y actualizar costo si corresponde.
-- [ ] Documentos por ruta (abrir, mostrar, verificar, actualizar).
-- [ ] Filtros.
-
-### Paso 3.5 — Alertas
-
-- [ ] Productos bajo stock mínimo.
-- [ ] Panel de alertas.
-- [ ] Uso opcional de lead time.
-- [ ] Filtros por área y tipo.
-
----
-
 ## 8. Fase 4 — Integración y aceptación
 
 ### Paso 4.1 — Integración de módulos
+
+**Responsabilidad:** Compartida.
 
 - [ ] Menú principal con todas las pantallas.
 - [ ] Navegación por rol.
@@ -383,12 +458,16 @@ Estos módulos los implementa Persona A, pero Persona B depende de ellos para pr
 
 ### Paso 4.2 — Pruebas de concurrencia
 
+**Responsabilidad:** Compartida.
+
 - [ ] Dos clientes intentan prestar el mismo activo.
 - [ ] Dos clientes descuentan el mismo consumible.
 - [ ] Dos sesiones de la misma cuenta.
 - [ ] Verificar transacciones y bloqueos.
 
 ### Paso 4.3 — Pruebas de seguridad
+
+**Responsabilidad:** Compartida, con Persona B a cargo de autorización y Persona A de auditoría y errores.
 
 - [ ] Asistente no puede crear productos, comprar, dar de baja, gestionar usuarios/categorías ni respaldos.
 - [ ] Asistente no puede aprobar.
@@ -401,12 +480,16 @@ Estos módulos los implementa Persona A, pero Persona B depende de ellos para pr
 
 ### Paso 4.4 — Pruebas de respaldo y restauración
 
+**Responsabilidad:** Compartida, con Persona B a cargo de respaldos y restauración.
+
 - [ ] Generar respaldo.
 - [ ] Verificar.
 - [ ] Restaurar en base de prueba.
 - [ ] Comparar datos clave.
 
 ### Paso 4.5 — Aceptación con la administración
+
+**Responsabilidad:** Compartida.
 
 - [ ] Recorrer CA-01 a CA-09.
 - [ ] Registrar observaciones.
@@ -415,7 +498,11 @@ Estos módulos los implementa Persona A, pero Persona B depende de ellos para pr
 
 ---
 
-## 9. Fase 5 — Entrega
+## 9. Fase 5 — Instaladores, manuales y entrega
+
+- **Persona A:** instalador de cliente y documentación técnica de instalación del cliente.
+- **Persona B:** instalador del servidor, recuperación y procedimientos técnicos correspondientes.
+- **Compartida:** manuales, capacitación, pruebas LAN, restauración verificable, documentación y entrega final.
 
 - [ ] Instalador del servidor (servicio/API + configuración).
 - [ ] Instalador del cliente WPF.
@@ -475,20 +562,35 @@ Estos módulos los implementa Persona A, pero Persona B depende de ellos para pr
 |---|---|
 | Fase 0 — Preparación | 3–5 días |
 | Fase 1 — Base transversal | 5–8 días |
-| Fase 2 — Módulos B | 12–18 días |
-| Fase 3 — Módulos A | 12–18 días |
+| Fases 2 y 3 — Módulos funcionales e indicadores | Por reestimar según dependencias y trabajo paralelo. |
 | Fase 4 — Integración y aceptación | 5–8 días |
 | Fase 5 — Entrega | 3–5 días |
 
-El trabajo de A y B puede ejecutarse en paralelo después de la Fase 1, coordinando contratos y archivos compartidos.
+A y B pueden avanzar en actividades independientes según la matriz. Validar cada paso antes de solicitar aprobación del siguiente.
 
 ---
 
 ## 13. Dependencias y riesgos del plan
 
+### Trabajo paralelo
+
+Las actividades sin número propio se mantienen dentro de las fases existentes. Los acuerdos previos se registran en los [contratos transversales](01_Contexto_Y_Arquitectura.md#93-contratos-compartidos). El diseño visual común y el análisis de 1.5 pueden comenzar en paralelo con 1.3.2. Cada integración funcional espera a que estén disponibles sus dependencias.
+
+| Frente | Persona A | Persona B | Dependencia de integración |
+|---|---|---|---|
+| Base transversal | Diseño visual común y componentes WPF, configuración del cliente HTTP y análisis de 1.5. | Retomar 1.3.2 y continuar hasta 1.3.10. Preparar 1.4 conforme avance la base de sesión. | A y B acuerdan sesión, errores y navegación. La auditoría con actor real depende de la identidad de B. Las pantallas autenticadas usan el cliente HTTP y los recursos comunes de A. |
+| Datos maestros | Catálogos, áreas, productos, códigos de barras y proveedores. | Usuarios, permisos y trabajadores. | Identificadores, consultas y políticas comunes. Trabajadores de B habilitan el flujo de movimientos de A cuando corresponde. |
+| Operaciones | Compras, inventario, movimientos y alertas. | Préstamos, devoluciones, bajas e importación Excel. | Los flujos de B requieren catálogo y productos de A. Los efectos de aprobación de ambos utilizan 1.4 y la auditoría de A. A y B validan juntos stock y disponibilidad concurrentes. |
+| Información | Dashboard e indicadores de compras, consumo e inventario. | Indicadores administrativos, de préstamos y bajas. Infraestructura común para exportar Excel. | Los indicadores consumen datos de operaciones validadas. La exportación de A depende de la interfaz común de B. |
+| Despliegue y recuperación | Descubrimiento automático del servidor e instalador del cliente. | Respaldos y restauración, instalador del servidor y recuperación. | A y B acuerdan HTTPS, identidad del servidor y configuración manual. Prueban juntos instalación sin Internet, cambio de IP y recuperación en otro equipo. |
+
+La coordinación de migraciones, las pruebas de concurrencia y LAN, la integración, la aceptación y la entrega son compartidas. Cada persona mantiene sus pruebas y documenta su avance. Los PR hacia `develop` registran dependencias, cambios compartidos y verificación de los contratos afectados. El descubrimiento automático y la reconciliación del historial de EF Core permanecen pendientes.
+
+### Riesgos registrados
+
 | Dependencia / riesgo | Mitigación |
 |---|---|
-| Productos (A) no está listo para probar préstamos/bajas. | Datos semilla y contratos acordados; pruebas con productos de ejemplo. |
+| Préstamos y bajas dependen de productos. | Datos semilla y contratos acordados; pruebas con productos de ejemplo. |
 | Credenciales de PostgreSQL. | Variables de entorno y base local de desarrollo. |
 | Script de base no ejecutable. | Mitigado en el Paso 0.3: `database/01_schema.sql` se probó desde cero y es idempotente. |
 | Baja física de 48 horas (desviación del Alcance). | Mantener 48 horas configurable; actualizar el Alcance y CA-05. |

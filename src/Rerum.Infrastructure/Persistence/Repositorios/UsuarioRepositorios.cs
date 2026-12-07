@@ -61,7 +61,21 @@ public sealed class SesionRepositorio : Repositorio<SesionUsuario, Guid>, ISesio
                 cancellationToken)
             .ConfigureAwait(false);
 
-    public async Task RevocarActivasAsync(
+    public async Task<SesionUsuario?> ObtenerPorTokenHashAsync(
+        string tokenHash,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(tokenHash);
+
+        return await Consultar()
+            .Include(sesion => sesion.Usuario)
+            .SingleOrDefaultAsync(
+                sesion => sesion.TokenHash == tokenHash,
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public async Task<int> RevocarActivasAsync(
         int idUsuario,
         DateTimeOffset fecha,
         CancellationToken cancellationToken = default)
@@ -75,6 +89,8 @@ public sealed class SesionRepositorio : Repositorio<SesionUsuario, Guid>, ISesio
         {
             sesion.Cerrar(fecha, revocada: true);
         }
+
+        return activas.Count;
     }
 }
 
