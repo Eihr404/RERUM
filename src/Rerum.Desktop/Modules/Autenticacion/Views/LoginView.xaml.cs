@@ -7,13 +7,15 @@ namespace Rerum.Desktop.Modules.Autenticacion.Views;
 public partial class LoginView : Window
 {
     private readonly LoginViewModel _viewModel;
+    private readonly Action<Window> _configurarServidor;
 
-    public LoginView(LoginViewModel viewModel)
+    public LoginView(LoginViewModel viewModel, Action<Window> configurarServidor)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
 
-        InitializeComponent();
         _viewModel = viewModel;
+        _configurarServidor = configurarServidor;
+        InitializeComponent();
         DataContext = _viewModel;
 
         _viewModel.LoginCompletado += OnLoginCompletado;
@@ -39,6 +41,14 @@ public partial class LoginView : Window
         _viewModel.LoginCompletado -= OnLoginCompletado;
         _viewModel.LimpiarPasswordsSolicitado -= OnLimpiarPasswordsSolicitado;
         LimpiarCajasPassword();
+    }
+
+    private void ConfigurarServidor(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.PuedeConfigurarServidor)
+        {
+            _configurarServidor(this);
+        }
     }
 
     private void OnPasswordChanged(object sender, RoutedEventArgs e)

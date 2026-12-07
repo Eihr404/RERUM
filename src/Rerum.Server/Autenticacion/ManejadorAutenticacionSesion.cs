@@ -60,7 +60,9 @@ public sealed class ManejadorAutenticacionSesion : AuthenticationHandler<Authent
         }
 
         ResultadoValidacionSesion? resultado = await sesiones
-            .ValidarTokenAsync(token, Context.RequestAborted)
+            .ValidarTokenAsync(token,
+                registrarActividad: Context.GetEndpoint()?.Metadata.GetMetadata<ConsultaSesionSinActividad>() is null,
+                cancellationToken: Context.RequestAborted)
             .ConfigureAwait(false);
 
         if (resultado is null)
@@ -118,7 +120,7 @@ public sealed class ManejadorAutenticacionSesion : AuthenticationHandler<Authent
         {
             auditoria.IdUsuario = resultado.Usuario.Id;
             auditoria.DireccionIp = Context.Connection.RemoteIpAddress?.ToString();
-            auditoria.Equipo = Request.Headers.UserAgent.ToString();
+            auditoria.Equipo = OrigenAuditoria.AcotarEquipo(Request.Headers.UserAgent.ToString());
         }
     }
 }

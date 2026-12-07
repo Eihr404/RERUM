@@ -5,17 +5,18 @@ using System.Text.Json;
 using Rerum.Contracts.Comun;
 using Rerum.Contracts.Usuarios;
 using Rerum.Desktop.Services;
+using Rerum.Desktop.Services.Conexion;
 
 namespace Rerum.UnitTests.Desktop;
 
 public sealed class ClienteAutenticacionApiTests
 {
-    private static readonly Uri BaseUrl = new("http://127.0.0.1:5246/");
+    private static readonly Uri BaseUrl = new("https://127.0.0.1:5246/");
 
     [Fact]
     public async Task VerificarServidorAceptaHealthValido()
     {
-        using HttpClient http = CrearHttp(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        using ClienteApi http = CrearHttp(_ => new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new StringContent(
                 """{"status":"ok","checks":{},"duracionMs":0.5}""",
@@ -35,7 +36,7 @@ public sealed class ClienteAutenticacionApiTests
     [InlineData(HttpStatusCode.OK, "<html>no json</html>")]
     public async Task VerificarServidorRechazaRespuestasNoValidas(HttpStatusCode codigo, string cuerpo)
     {
-        using HttpClient http = CrearHttp(_ => new HttpResponseMessage(codigo)
+        using ClienteApi http = CrearHttp(_ => new HttpResponseMessage(codigo)
         {
             Content = new StringContent(cuerpo, Encoding.UTF8, "application/json")
         });
@@ -64,7 +65,7 @@ public sealed class ClienteAutenticacionApiTests
             }
         };
 
-        using HttpClient http = CrearHttp(req =>
+        using ClienteApi http = CrearHttp(req =>
         {
             rutaUsada = req.RequestUri?.AbsolutePath;
             return new HttpResponseMessage(HttpStatusCode.OK)
@@ -101,7 +102,7 @@ public sealed class ClienteAutenticacionApiTests
             Mensaje = mensaje
         };
 
-        using HttpClient http = CrearHttp(_ => new HttpResponseMessage(estado)
+        using ClienteApi http = CrearHttp(_ => new HttpResponseMessage(estado)
         {
             Content = new StringContent(
                 JsonSerializer.Serialize(error),
@@ -129,7 +130,7 @@ public sealed class ClienteAutenticacionApiTests
         string? tokenEnviado = null;
         string? rutaUsada = null;
 
-        using HttpClient http = CrearHttp(req =>
+        using ClienteApi http = CrearHttp(req =>
         {
             rutaUsada = req.RequestUri?.AbsolutePath;
             esquema = req.Headers.Authorization?.Scheme;
@@ -169,7 +170,7 @@ public sealed class ClienteAutenticacionApiTests
             SoloLectura = true
         };
 
-        using HttpClient http = CrearHttp(req =>
+        using ClienteApi http = CrearHttp(req =>
         {
             rutaUsada = req.RequestUri?.AbsolutePath;
             esquema = req.Headers.Authorization?.Scheme;
@@ -202,7 +203,7 @@ public sealed class ClienteAutenticacionApiTests
             Mensaje = "La sesión no es válida o ha vencido."
         };
 
-        using HttpClient http = CrearHttp(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized)
+        using ClienteApi http = CrearHttp(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized)
         {
             Content = new StringContent(
                 JsonSerializer.Serialize(error),
@@ -218,8 +219,32 @@ public sealed class ClienteAutenticacionApiTests
         Assert.Equal("no_autenticado", ex.Codigo);
     }
 
-    private static HttpClient CrearHttp(Func<HttpRequestMessage, HttpResponseMessage> manejador)
-        => new(new ManejadorHttpFalso(manejador));
+    [Fact]
+    public async Task RechazaCredencialesHttpAntesDelTransporte()
+    {
+        using ClienteApi transporte = CrearHttp(_ => throw new InvalidOperationException("No debe enviar."));
+        var cliente = new ClienteAutenticacionApi(transporte);
+
+        ApiClienteException error = await Assert.ThrowsAsync<ApiClienteException>(() =>
+            cliente.IniciarSesionAsync(new Uri("http://inventario.local/"), new LoginRequest()));
+
+        Assert.Equal("destino_invalido", error.Codigo);
+    }
+
+    [Fact]
+    public async Task CambioDeServidorImpideReusarElTokenEnElDestinoAnterior()
+    {
+        using var destinoAnterior = new CancellationTokenSource();
+        destinoAnterior.Cancel();
+        using ClienteApi transporte = CrearHttp(_ => throw new InvalidOperationException("No debe enviar."));
+        var cliente = new ClienteAutenticacionApi(transporte, _ => destinoAnterior.Token);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            cliente.ObtenerSesionActualAsync(BaseUrl, "token-sintetico"));
+    }
+
+    private static ClienteApi CrearHttp(Func<HttpRequestMessage, HttpResponseMessage> manejador)
+        => new(new ManejadorHttpFalso(manejador), TimeSpan.FromSeconds(3));
 
     private sealed class ManejadorHttpFalso(Func<HttpRequestMessage, HttpResponseMessage> manejador)
         : HttpMessageHandler

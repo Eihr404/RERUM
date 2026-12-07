@@ -2,6 +2,7 @@ using System.Windows.Input;
 using Rerum.Contracts.Usuarios;
 using Rerum.Desktop.Comun;
 using Rerum.Desktop.Services;
+using Rerum.Desktop.Services.Conexion;
 
 namespace Rerum.Desktop.Modules.Autenticacion.ViewModels;
 
@@ -47,7 +48,7 @@ public sealed class LoginViewModel : BaseViewModel
             _usuario = guardadas.UltimoUsuario;
         }
 
-        _urlServidor = ConfiguracionCliente.ObtenerUrlInicial(_preferencias);
+        _urlServidor = string.Empty;
 
         IniciarSesionCommand = new ComandoAsincrono(IniciarSesionAsync, () => !EstaOcupado && !ModoCambioPassword);
         CambiarPasswordCommand = new ComandoAsincrono(CambiarPasswordAsync, () => !EstaOcupado && ModoCambioPassword);
@@ -140,6 +141,8 @@ public sealed class LoginViewModel : BaseViewModel
         }
     }
 
+    public bool PuedeConfigurarServidor => !EstaOcupado && !ModoCambioPassword;
+
     public string? MensajeError
     {
         get => _mensajeError;
@@ -202,13 +205,14 @@ public sealed class LoginViewModel : BaseViewModel
     public async Task ProbarConexionAsync()
     {
         MensajeError = null;
-        if (!ConfiguracionCliente.TryNormalizarUrl(UrlServidor, out Uri? uri) || uri is null)
+        if (!ConfiguracionServidor.IntentarDesdeHttps(UrlServidor, out var destino))
         {
             ServidorVerificado = false;
-            MensajeEstadoServidor = "Ingrese una dirección válida (ejemplo: http://localhost:5246).";
+            MensajeEstadoServidor = "Configura un servidor HTTPS para iniciar sesión.";
             return;
         }
 
+        Uri uri = destino.DireccionBase;
         EstaOcupado = true;
         try
         {
@@ -218,23 +222,48 @@ public sealed class LoginViewModel : BaseViewModel
                 ? $"Servidor RERUM verificado en {uri.ToString().TrimEnd('/')}."
                 : "No se pudo verificar el servidor RERUM en esa dirección.";
         }
+        catch (ApiClienteException ex)
+        {
+            MensajeEstadoServidor = ex.Message;
+        }
+        catch (OperationCanceledException)
+        {
+            MensajeEstadoServidor = "La comprobación se canceló.";
+        }
         finally
         {
             EstaOcupado = false;
         }
     }
 
+    public void ActualizarDestino(Uri? destino)
+    {
+        string nuevo = destino?.AbsoluteUri ?? string.Empty;
+        if (string.Equals(UrlServidor, nuevo, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        UrlServidor = nuevo;
+        _almacenSesion.Limpiar();
+        _passwordTemporalActual = string.Empty;
+        LimpiarCamposPassword();
+        ModoCambioPassword = false;
+        MensajeError = null;
+    }
+
     public async Task IniciarSesionAsync()
     {
         MensajeError = null;
 
-        if (!ConfiguracionCliente.TryNormalizarUrl(UrlServidor, out Uri? uri) || uri is null)
+        if (!ConfiguracionServidor.IntentarDesdeHttps(UrlServidor, out var destino))
         {
-            MensajeError = "La dirección del servidor no es válida. Use http:// o https://.";
+            MensajeError = "Configura un servidor HTTPS para iniciar sesión.";
             MostrarConfiguracionServidor = true;
             return;
         }
 
+        Uri uri = destino.DireccionBase;
         string usuarioLimpio = Usuario.Trim();
         if (string.IsNullOrWhiteSpace(usuarioLimpio) || string.IsNullOrEmpty(Password))
         {
@@ -249,11 +278,11 @@ public sealed class LoginViewModel : BaseViewModel
         NotificarCambio(nameof(TextoBotonPrincipal));
         try
         {
-            bool identidadValida = await _cliente.VerificarServidorAsync(uri).ConfigureAwait(true);
-            ServidorVerificado = identidadValida;
-            if (!identidadValida)
+            bool servidorDisponible = await _cliente.VerificarServidorAsync(uri).ConfigureAwait(true);
+            ServidorVerificado = servidorDisponible;
+            if (!servidorDisponible)
             {
-                MensajeError = "No se pudo verificar la identidad del servidor RERUM antes de enviar credenciales.";
+                MensajeError = "La API no está disponible en el destino HTTPS configurado.";
                 MostrarConfiguracionServidor = true;
                 return;
             }
@@ -267,11 +296,16 @@ public sealed class LoginViewModel : BaseViewModel
                     })
                 .ConfigureAwait(true);
 
+            if (!ConfiguracionServidor.IntentarDesdeHttps(UrlServidor, out var actual)
+                || actual.DireccionBase != uri)
+            {
+                return;
+            }
+
             _almacenSesion.Establecer(respuesta.Token, respuesta.Usuario, uri);
             _preferencias.Guardar(new PreferenciasLocalesDto
             {
-                UltimoUsuario = RecordarUsuario ? respuesta.Usuario.Usuario : null,
-                UrlServidor = uri.ToString().TrimEnd('/')
+                UltimoUsuario = RecordarUsuario ? respuesta.Usuario.Usuario : null
             });
 
             if (respuesta.DebeCambiarPassword || respuesta.Usuario.DebeCambiarPassword)
@@ -282,6 +316,10 @@ public sealed class LoginViewModel : BaseViewModel
             }
 
             LoginCompletado?.Invoke(this, EventArgs.Empty);
+        }
+        catch (OperationCanceledException)
+        {
+            MensajeError = "La operación de autenticación se canceló.";
         }
         catch (ApiClienteException ex)
         {
@@ -346,13 +384,22 @@ public sealed class LoginViewModel : BaseViewModel
                 .ConfigureAwait(true);
 
             _passwordTemporalActual = string.Empty;
-            _almacenSesion.ActualizarUsuario(_almacenSesion.UsuarioActual with
+            if (_almacenSesion.UsuarioActual is not { } usuario)
+            {
+                return;
+            }
+
+            _almacenSesion.ActualizarUsuario(usuario with
             {
                 DebeCambiarPassword = false
             });
             ModoCambioPassword = false;
 
             LoginCompletado?.Invoke(this, EventArgs.Empty);
+        }
+        catch (OperationCanceledException)
+        {
+            MensajeError = "La operación de autenticación se canceló.";
         }
         catch (ApiClienteException ex)
         {
@@ -409,6 +456,7 @@ public sealed class LoginViewModel : BaseViewModel
 
     private void ActualizarComandos()
     {
+        NotificarCambio(nameof(PuedeConfigurarServidor));
         (IniciarSesionCommand as ComandoAsincrono)?.NotificarCambioEjecucion();
         (CambiarPasswordCommand as ComandoAsincrono)?.NotificarCambioEjecucion();
         (ProbarConexionCommand as ComandoAsincrono)?.NotificarCambioEjecucion();

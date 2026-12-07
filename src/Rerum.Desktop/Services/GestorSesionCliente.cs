@@ -11,7 +11,7 @@ public sealed class GestorSesionCliente : IGestorSesionCliente
 
     private readonly IClienteAutenticacionApi _cliente;
     private readonly IAlmacenSesion _almacen;
-    private bool _cierreEnCurso;
+    private string? _tokenEnCierre;
 
     public GestorSesionCliente(
         IClienteAutenticacionApi cliente,
@@ -33,22 +33,34 @@ public sealed class GestorSesionCliente : IGestorSesionCliente
             || _almacen.UrlServidor is null
             || string.IsNullOrWhiteSpace(_almacen.Token))
         {
-            ManejarNoAutenticado();
             return EstadoVerificacionSesion.Invalida;
         }
 
+        string token = _almacen.Token;
         try
         {
             UsuarioDto usuario = await _cliente
-                .ObtenerSesionActualAsync(_almacen.UrlServidor, _almacen.Token, cancellationToken)
-                .ConfigureAwait(false);
+                .ObtenerSesionActualAsync(_almacen.UrlServidor, token, cancellationToken);
+
+            if (cancellationToken.IsCancellationRequested || !string.Equals(_almacen.Token, token, StringComparison.Ordinal))
+            {
+                return EstadoVerificacionSesion.Invalida;
+            }
 
             _almacen.ActualizarUsuario(usuario);
             return EstadoVerificacionSesion.Valida;
         }
         catch (ApiClienteException ex) when (ex.EstadoHttp == HttpStatusCode.Unauthorized)
         {
-            ManejarNoAutenticado(MensajeSesionExpirada);
+            if (!cancellationToken.IsCancellationRequested && string.Equals(_almacen.Token, token, StringComparison.Ordinal))
+            {
+                ManejarNoAutenticado(MensajeSesionExpirada);
+            }
+
+            return EstadoVerificacionSesion.Invalida;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
             return EstadoVerificacionSesion.Invalida;
         }
         catch (ApiClienteException)
@@ -59,44 +71,43 @@ public sealed class GestorSesionCliente : IGestorSesionCliente
 
     public async Task CerrarSesionAsync(CancellationToken cancellationToken = default)
     {
-        if (_cierreEnCurso)
+        if (_almacen.UrlServidor is not Uri servidor || _almacen.Token is not string token
+            || string.Equals(_tokenEnCierre, token, StringComparison.Ordinal))
         {
             return;
         }
 
-        _cierreEnCurso = true;
+        _tokenEnCierre = token;
+        string? aviso = null;
         try
         {
-            if (_almacen.EstaAutenticado
-                && _almacen.UrlServidor is not null
-                && !string.IsNullOrWhiteSpace(_almacen.Token))
-            {
-                try
-                {
-                    await _cliente
-                        .CerrarSesionAsync(_almacen.UrlServidor, _almacen.Token, cancellationToken)
-                        .ConfigureAwait(false);
-                }
-                catch (ApiClienteException)
-                {
-                    // Siempre se limpia la sesión local aunque falle la comunicación con la API.
-                }
-                catch (OperationCanceledException)
-                {
-                    // Si se cancela por cierre de ventana, limpiar igual la sesión en memoria.
-                }
-            }
+            await _cliente.CerrarSesionAsync(servidor, token, cancellationToken);
+        }
+        catch (Exception ex) when (ex is ApiClienteException or OperationCanceledException)
+        {
+            aviso = "La sesión local se cerró. El servidor no confirmó el cierre de sesión.";
         }
         finally
         {
-            _almacen.Limpiar();
-            _cierreEnCurso = false;
-            SesionFinalizada?.Invoke(this, new SesionFinalizadaEventArgs(MotivoCierreSesion.Manual));
+            if (string.Equals(_tokenEnCierre, token, StringComparison.Ordinal))
+            {
+                _tokenEnCierre = null;
+            }
+
+            if (string.Equals(_almacen.Token, token, StringComparison.Ordinal))
+            {
+                _almacen.Limpiar();
+                SesionFinalizada?.Invoke(this, new SesionFinalizadaEventArgs(MotivoCierreSesion.Manual, aviso));
+            }
         }
     }
 
     public void ManejarNoAutenticado(string? mensaje = null)
     {
+        if (!_almacen.EstaAutenticado)
+        {
+            return;
+        }
         _almacen.Limpiar();
         SesionFinalizada?.Invoke(
             this,

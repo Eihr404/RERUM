@@ -16,7 +16,8 @@ public static class MiddlewarePasswordObligatoria
         "/auth/logout",
         "/auth/me",
         "/auth/change-password",
-        "/health"
+        "/health",
+        "/health/ready"
     ];
 
     public static void UsarPasswordObligatoria(IApplicationBuilder aplicacion)
@@ -48,5 +49,5 @@ public static class MiddlewarePasswordObligatoria
 
     private static bool EsRutaPermitida(PathString ruta)
         => RutasPermitidas.Any(permitida =>
-            ruta.StartsWithSegments(permitida, StringComparison.OrdinalIgnoreCase));
+            ruta.Equals(new PathString(permitida), StringComparison.OrdinalIgnoreCase));
 }

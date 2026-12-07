@@ -19,8 +19,8 @@ public static class AutenticacionDependencyInjection
         servicios.AddSingleton<TimeProvider>(TimeProvider.System);
         servicios.AddSingleton<IServicioPassword, ServicioPassword>();
         servicios.AddSingleton<IGeneradorTokenSesion, GeneradorTokenSesion>();
-        servicios.AddScoped<IServicioAutenticacion, ServicioAutenticacion>();
-        servicios.AddScoped<IServicioSesiones, ServicioSesiones>();
+        servicios.AddScoped<IServicioAutenticacion>(proveedor => ActivatorUtilities.CreateInstance<ServicioAutenticacion>(proveedor));
+        servicios.AddScoped<IServicioSesiones>(proveedor => ActivatorUtilities.CreateInstance<ServicioSesiones>(proveedor));
 
         return servicios;
     }

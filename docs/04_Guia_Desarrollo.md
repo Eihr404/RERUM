@@ -250,12 +250,14 @@ El cliente debe apuntar a la URL de la API configurada. No se conecta directo a 
 
 ---
 
+El cliente permite configurar el destino antes del inicio de sesión. Para el acceso real en una instalación de desarrollo, sigue la [guía HTTPS de autenticación](seguridad/integracion-auth-https.md). Consulta [Configuración de la conexión y cliente HTTP](Conexion_Cliente_WPF.md) para probar disponibilidad y preparar la integración de autenticación.
+
 ## 4. Configuración de la aplicación
 
 | Clave | Ejemplo | Obligatoria | Nota |
 |---|---|---|---|
 | `ConnectionStrings:Rerum` | `Host=localhost;Port=5432;Database=rerum;...` | Sí | Por variable de entorno o user secrets. |
-| `Api:BaseUrl` | `https://inventario.local:5001` | Cliente | URL de la API. |
+| `%LOCALAPPDATA%\Rerum\conexion.json` | HTTPS, `inventario.local`, puerto configurado | Cliente | Destino persistido por el diálogo Configurar servidor. |
 | `Auth:TokenHoras` | `8` | Sí | Expiración de sesión. |
 | `Auth:InactividadMinutos` | `30` | Sí | Cierre por inactividad. |
 | `BajaFisica:Horas` | `48` | Sí | Plazo de baja física; `0` la desactiva. |
@@ -474,7 +476,7 @@ docs: actualizar guía de progreso
 | Error al crear WPF | SDK o carga de trabajo incompleta. | Instalar .NET Desktop Runtime/SDK en Windows. |
 | Acentos dañados en consola | Codificación de la consola. | `chcp 65001` y revisar `client_encoding`. |
 | `psql` no está en PATH | PostgreSQL no agregó `bin`. | Agregar `C:\Program Files\PostgreSQL\17\bin` al PATH. |
-| El cliente no conecta a la API | URL, firewall o certificado. | Revisar `Api:BaseUrl`, puerto y reglas de firewall local. |
+| El cliente no conecta a la API | URL, firewall o certificado. | Revisar el destino en Configurar servidor, puerto, certificado y reglas del cortafuegos local. |
 
 ---
 

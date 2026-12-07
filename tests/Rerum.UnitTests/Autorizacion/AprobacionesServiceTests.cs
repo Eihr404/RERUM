@@ -209,7 +209,7 @@ public sealed class AprobacionesServiceTests
             return Task.CompletedTask;
         }
 
-        public Task BloquearAprobacionAsync(
+        public Task BloquearOperacionAsync(
             string tipo,
             int idSolicitud,
             CancellationToken cancellationToken = default)

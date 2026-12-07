@@ -200,17 +200,17 @@ La actividad de planificación establece criterios para el despliegue y la recup
 
 **Responsabilidad:** Persona B, pasos 1.3.2 a 1.3.10.
 
-- [x] Implementar hash de contraseñas con un algoritmo recomendado (Argon2id o PBKDF2 con iteraciones adecuadas). — **Paso 1.3.2 completado:** `ServicioPassword` con PBKDF2-HMAC-SHA256, 600.000 iteraciones, sal de 128 bits y formato compatible con `scripts/Generar-HashPassword.ps1`.
-- [x] Implementar login con usuario/contraseña. — **Paso 1.3.3:** `ServicioAutenticacion` + `POST /auth/login`.
-- [x] Validar `ESTADO_ADMIN`, bloqueo e intentos fallidos. — **Paso 1.3.3:** valida cuenta activa, bloqueo vigente y bloquea tras 5 intentos fallidos (configurable).
-- [x] Crear sesión con token opaco; guardar solo el hash. — **Paso 1.3.3:** token de 256 bits y hash SHA-256 en `SESION_USUARIO`; la validación del token corresponde al Paso 1.3.4.
-- [x] Aplicar la regla de una sola sesión activa. — **Paso 1.3.3:** rechaza un segundo inicio sin cerrar la sesión existente.
-- [x] Validar el token de sesión en cada petición autenticada. — **Paso 1.3.4:** `ServicioSesiones` y esquema `Sesion`; valida sesión activa, expiración absoluta e inactividad, cierra sesiones vencidas y protege `GET /auth/me`.
-- [x] Implementar logout, expiración por inactividad y revocación por Administrador. — **Paso 1.3.5:** `POST /auth/logout` cierra la sesión actual y `POST /auth/usuarios/{idUsuario}/revocar` permite al rol `r_admin` revocar las sesiones activas; la expiración se aplica al validar el token y antes de aceptar un nuevo login.
-- [x] Implementar cambio de contraseña obligatorio. — **Paso 1.3.6:** `ServicioAutenticacion.CambiarPasswordAsync`, endpoint `POST /auth/change-password` y `MiddlewarePasswordObligatoria` para bloquear otras rutas mientras `DEBE_CAMBIAR_PASSWORD` siga activo.
-- [x] Registrar login/logout en auditoría. — **Pasos 1.3.3, 1.3.5 y 1.3.6:** se auditan `LOGIN`, `LOGIN_FALLIDO`, `LOGIN_RECHAZADO`, `LOGOUT`, `SESION_REVOCADA`, `CAMBIO_PASSWORD` y `CAMBIO_PASSWORD_FALLIDO`.
-- [x] Endpoints: `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/change-password`. — **Paso 1.3.6:** todos disponibles, además de `POST /auth/usuarios/{idUsuario}/revocar`.
-- [x] Pruebas: credenciales válidas/inválidas, cuenta inactiva, bloqueo, segunda sesión, expiración. — **Paso 1.3.9:** cubiertos en pruebas unitarias y en las 6 pruebas HTTP de `AutenticacionFlujoApiTests`. El cierre aprobó 129 unitarias y 21 de integración; 8 pruebas de PostgreSQL, incluida `FlujoAutenticacionCompletoContraPostgreSqlReal`, quedaron omitidas por no configurar `RERUM_TEST_CONNECTION`.
+- [x] Implementar hash de contraseñas con un algoritmo recomendado (Argon2id o PBKDF2 con iteraciones adecuadas). El paso 1.3.2 fue implementado por Persona B y corregido por Persona A en la rama de integración. Solo se admite PBKDF2-HMAC-SHA256 con 600.000 iteraciones, sal aleatoria de 16 bytes y resultado de 32 bytes, compatible con el script inicial.
+- [ ] Aplicar la política documentada de bloqueo de contraseñas comunes o reutilizadas en los flujos que establecen o cambian contraseñas.
+- [ ] Implementar login con usuario/contraseña.
+- [ ] Validar `ESTADO_ADMIN`, bloqueo e intentos fallidos.
+- [ ] Crear sesión con token opaco; guardar solo el hash.
+- [ ] Aplicar la regla de una sola sesión activa.
+- [ ] Implementar logout, expiración por inactividad y revocación por Administrador.
+- [ ] Implementar cambio de contraseña obligatorio.
+- [ ] Registrar login/logout en auditoría.
+- [ ] Endpoints: `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/change-password`.
+- [ ] Pruebas: credenciales válidas/inválidas, cuenta inactiva, bloqueo, segunda sesión, expiración.
 
 **Commit:** `feat(auth): login, sesión única y cambio de contraseña`
 
@@ -218,22 +218,23 @@ La actividad de planificación establece criterios para el despliegue y la recup
 
 **Responsabilidad:** Persona B.
 
-- [x] Implementar autorización por rol (`r_admin`, `r_asistente`) y políticas por capacidad (`PuedeComprar`, `PuedeDarBaja`, `PuedeGestionarUsuarios`, `PuedeGestionarCatalogos`, `PuedeAprobar`, entre otras).
-- [x] Implementar el bloqueo global de escrituras para cuentas con `SOLO_LECTURA=TRUE`, conservando login, logout y cambio de contraseña.
-- [x] Implementar la restricción de `HORA_LIMITE_PRESTAMO` solo para `ES_PRESIDENTE` con permisos de escritura.
-- [x] Implementar políticas por módulo y por acción.
-- [x] Implementar el servicio compartido de aprobaciones para consultar pendientes, aprobar y rechazar compras, movimientos, préstamos y bajas, con auditoría automática.
-- [x] Definir y reutilizar la regla: operación de Asistente → `PENDIENTE`; operación de Admin → `APROBADA` (con `ID_AUTORIZA` = mismo admin).
-- [x] Endpoints de bandeja, aprobación y rechazo por módulo.
-- [x] Pruebas HTTP de permisos: el Asistente no puede aprobar, las acciones administrativas exigen Administrador y la cuenta `SOLO_LECTURA` no puede escribir.
-
-- [x] Serializar la resolución de cada solicitud con `pg_advisory_xact_lock` dentro de la transacción; el interceptor guarda el cambio y su auditoría en la misma transacción.
-
-**Verificación de cierre:** build y formato correctos; 143 pruebas unitarias y 26 de integración aprobadas. Nueve pruebas dependientes de PostgreSQL quedaron omitidas por falta de `RERUM_TEST_CONNECTION`, incluida la prueba concurrente de aprobación y auditoría.
-
-**Límite de alcance:** los comandos de cada módulo crean sus propios agregados operacionales en los pasos funcionales y usan las reglas de estado inicial ya definidas en Domain. Este servicio compartido administra la bandeja y la resolución, sin aceptar objetos arbitrarios de solicitud ni duplicar la validación de stock, disponibilidad o baja de esos módulos.
+- [ ] Implementar autorización por rol (`r_admin`, `r_asistente`).
+- [ ] Implementar el bloqueo global de escrituras para cuentas con `SOLO_LECTURA=TRUE`.
+- [ ] Implementar la restricción de `HORA_LIMITE_PRESTAMO` solo para `ES_PRESIDENTE`.
+- [ ] Implementar políticas por módulo y por acción.
+- [ ] Implementar el servicio de aprobaciones:
+  - crear solicitud;
+  - aprobar;
+  - rechazar;
+  - consultar pendientes;
+  - registrar auditoría.
+- [ ] Definir la regla: operación de Asistente → `PENDIENTE`; operación de Admin → `APROBADA` (con `ID_AUTORIZA` = mismo admin).
+- [ ] Endpoints de aprobación por módulo.
+- [ ] Pruebas de permisos: Asistente no puede crear productos, ni comprar, ni dar de baja, ni gestionar usuarios/categorías; una cuenta `SOLO_LECTURA` no puede escribir.
 
 **Commit:** `feat(auth): autorización por roles y flujo de aprobación`
+
+**Estado de integración:** la rama temporal incorpora 1.3.3 a 1.3.10 y 1.4. Se mantiene pendiente la validación de aceptación, la aplicación de la política presidencial a la operación real y los efectos de cada módulo sobre el inventario.
 
 ### Paso 1.5 — Auditoría y errores
 

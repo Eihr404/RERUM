@@ -35,14 +35,14 @@ public sealed class HealthCheckApiTests
         string carpeta = Path.Combine(Path.GetTempPath(), $"rerum-health-{Guid.NewGuid():N}");
         try
         {
+            using var https = new ServidorHttpsPruebas();
             await using WebApplication app = Program.CrearAplicacion(
             [
-                "--urls=http://127.0.0.1:0",
                 $"--ConnectionStrings:Rerum={cadena}",
                 $"--Archivos:Imagenes={Path.Combine(carpeta, "imagenes")}",
                 $"--Archivos:Documentos={Path.Combine(carpeta, "documentos")}",
                 $"--Respaldos:Carpeta={Path.Combine(carpeta, "respaldos")}"
-            ]);
+            ], https.Configurar);
 
             if (cadena.Length > 0)
             {
@@ -63,7 +63,7 @@ public sealed class HealthCheckApiTests
             }
 
             await app.StartAsync();
-            using var cliente = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+            using var cliente = https.CrearCliente(app);
             await VerificarRespuestaAsync(cliente, "/health", HttpStatusCode.OK, null);
             await VerificarRespuestaAsync(cliente, "/health/ready", estadoEsperado, estadoPostgreSql);
             await app.StopAsync();

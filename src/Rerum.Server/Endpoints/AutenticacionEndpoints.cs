@@ -7,6 +7,7 @@ using Rerum.Contracts.Usuarios;
 using Rerum.Domain.Comun;
 using Rerum.Domain.Entidades;
 using Rerum.Domain.Enums;
+using Rerum.Server.Autenticacion;
 
 namespace Rerum.Server.Endpoints;
 
@@ -20,10 +21,10 @@ public static class AutenticacionEndpoints
     {
         ArgumentNullException.ThrowIfNull(rutas);
 
-        rutas.MapPost("/auth/login", IniciarSesionAsync);
+        rutas.MapPost("/auth/login", IniciarSesionAsync).RequireRateLimiting("login");
         rutas.MapPost("/auth/logout", CerrarSesionAsync).RequireAuthorization();
         rutas.MapPost("/auth/change-password", CambiarPasswordAsync).RequireAuthorization();
-        rutas.MapGet("/auth/me", ObtenerSesion).RequireAuthorization();
+        rutas.MapGet("/auth/me", ObtenerSesion).WithMetadata(new ConsultaSesionSinActividad()).RequireAuthorization();
         rutas.MapPost("/auth/usuarios/{idUsuario:int}/revocar", RevocarSesionesAsync)
             .RequireAuthorization(politica => politica.RequireRole(RolUsuario.Admin.ACodigo()));
 
@@ -49,7 +50,7 @@ public static class AutenticacionEndpoints
             {
                 Usuario = peticion.Usuario,
                 Password = peticion.Password,
-                Equipo = contexto.Request.Headers.UserAgent.ToString(),
+                Equipo = OrigenAuditoria.AcotarEquipo(contexto.Request.Headers.UserAgent.ToString()),
                 DireccionIp = contexto.Connection.RemoteIpAddress?.ToString()
             };
 
@@ -99,7 +100,7 @@ public static class AutenticacionEndpoints
         await sesiones.CerrarSesionAsync(
                 idSesion,
                 idUsuario,
-                contexto.Request.Headers.UserAgent.ToString(),
+                OrigenAuditoria.AcotarEquipo(contexto.Request.Headers.UserAgent.ToString()),
                 contexto.Connection.RemoteIpAddress?.ToString(),
                 cancellationToken)
             .ConfigureAwait(false);
@@ -140,7 +141,7 @@ public static class AutenticacionEndpoints
                         IdUsuario = idUsuario,
                         PasswordActual = peticion.PasswordActual,
                         PasswordNueva = peticion.PasswordNueva,
-                        Equipo = contexto.Request.Headers.UserAgent.ToString(),
+                        Equipo = OrigenAuditoria.AcotarEquipo(contexto.Request.Headers.UserAgent.ToString()),
                         DireccionIp = contexto.Connection.RemoteIpAddress?.ToString()
                     },
                     cancellationToken)
@@ -193,7 +194,7 @@ public static class AutenticacionEndpoints
         int revocadas = await sesiones.RevocarSesionesUsuarioAsync(
                 idUsuario,
                 idAdministrador,
-                contexto.Request.Headers.UserAgent.ToString(),
+                OrigenAuditoria.AcotarEquipo(contexto.Request.Headers.UserAgent.ToString()),
                 contexto.Connection.RemoteIpAddress?.ToString(),
                 cancellationToken)
             .ConfigureAwait(false);

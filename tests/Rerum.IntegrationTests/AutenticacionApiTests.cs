@@ -10,6 +10,7 @@ using Rerum.Contracts.Usuarios;
 using Rerum.Domain.Entidades;
 using Rerum.Domain.Enums;
 using Rerum.Infrastructure.Persistence;
+using Rerum.Infrastructure.Persistence.Repositorios;
 
 namespace Rerum.IntegrationTests;
 
@@ -92,22 +93,28 @@ public sealed class AutenticacionApiTests
                 await db.SaveChangesAsync();
             }
 
+            using var https = new ServidorHttpsPruebas();
             await using WebApplication app = Program.CrearAplicacion(
             [
-                "--urls=http://127.0.0.1:0",
                 $"--ConnectionStrings:Rerum={cadena}",
                 $"--Archivos:Imagenes={Path.Combine(carpeta, "imagenes")}",
                 $"--Archivos:Documentos={Path.Combine(carpeta, "documentos")}",
                 $"--Respaldos:Carpeta={Path.Combine(carpeta, "respaldos")}"
-            ]);
+            ], https.Configurar);
 
             await app.StartAsync();
-            using var cliente = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+            using var cliente = https.CrearCliente(app);
 
-            using HttpResponseMessage loginResp = await cliente.PostAsJsonAsync(
-                "/auth/login",
-                new LoginRequest { Usuario = "admin.pg", Password = "ClaveInicial2026!" });
+            var solicitud = new LoginRequest { Usuario = "admin.pg", Password = "ClaveInicial2026!" };
+            Task<HttpResponseMessage> primero = cliente.PostAsJsonAsync("/auth/login", solicitud);
+            Task<HttpResponseMessage> segundo = cliente.PostAsJsonAsync("/auth/login", solicitud);
+            await Task.WhenAll(primero, segundo);
+            using HttpResponseMessage respuestaPrimera = await primero;
+            using HttpResponseMessage respuestaSegunda = await segundo;
+            HttpResponseMessage loginResp = respuestaPrimera.IsSuccessStatusCode ? respuestaPrimera : respuestaSegunda;
+            HttpResponseMessage rechazo = respuestaPrimera.IsSuccessStatusCode ? respuestaSegunda : respuestaPrimera;
             Assert.Equal(HttpStatusCode.OK, loginResp.StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict, rechazo.StatusCode);
             LoginResponse? login = await loginResp.Content.ReadFromJsonAsync<LoginResponse>();
             Assert.NotNull(login);
             Assert.True(login.DebeCambiarPassword);
@@ -151,6 +158,57 @@ public sealed class AutenticacionApiTests
         }
     }
 
+    [PruebaPostgresFact]
+    public async Task ActividadConLecturaAnteriorNoReabreSesionRevocada()
+    {
+        BaseDatosFixture fixture = new();
+        await fixture.InitializeAsync();
+        try
+        {
+            var ahora = DateTimeOffset.UtcNow;
+            var cuenta = new Usuario
+            {
+                Cedula = "0102030405",
+                Nombres = "Cuenta de prueba",
+                Telefono = "0999999999",
+                Cargo = "Pruebas",
+                Username = "concurrencia.pg",
+                PasswordHash = new ServicioPassword().Generar("ClaveSintetica2026!"),
+                Activo = true,
+                Rol = RolUsuario.Admin
+            };
+            await using var lector = fixture.CrearContexto();
+            var sesion = new SesionUsuario
+            {
+                Id = Guid.NewGuid(),
+                Usuario = cuenta,
+                TokenHash = new GeneradorTokenSesion().CalcularHash("token-sintetico"),
+                FechaInicio = ahora.AddMinutes(-10),
+                UltimaActividad = ahora.AddMinutes(-5),
+                Estado = EstadoSesion.Activa
+            };
+            lector.Sesiones.Add(sesion);
+            await lector.SaveChangesAsync();
+            var repositorio = new SesionRepositorio(lector);
+
+            await using (var escritor = fixture.CrearContexto())
+            {
+                var revocador = new SesionRepositorio(escritor);
+                Assert.Equal(1, await revocador.RevocarActivasAsync(cuenta.Id, ahora));
+            }
+
+            Assert.False(await repositorio.RegistrarActividadActivaAsync(
+                sesion.Id, ahora.AddSeconds(1), ahora.AddHours(-8), ahora.AddMinutes(-30)));
+            await using var comprobacion = fixture.CrearContexto();
+            var persistida = await comprobacion.Sesiones.SingleAsync(entidad => entidad.Id == sesion.Id);
+            Assert.Equal(EstadoSesion.Revocada, persistida.Estado);
+        }
+        finally
+        {
+            await fixture.DisposeAsync();
+        }
+    }
+
     private static async Task VerificarRechazoAsync(
         bool agregarToken,
         HttpMethod? metodo = null,
@@ -159,17 +217,17 @@ public sealed class AutenticacionApiTests
         string carpeta = Path.Combine(Path.GetTempPath(), $"rerum-auth-{Guid.NewGuid():N}");
         try
         {
+            using var https = new ServidorHttpsPruebas();
             await using WebApplication app = Program.CrearAplicacion(
             [
-                "--urls=http://127.0.0.1:0",
                 "--ConnectionStrings:Rerum=",
                 $"--Archivos:Imagenes={Path.Combine(carpeta, "imagenes")}",
                 $"--Archivos:Documentos={Path.Combine(carpeta, "documentos")}",
                 $"--Respaldos:Carpeta={Path.Combine(carpeta, "respaldos")}"
-            ]);
+            ], https.Configurar);
 
             await app.StartAsync();
-            using var cliente = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+            using var cliente = https.CrearCliente(app);
 
             if (agregarToken)
             {

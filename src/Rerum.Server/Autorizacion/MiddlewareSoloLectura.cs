@@ -47,5 +47,5 @@ public static class MiddlewareSoloLectura
 
     private static bool EsRutaAutenticacionPermitida(PathString ruta)
         => RutasAutenticacionPermitidas.Any(permitida =>
-            ruta.StartsWithSegments(permitida, StringComparison.OrdinalIgnoreCase));
+            ruta.Equals(new PathString(permitida), StringComparison.OrdinalIgnoreCase));
 }

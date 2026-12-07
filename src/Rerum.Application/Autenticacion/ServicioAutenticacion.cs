@@ -71,6 +71,36 @@ public sealed class ServicioAutenticacion : IServicioAutenticacion
                 MensajeCredencialesInvalidas);
         }
 
+        await _unidadDeTrabajo.IniciarTransaccionAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await _unidadDeTrabajo.BloquearOperacionAsync($"LOGIN:{usuario}", 1, cancellationToken).ConfigureAwait(false);
+            ResultadoLogin resultado = await IniciarSesionProtegidaAsync(solicitud, usuario, cancellationToken)
+                .ConfigureAwait(false);
+            await _unidadDeTrabajo.ConfirmarTransaccionAsync(cancellationToken).ConfigureAwait(false);
+            return resultado;
+        }
+        catch (AutenticacionFallidaException)
+        {
+            // Los intentos fallidos y su auditoría forman parte de la transacción.
+            await _unidadDeTrabajo.ConfirmarTransaccionAsync(cancellationToken).ConfigureAwait(false);
+            throw;
+        }
+        catch (SesionActivaConcurrenteException)
+        {
+            await _unidadDeTrabajo.RevertirTransaccionAsync(CancellationToken.None).ConfigureAwait(false);
+            throw new AutenticacionFallidaException(MotivoFalloAutenticacion.SesionActiva, MensajeSesionActiva);
+        }
+        catch
+        {
+            await _unidadDeTrabajo.RevertirTransaccionAsync(CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private async Task<ResultadoLogin> IniciarSesionProtegidaAsync(
+        SolicitudLogin solicitud, string usuario, CancellationToken cancellationToken)
+    {
         DateTimeOffset ahora = _reloj.GetUtcNow();
         Usuario? cuenta = await _unidadDeTrabajo.Usuarios
             .ObtenerPorNombreUsuarioAsync(usuario, cancellationToken)
@@ -81,7 +111,7 @@ public sealed class ServicioAutenticacion : IServicioAutenticacion
             await AuditarAsync(
                     cuenta: null,
                     accion: "LOGIN_FALLIDO",
-                    idEntidad: usuario,
+                    idEntidad: "desconocido",
                     detalle: "Usuario inexistente",
                     solicitud,
                     ahora,
@@ -125,9 +155,12 @@ public sealed class ServicioAutenticacion : IServicioAutenticacion
                 .ConfigureAwait(false);
             await _unidadDeTrabajo.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
 
-            throw new AutenticacionFallidaException(
-                MotivoFalloAutenticacion.CuentaBloqueada,
-                MensajeCuentaBloqueada);
+            if (_passwords.Verificar(solicitud.Password, cuenta.PasswordHash).EsValida)
+            {
+                throw new AutenticacionFallidaException(MotivoFalloAutenticacion.CuentaBloqueada, MensajeCuentaBloqueada);
+            }
+
+            throw new AutenticacionFallidaException(MotivoFalloAutenticacion.CredencialesInvalidas, MensajeCredencialesInvalidas);
         }
 
         ResultadoVerificacionPassword verificacion = _passwords.Verificar(
@@ -163,9 +196,8 @@ public sealed class ServicioAutenticacion : IServicioAutenticacion
             && (!sesionActiva.EstaActiva
                 || PoliticaSesion.EstaVencida(sesionActiva, ahora, _opciones)))
         {
-            sesionActiva.Cerrar(ahora);
-            _unidadDeTrabajo.Sesiones.Actualizar(sesionActiva);
-            await _unidadDeTrabajo.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
+            await _unidadDeTrabajo.Sesiones.CerrarActivaAsync(sesionActiva.Id, cuenta.Id, ahora, cancellationToken)
+                .ConfigureAwait(false);
             sesionActiva = null;
         }
 

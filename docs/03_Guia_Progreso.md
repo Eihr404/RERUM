@@ -20,8 +20,8 @@
 | Base de datos | Regularizada, con datos iniciales | `01_schema.sql` a `05_usuarios.sql`; 27 tablas, 21 áreas, 369 productos y 2 cuentas iniciales. |
 | Persistencia | Mapeada y probada | Migración EF Core equivalente al esquema, repositorios, unidad de trabajo y auditoría automática. |
 | API | Configuración base lista | Logging JSON, `ProblemDetails`, health check y carpetas; los módulos empiezan en el Paso 1. |
-| Cliente WPF | Autenticación y sesión implementadas | Login, cambio obligatorio y gestión de sesión en `Rerum.Desktop` (Pasos 1.3.7 y 1.3.8). |
-| Pruebas | Dominio, persistencia, autenticación, autorización y WPF cubiertos | 143 pruebas unitarias y 35 de integración (26 aprobadas; 9 omitidas si falta `RERUM_TEST_CONNECTION`). |
+| Cliente WPF | A.1 y A.2 implementados y validados localmente | Configuración manual y pruebas de salud antes del login. Pendientes acceso real, descubrimiento y módulos operativos. |
+| Pruebas | Dominio y persistencia cubiertos | 29 pruebas unitarias y 6 de integración con PostgreSQL; pasan. |
 | Módulos funcionales | Pendientes | Secuencia 2.1 a 2.11 del plan. |
 | Push / PR | No realizado | Solo hay commits locales; no se publica hasta cerrar un módulo completo. |
 
@@ -199,13 +199,27 @@ Falta por hacer el paso X sobre ...
 - **Commit:** `9a3e167` — `feat(infra): DbContext, mapeos y repositorios`.
 - **Falta por hacer el paso 1.3 sobre autenticación con hash de contraseñas, sesión única y cambio de contraseña.**
 
+---
+
+#### 2026-12-06 — Paso 1.2.1: consolidación técnica y documental
+
+- **Paso:** 1.2.1 — instrucciones del agente, plan individual y revisión de migraciones.
+- **Qué se hizo:** se creó `AGENTS.md` y se documentaron la hoja de ruta, los pendientes y la comprobación de la línea base.
+- **Verificación:** revisión estática de SQL, migración, snapshot y configuración EF Core. Compilaron los ocho proyectos con cero errores y advertencias. Pasaron las 29 pruebas unitarias. La comprobación en vivo y las pruebas de integración quedaron pendientes por falta de conexiones autorizadas en esta ejecución.
+- **Referencia previamente verificada:** PostgreSQL 17.9, base `rerum`, rol operativo `rerum_app`, 27 tablas instaladas por SQL, 369 productos con códigos únicos, 21 categorías/áreas, dos cuentas iniciales, API local en `http://localhost:5246` con control de vida satisfactorio y WPF ejecutable. Las seis pruebas de integración aprobadas corresponden a esa verificación previa.
+- **Commit:** pendiente de autorización.
+
+---
+
 #### 2026-12-06 — Paso 1.3.2: generación y verificación de contraseñas
 
-- **Paso:** 1.3.2 — servicio de hashing compatible con las cuentas iniciales.
-- **Qué se hizo:** se creó `Rerum.Application/Seguridad` con `IServicioPassword`, `PoliticaPassword`, `ResultadoVerificacionPassword` y `ServicioPassword`. El servicio usa PBKDF2-HMAC-SHA256 con 600.000 iteraciones, sal aleatoria de 128 bits y hash de 256 bits, y produce el formato `PBKDF2-SHA256:<iteraciones>:<sal-base64>:<hash-base64>` que ya usan `scripts/Generar-HashPassword.ps1` y `database/05_usuarios.sql`. La verificación usa comparación en tiempo constante, acepta hashes de formatos ajenos dentro de límites defensivos, devuelve un resultado negativo ante formatos inválidos sin exponer datos y marca `NecesitaRehash` cuando las iteraciones o los tamaños no coinciden con la política actual. `ValidarPolitica` exige al menos 12 caracteres y rechaza contraseñas vacías o solo espacios. No se implementó login, tokens, sesiones ni interfaz WPF.
-- **Verificación:** se generó un hash ficticio con el script de PowerShell y el servicio lo verificó correctamente; también se comprobó que dos hashes de la misma contraseña usan sales distintas. Las 30 pruebas nuevas cubren formato, contraseña correcta e incorrecta, sal aleatoria, compatibilidad con el script, rehash por iteraciones o sal, formatos inválidos, hash nulo, iteraciones excesivas, contraseña vacía y política mínima. `dotnet build Rerum.sln` compila con 0 advertencias y 0 errores; `dotnet format Rerum.sln --verify-no-changes` pasa; `dotnet test Rerum.sln` ejecuta 59 pruebas unitarias correctas y las 6 de integración se omiten por no configurar `RERUM_TEST_CONNECTION`.
-- **Commit:** `7a3d5e7` — `feat(auth): generacion y verificacion de contrasenas`.
-- **Falta por hacer el paso 1.3.3 sobre login y sesión única.**
+- **Implementación original (Persona B):** servicio y pruebas en `7a3d5e7`, con registro documental en `c732cd4`. Ambos commits se conservan en el merge preparado.
+- **Corrección e integración (Persona A):** el verificador admite únicamente PBKDF2-HMAC-SHA256 con 600.000 iteraciones, sal aleatoria de 16 bytes y resultado de 32 bytes. Valida longitud total y estructura antes de decodificar, exige los tamaños exactos y deriva únicamente tras validar los parámetros. Conserva la comparación en tiempo constante. El perfil vigente no requiere rehash y los registros inválidos se rechazan.
+- **Conflictos resueltos:** plan y guía de progreso. Se mantuvieron la reorganización A/B, la validación de 1.3.1 con 38 pruebas, los criterios de 1.3.1.A y la reconciliación de EF Core pendiente. Se incorporó el trabajo de Persona B sin reemplazar la hoja de ruta vigente.
+- **Verificación de la integración:** compilaron los ocho proyectos con cero errores y advertencias. La verificación de formato de la solución pasó. La suite unitaria registró 71 aprobadas, 0 fallidas y 0 omitidas, incluidos el vector sintético no ASCII generado con PowerShell y los rechazos de entradas no autorizadas. La suite de integración no se ejecutó por falta de una conexión de pruebas autorizada.
+- **Pendientes:** aprobación del commit del merge, política de contraseñas comunes o reutilizadas y eventual actualización de hashes cuando exista un perfil nuevo. El paso 1.3.3 (login y sesión única) queda para la siguiente actividad autorizada.
+
+---
 
 #### 2026-12-06 — Paso 1.3.3: login y sesión única
 
@@ -281,48 +295,48 @@ Falta por hacer el paso X sobre ...
 
 ---
 
-#### 2026-12-06 — Paso 1.2.1: consolidación técnica y documental
+#### 2026-12-07 — Integración de autenticación y autorización
 
-- **Paso:** 1.2.1 — instrucciones del agente, plan individual y revisión de migraciones.
-- **Qué se hizo:** se creó `AGENTS.md` y se documentaron la hoja de ruta, los pendientes y la comprobación de la línea base.
-- **Verificación:** revisión estática de SQL, migración, snapshot y configuración EF Core. Compilaron los ocho proyectos con cero errores y advertencias. Pasaron las 29 pruebas unitarias. La comprobación en vivo y las pruebas de integración quedaron pendientes por falta de conexiones autorizadas en esta ejecución.
-- **Referencia previamente verificada:** PostgreSQL 17.9, base `rerum`, rol operativo `rerum_app`, 27 tablas instaladas por SQL, 369 productos con códigos únicos, 21 categorías/áreas, dos cuentas iniciales, API local en `http://localhost:5246` con control de vida satisfactorio y WPF ejecutable. Las seis pruebas de integración aprobadas corresponden a esa verificación previa.
-- **Commit:** pendiente de autorización.
+- Se combinó la implementación de Persona B con A.1 y A.2, conservando el perfil endurecido de contraseñas.
+- Se reutilizan el cliente HTTPS, la configuración, los estilos, la navegación y el almacenamiento de sesión en memoria. Al cambiar el destino se cancelan las solicitudes y se invalida la sesión.
+- La consulta periódica de sesión carece de renovación de actividad. La resolución de aprobaciones conserva su transacción por solicitud y los efectos de inventario siguen pendientes.
+- **Pruebas propias:** 158 pruebas unitarias de solución y 38 de escritorio aprobadas. En una API temporal sin PostgreSQL se comprobó HTTP 200 en salud, 503 en disponibilidad y rechazo de autenticación HTTP. WPF abrió el login real y ofreció configurar el servidor antes de iniciar sesión. La suite de integración y el login completo por HTTPS quedan pendientes de una base autorizada y un certificado confiable.
+- A.3 y la reconciliación de EF Core conservan su alcance. La regularización de main requiere un PR separado. Consulta la [guía HTTPS](seguridad/integracion-auth-https.md).
+
+#### 2026-12-07 — Corrección de las pruebas de autenticación y autorización
+
+- **Ejecución del desarrollador:** 232 casos con PostgreSQL. Pasaron 220, fallaron 12 y se omitieron 0 (16,4 s).
+- **Diagnóstico:** 10 fallas TLS en el certificado sintético de Kestrel en Windows, una excepción exacta de salud faltante para `/health/ready` y una prueba de expiración que usaba el sondeo como actividad real.
+- **Corrección:** carga de la clave de prueba mediante el proveedor de Windows y validación de huella y nombre en el cliente de pruebas. Excepción exacta de `/health/ready` con regresión para una subruta. El escenario de expiración prueba por separado sondeo sin renovación y actividad de negocio hasta el límite absoluto.
+- **Verificación de Codex:** pasaron los 27 casos HTTP/HTTPS seleccionados que no requieren PostgreSQL autorizado, incluidos 10 de los 12 fallos originales. La repetición del flujo de autenticación y de la disponibilidad con PostgreSQL real queda pendiente de una conexión de pruebas autorizada. No se alteraron las migraciones ni se utilizó la base de trabajo.
+
+#### 2026-12-07 — Validación local HTTPS y corrección del logout WPF
+
+- **Desarrollador:** compilación y formato correctos, 196 pruebas unitarias y 37 de integración aprobadas, 233 en total y cero fallos antes de esta corrección. Validó WPF, API y PostgreSQL 17.9 por HTTPS con una base aislada y cuentas sintéticas.
+- **Pruebas manuales del desarrollador:** rechazo de credenciales incorrectas, acceso como administrador, asistente y asistente en solo lectura, navegación por rol, cambio obligatorio de contraseña con acceso posterior al dashboard, sesión única e invalidación al cambiar el servidor con regreso al login y mensaje. Confirmó que podía autenticarse de nuevo tras el logout, aunque el botón cerraba la aplicación y obligaba a reiniciarla.
+- **Corrección de Persona A con Codex:** el logout y el sondeo conservan el contexto del dispatcher para notificar al shell. El cambio de destino ya notificaba desde ese contexto. Se cancela el sondeo al finalizar la sesión o cerrar el shell, se descartan respuestas de sesiones anteriores y se reutiliza el regreso al login existente. Si la API no confirma el logout se informa de ello en el login.
+- **Certificado y transporte:** el desarrollador confirmó HTTPS en `localhost:7246` y `127.0.0.1:7246`. Codex verificó ambos destinos en los SAN del certificado. Con la API en escucha exclusivamente HTTPS, HTTP resultó inaccesible en la prueba manual. La [guía HTTPS](seguridad/integracion-auth-https.md) recoge los detalles y las pruebas de rechazo.
+- **Verificación de Codex tras la corrección:** compilación sin advertencias ni errores, 163 pruebas en `Rerum.UnitTests`, 39 en `Rerum.Desktop.Tests` y 21 HTTP/HTTPS sin base de datos (incluidos ambos rechazos TLS). Pasaron las 223 ejecutadas. La conexión de pruebas PostgreSQL no estaba disponible en esta sesión.
+- **Pendiente de aceptación:** repetir el logout en WPF con la API aislada, verificar el cierre intencional y repetir la suite con PostgreSQL autorizado para la revisión del PR. Continúan pendientes las pruebas entre equipos, la gestión de certificados LAN, el descubrimiento LAN y la reconciliación de EF Core.
+
+#### 2026-12-07 — Cierre remoto previo al cambio de servidor
+
+- **Desarrollador:** validó login HTTPS, logout con regreso al acceso y nuevo login sin reiniciar, cierre con **X** y regreso al acceso al cambiar el destino. En la base aislada observó que un cambio a un puerto sin API dejaba la sesión anterior `ACTIVA` y bloqueaba un nuevo login al restaurar el destino original.
+- **Corrección:** el diálogo solicita confirmación, avisa si la última comprobación del destino falló y reutiliza el logout del shell contra el origen anterior. Una vez resuelto ese intento se elimina la sesión local, se cancelan las operaciones anteriores, se guarda el destino y se vuelve al acceso. Si el cierre no se confirma, se informa al usuario y la sesión remota conserva las reglas vigentes de expiración y revocación.
+- **Verificación de Codex:** compilación sin advertencias ni errores. Pasaron 163 pruebas unitarias, 41 de escritorio y 21 HTTP/HTTPS sin PostgreSQL. Las dos regresiones de escritorio verifican el orden y origen del logout, la ausencia de llamadas duplicadas, la prueba sin guardar, la cancelación, el guardado del mismo destino y la restauración con origen disponible o sin confirmación de cierre. La API volvió a pasar los casos de sesión única, nuevo login tras logout y recuperación por expiración absoluta o por inactividad.
+- **Pendiente de aceptación:** repetir el cambio de destino en WPF con la base aislada y comprobar la sesión persistida con origen disponible e inaccesible. Ejecutar la suite con conexión PostgreSQL autorizada. Consulta la [guía HTTPS](seguridad/integracion-auth-https.md#cierre-remoto-al-cambiar-de-servidor).
+
+#### 2026-12-07 — Aceptación de la integración de autenticación y autorización
+
+- **Desarrollador:** compilación correcta en 16,2 s. La suite completa con PostgreSQL aislado terminó en 14,4 s con 243 pruebas aprobadas, 0 fallidas y 0 omitidas.
+- **Aceptación manual del desarrollador:** login HTTPS, PostgreSQL aislado, rechazo de credenciales incorrectas, roles, permisos, solo lectura, cambio obligatorio y sesión única. Validó logout y nuevo login sin reiniciar WPF, cierre con **X** y acceso posterior, cancelación sin perder sesión, guardado del mismo destino, cambio con logout en el origen y nuevo acceso al restaurarlo. Con la API anterior apagada, el cierre remoto quedó sin confirmación y la recuperación inmediata requirió revocación en la base aislada. Siguen vigentes la expiración y la revocación administrativa.
+- **Codex:** en la revisión de las correcciones ejecutó 163 pruebas unitarias, 41 WPF y 21 HTTP/HTTPS sin PostgreSQL. Confirmó el rechazo TLS de una cadena no confiable y detectó el nombre incorrecto con el certificado sintético. Verificó también los SAN de `localhost` y `127.0.0.1` en el certificado de desarrollo.
+- **Estado:** 1.3.3–1.3.10 implementados e integrados en `fix/integracion-seguridad`. Infraestructura de 1.4 implementada y validada en la rama temporal. Los efectos de las aprobaciones pertenecen a los módulos funcionales.
+- **Pendientes:** A.3, aplicación de la política presidencial al cambio real de hora límite, efectos de aprobaciones en inventario y préstamos, revocación administrativa desde gestión de usuarios, HTTPS entre equipos, distribución y renovación de certificados LAN, descubrimiento LAN, reconciliación de EF Core y validaciones manuales sin evidencia directa. La integración en `develop` queda sujeta al PR.
 
 ---
 
 ## 4. Próximos pasos
-
-| Orden | Paso | Qué sigue | Estado |
-|---|---|---|---|
-| 1 | 0.1 | Crear `Rerum.sln` y los proyectos `src/` y `tests/`. | Completado (`d62292f`). |
-| 2 | 0.2 | Crear `.gitignore`, `.editorconfig`, `Directory.Build.props` y `README.md`. | Completado (`533b6d2`). |
-| 3 | 0.3 | Regularizar el script de base de datos y probarlo desde cero. | Completado (`7efb198`). |
-| 4 | 0.4 | Configurar la API, logging, health check y carpetas. | Completado (`36f97ec`). |
-| 5 | 0.5 | Cargar catálogos, áreas, administrador inicial y 369 productos. | Completado (`8e27c05`). |
-| 6 | 1.1 | Dominio, contratos y reglas. | Completado (`b979a6f`). |
-| 7 | 1.2 | Persistencia con EF Core y migraciones. | Completado (`9a3e167`). |
-| 8 | 1.3.2 | Generación y verificación de contraseñas. | Completado (`7a3d5e7`). |
-| 9 | 1.3.3 | Login y sesión única. | Completado (`fddc4c5`). |
-| 10 | 1.3.4 | Validación de tokens. | Completado (`1016c59`). |
-| 11 | 1.3.5 | Logout, expiración y revocación. | Completado (`d769a10`). |
-| 12 | 1.3.6 | Cambio obligatorio de contraseña. | Completado (`112b14e`). |
-| 13 | 1.3.7 | Pantalla de login WPF. | Completado (`5ccdd09`). |
-| 14 | 1.3.8 | Gestión de sesión WPF. | Completado (`0fff78d`). |
-| 15 | 1.3.9 | Pruebas de autenticación. | Completado (`423a2be`). |
-| 16 | 1.3.10 | Cierre de autenticación. | Completado, revisión aprobada con observaciones. |
-| 17 | 1.4 | Autorización y aprobaciones. | Implementado en `feature/autorizacion-aprobaciones`; validación PostgreSQL concurrente pendiente de conexión autorizada. |
-| 18 | 1.5 | Auditoría y manejo de errores. | Pendiente. |
-| 19 | 2.1 | Usuarios. | Pendiente. |
-| 20 | 2.2 | Préstamos y devoluciones. | Pendiente. |
-| 21 | 2.3 | Bajas. | Pendiente. |
-| 22 | 2.4 | Importación Excel. | Pendiente. |
-| 23 | 2.5 | Respaldos y restauración. | Pendiente. |
-| 24 | 2.6 | Apoyo en indicadores. | Pendiente. |
-
-**Siguiente acción concreta:** ejecutar `ResolucionConcurrenteAplicaUnaSolaAprobacionYUnaSolaAuditoria` con `RERUM_TEST_CONNECTION` autorizado antes de integrar el paso 1.4. El siguiente paso planificado después de este es 1.5, a cargo de Persona A.
-
----
 
 ### 2026-12-06 — Paso 1.3.1: integración de persistencia con la API
 
@@ -343,7 +357,7 @@ Falta por hacer el paso X sobre ...
 | Fase | Secuencia |
 |---|---|
 | 0 | Preparación completada (0.1 a 0.5). |
-| 1 | 1.1 Dominio, 1.2 Persistencia y 1.2.1 Consolidación completados. 1.3.1 Integración de persistencia validado. 1.3.1.A Planificación documentada, pendiente de aprobación. Pendientes el resto de 1.3 Autenticación y sesión única, 1.4 Autorización y aprobaciones, 1.5 Auditoría y errores. |
+| 1 | 1.1 Dominio, 1.2 Persistencia y 1.2.1 Consolidación completados. 1.3.1 Integración de persistencia validada. 1.3.1.A Planificación documentada, pendiente de aprobación. 1.3.3 a 1.3.10 implementados, integrados y validados en la rama temporal. Infraestructura de 1.4 implementada y validada, con efectos funcionales pendientes. PR a develop pendiente. 1.5 Auditoría y errores sigue pendiente. |
 | 2 | 2.1 Usuarios, 2.2 Catálogos, áreas y trabajadores, 2.3 Productos y códigos de barras, 2.4 Proveedores, 2.5 Compras, 2.6 Inventario y movimientos, 2.7 Préstamos y devoluciones, 2.8 Bajas, 2.9 Importación desde Excel, 2.10 Alertas, 2.11 Respaldos y restauración. |
 | 3 | Dashboard, indicadores de consumo, compras e inventario, y exportación a Excel. |
 | 4 | Integración y aceptación. |
@@ -352,10 +366,32 @@ Falta por hacer el paso X sobre ...
 ### Reorganización del desarrollo paralelo
 
 - **Persona A:** puede iniciar el diseño visual común de WPF y el análisis del paso 1.5, auditoría y manejo de errores.
-- **Persona B:** retomará el paso 1.3.2 y continuará con las actividades de autenticación y sesión única hasta 1.3.10.
+- **Persona B:** implementó el paso 1.3.2. Tras la aprobación de la integración, la siguiente actividad es el paso 1.3.3, login y sesión única.
 - **Compartido:** acordar los contratos transversales, aislar los entornos y coordinar el orden de cambios compartidos según el plan. Esta actualización documental queda a la espera de aprobación antes de iniciar implementación.
 
 La reconciliación del historial de EF Core requiere autorización independiente.
+
+### 2026-12-06 — Persona A, bloque A.1: base visual WPF
+
+- **Resultado:** sistema de diseño reutilizable, shell con navegación y temas, dashboard sin datos ficticios y recursos de acceso para Persona B. El arranque normal muestra acceso pendiente. La previsualización requiere una compilación Debug y un argumento explícito.
+- **Verificación:** solución compilada con cero errores y advertencias, cliente Release compilado, formato verificado y 71 pruebas unitarias aprobadas. Sin conexión autorizada para las pruebas de integración de esta ejecución.
+- **Verificación WPF de Codex:** se abrieron Debug normal, Debug con previsualización y Release con el argumento de previsualización. Se comprobó navegación a Configuración, cambio de tema, contracción y desplazamiento del menú. Se inspeccionaron capturas de la ventana a 1366 × 768 en claro y 1920 × 1080 en oscuro.
+- **Validación del desarrollador:** comprobó ambos temas, logotipos, navegación, menú contraíble, redimensionamiento, legibilidad, teclado y funcionamiento sin Internet. A.1 aprobado.
+- **Ajustes de cierre:** barra superior alineada, desplazamiento fino según tema y distribución adaptable de indicadores y acciones. Se compiló la solución con cero errores y advertencias y se comprobó en WPF la navegación y el cambio de tema y menú.
+- **Pendientes funcionales:** el login, permisos, perfil y casos de uso de los módulos conservan su asignación y estado previos.
+- **Documentación:** [base visual y guía de reutilización](Base_Visual_WPF.md). El prototipo original queda fuera del cambio propuesto. Se copiaron únicamente sus logotipos PNG como activos del cliente.
+
+### 2026-12-06 — Persona A, bloque A.2: cliente HTTP y conexión
+
+- **A.1:** implementado, validado y aprobado. Se conserva el commit `a249e71`, independiente de A.2.
+- **Estado:** implementado, validado localmente y aprobado.
+- **Resultado:** cliente HTTP común con JSON, control de errores y plazos, cancelación y configuración local sin secretos. El diálogo está disponible antes del login y el indicador refleja la última comprobación del destino guardado.
+- **Seguridad:** HTTPS valida el certificado mediante Windows. HTTP se limita en Debug a los dos controles de salud. El cliente no sigue redirecciones ni reintenta escrituras.
+- **Verificación directa de Codex durante la implementación:** solución compilada con cero errores y advertencias y formato verificado. Pasaron 71 pruebas unitarias existentes y 38 del cliente en Debug. Las 38 del cliente también pasaron en Release. En WPF se abrió el diálogo antes del login y se consultó una API temporal sin conexión de base configurada. La API devolvió HTTP 200 en `/health` y HTTP 503 en `/health/ready`. Se mostró el estado de PostgreSQL no disponible sin guardar el destino.
+- **Validación manual del desarrollador (HTTP exclusivamente en Debug):** conexión real WPF–API–PostgreSQL, guardado y persistencia tras reinicio, tiempo de espera cuando el servidor no estaba disponible y recuperación mediante **Volver a comprobar**. Comprobó ambos órdenes de arranque, una configuración incorrecta, que cerrar sin guardar conserva el destino válido y que la interfaz actualiza el estado de conexión.
+- **Suite completa del desarrollador:** 118 de 118 correctas, 0 fallidas y 0 omitidas (12,5 s). Compilación correcta (14,2 s).
+- **Pendientes independientes:** HTTPS en condiciones reales con certificados confiables y no confiables, distribución y renovación de certificados, invalidación de sesión al cambiar de servidor, descubrimiento LAN automático, pruebas entre computadores, reconciliación del historial de EF Core e integración de la autenticación real.
+- **Documentación:** [configuración y consumo del cliente HTTP](Conexion_Cliente_WPF.md).
 
 ### Pendientes técnicos
 
@@ -411,14 +447,6 @@ La reconciliación del historial de EF Core requiere autorización independiente
 | `8e27c05` | `db(seed): catalogos, areas, productos y usuarios iniciales` | Local |
 | `b979a6f` | `feat(domain): entidades, enums y reglas base` | Local |
 | `9a3e167` | `feat(infra): DbContext, mapeos y repositorios` | Local |
-| `7a3d5e7` | `feat(auth): generacion y verificacion de contrasenas` | Local |
-| `fddc4c5` | `feat(auth): login y sesion unica` | Local |
-| `1016c59` | `feat(auth): validacion de tokens de sesion` | Local |
-| `d769a10` | `feat(auth): logout, expiracion y revocacion de sesiones` | Local |
-| `112b14e` | `feat(auth): cambio obligatorio de contrasena` | Local |
-| `5ccdd09` | `feat(wpf): pantalla de login y cambio obligatorio` | Local |
-| `0fff78d` | `feat(wpf): gestion de sesion, cierre y reingreso` | Local |
-| `423a2be` | `test(auth): matriz completa de pruebas de autenticacion` | Local |
 
 La lista anterior es histórica. La rama verificada para el paso 1.2.1 es `feature/base-transversal`.
 

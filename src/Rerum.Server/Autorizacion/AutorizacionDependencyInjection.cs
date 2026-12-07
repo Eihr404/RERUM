@@ -12,7 +12,7 @@ public static class AutorizacionDependencyInjection
         ArgumentNullException.ThrowIfNull(servicios);
 
         servicios.AddAuthorization(PoliticasRerum.Configurar);
-        servicios.AddScoped<IAprobacionesService, AprobacionesService>();
+        servicios.AddScoped<IAprobacionesService>(proveedor => ActivatorUtilities.CreateInstance<AprobacionesService>(proveedor));
 
         return servicios;
     }

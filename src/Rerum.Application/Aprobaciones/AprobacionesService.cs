@@ -102,7 +102,7 @@ public sealed class AprobacionesService : IAprobacionesService
         await _unidadDeTrabajo.IniciarTransaccionAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await _unidadDeTrabajo.BloquearAprobacionAsync(clave, idSolicitud, cancellationToken)
+            await _unidadDeTrabajo.BloquearOperacionAsync(clave, idSolicitud, cancellationToken)
                 .ConfigureAwait(false);
 
             switch (tipo)
@@ -132,7 +132,7 @@ public sealed class AprobacionesService : IAprobacionesService
         }
         catch
         {
-            await _unidadDeTrabajo.RevertirTransaccionAsync(cancellationToken).ConfigureAwait(false);
+            await _unidadDeTrabajo.RevertirTransaccionAsync(CancellationToken.None).ConfigureAwait(false);
             throw;
         }
     }

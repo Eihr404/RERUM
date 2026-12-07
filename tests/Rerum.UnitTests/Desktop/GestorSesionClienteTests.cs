@@ -7,7 +7,7 @@ namespace Rerum.UnitTests.Desktop;
 
 public sealed class GestorSesionClienteTests
 {
-    private static readonly Uri BaseUrl = new("http://127.0.0.1:5246/");
+    private static readonly Uri BaseUrl = new("https://127.0.0.1:5246/");
 
     [Fact]
     public async Task VerificarSesionValidaActualizaUsuarioEnAlmacen()
@@ -99,6 +99,107 @@ public sealed class GestorSesionClienteTests
         Assert.False(almacen.EstaAutenticado);
         Assert.NotNull(evento);
         Assert.Equal(MotivoCierreSesion.Manual, evento.Motivo);
+        Assert.Null(almacen.Token);
+        Assert.Null(almacen.UsuarioActual);
+        Assert.NotNull(evento.Mensaje);
+    }
+
+    [Fact]
+    public async Task LogoutAsincronoNotificaEnElContextoDelShell()
+    {
+        AlmacenSesionEnMemoria almacen = CrearAlmacenConSesion();
+        var respuesta = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cliente = new ClienteSesionFalso { LogoutPendiente = respuesta.Task };
+        var gestor = new GestorSesionCliente(cliente, almacen);
+        using var shell = new MainWindowViewModel(almacen, gestor);
+        var contexto = new ContextoNotificacion();
+        var anterior = SynchronizationContext.Current;
+        var recibido = new TaskCompletionSource<SynchronizationContext?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        shell.SesionFinalizada += (_, _) => recibido.SetResult(SynchronizationContext.Current);
+
+        Task logout;
+        SynchronizationContext.SetSynchronizationContext(contexto);
+        try
+        {
+            logout = gestor.CerrarSesionAsync();
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(anterior);
+        }
+
+        respuesta.SetResult();
+        await logout.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Same(contexto, await recibido.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Null(almacen.Token);
+        Assert.Null(almacen.UsuarioActual);
+    }
+
+    [Fact]
+    public async Task CambioDeDestinoDuranteLogoutFinalizaUnaVezYProtegeLaSesionNueva()
+    {
+        AlmacenSesionEnMemoria almacen = CrearAlmacenConSesion();
+        var respuesta = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cliente = new ClienteSesionFalso { LogoutPendiente = respuesta.Task };
+        var gestor = new GestorSesionCliente(cliente, almacen);
+        var usuario = almacen.UsuarioActual!;
+        var eventos = new List<SesionFinalizadaEventArgs>();
+        gestor.SesionFinalizada += (_, evento) => eventos.Add(evento);
+
+        Task logout = gestor.CerrarSesionAsync();
+        await gestor.CerrarSesionAsync();
+        gestor.ManejarNoAutenticado("Cambio de destino");
+        gestor.ManejarNoAutenticado();
+        almacen.Establecer("token-nuevo", usuario, new Uri("https://localhost:7246/"));
+        respuesta.SetResult();
+        await logout;
+
+        Assert.Equal("Cambio de destino", Assert.Single(eventos).Mensaje);
+        Assert.Equal("token-nuevo", almacen.Token);
+        Assert.Equal(1, cliente.LlamadasLogout);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CerrarShellCancelaVerificacionPendiente(bool cambioDestino)
+    {
+        AlmacenSesionEnMemoria almacen = CrearAlmacenConSesion();
+        var cliente = new ClienteSesionFalso { EsperarCancelacionMe = true };
+        var gestor = new GestorSesionCliente(cliente, almacen);
+        var shell = new MainWindowViewModel(almacen, gestor);
+        int eventos = 0;
+        shell.SesionFinalizada += (_, _) => eventos++;
+
+        Task verificacion = shell.VerificarSesionAsync();
+        if (cambioDestino)
+        {
+            gestor.ManejarNoAutenticado("Cambio de destino");
+        }
+
+        shell.Dispose();
+        await verificacion.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(cambioDestino ? 1 : 0, eventos);
+    }
+
+    [Fact]
+    public async Task LogoutInterrumpeElSondeoYEmiteElMotivoManual()
+    {
+        AlmacenSesionEnMemoria almacen = CrearAlmacenConSesion();
+        var cliente = new ClienteSesionFalso { EsperarCancelacionMe = true };
+        var gestor = new GestorSesionCliente(cliente, almacen);
+        using var shell = new MainWindowViewModel(almacen, gestor);
+        var eventos = new List<MotivoCierreSesion>();
+        shell.SesionFinalizada += (_, evento) => eventos.Add(evento.Motivo);
+
+        Task sondeo = shell.VerificarSesionAsync();
+        Assert.True(shell.CerrarSesionCommand.CanExecute(null));
+        await shell.CerrarSesionAsync();
+        await sondeo.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(MotivoCierreSesion.Manual, Assert.Single(eventos));
+        Assert.Equal(1, cliente.LlamadasLogout);
+        Assert.Null(almacen.Token);
     }
 
     [Fact]
@@ -192,6 +293,26 @@ public sealed class GestorSesionClienteTests
         return almacen;
     }
 
+    private sealed class ContextoNotificacion : SynchronizationContext
+    {
+        public override void Post(SendOrPostCallback callback, object? state)
+        {
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                var anterior = Current;
+                SetSynchronizationContext(this);
+                try
+                {
+                    callback(state);
+                }
+                finally
+                {
+                    SetSynchronizationContext(anterior);
+                }
+            });
+        }
+    }
+
     private sealed class ClienteSesionFalso : IClienteAutenticacionApi
     {
         public UsuarioDto? UsuarioMe { get; set; }
@@ -199,6 +320,10 @@ public sealed class GestorSesionClienteTests
         public ApiClienteException? ErrorEnMe { get; set; }
 
         public bool FallarLogout { get; set; }
+
+        public Task? LogoutPendiente { get; init; }
+
+        public bool EsperarCancelacionMe { get; init; }
 
         public int LlamadasLogout { get; private set; }
 
@@ -216,6 +341,11 @@ public sealed class GestorSesionClienteTests
             string token,
             CancellationToken cancellationToken = default)
         {
+            if (EsperarCancelacionMe)
+            {
+                return EsperarMeAsync(cancellationToken);
+            }
+
             if (ErrorEnMe is not null)
             {
                 throw ErrorEnMe;
@@ -230,6 +360,12 @@ public sealed class GestorSesionClienteTests
                 Activo = true,
                 EsPresidente = true
             });
+        }
+
+        private static async Task<UsuarioDto> EsperarMeAsync(CancellationToken cancellationToken)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            throw new InvalidOperationException();
         }
 
         public Task CambiarPasswordAsync(
@@ -253,7 +389,7 @@ public sealed class GestorSesionClienteTests
                     "Error de red");
             }
 
-            return Task.CompletedTask;
+            return LogoutPendiente ?? Task.CompletedTask;
         }
     }
 }

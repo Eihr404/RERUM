@@ -14,6 +14,7 @@ public sealed class MiddlewarePasswordObligatoriaTests
 {
     [Theory]
     [InlineData("/api/protegido")]
+    [InlineData("/health/ready/otra-ruta")]
     [InlineData("/auth/usuarios/1/revocar")]
     public async Task CuentaConCambioPendienteBloqueaRutasGenerales(string ruta)
     {

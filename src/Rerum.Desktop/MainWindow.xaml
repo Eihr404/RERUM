@@ -1,205 +1,252 @@
-﻿<Window x:Class="Rerum.Desktop.MainWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d"
-        Title="RERUM — Inventario Dos Hemisferios"
-        Width="1140"
-        Height="740"
-        MinWidth="920"
-        MinHeight="620"
-        WindowStartupLocation="CenterScreen"
-        Background="{StaticResource BrushFondo}"
-        UseLayoutRounding="True">
-
-  <Grid>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="76" />
-      <RowDefinition Height="*" />
-    </Grid.RowDefinitions>
-
-    <!-- Barra superior con identidad de la sesión y cierre controlado -->
-    <Border Grid.Row="0"
-            Background="{StaticResource BrushNavy}"
-            Padding="28,0">
-      <DockPanel VerticalAlignment="Center">
-        <TextBlock Text="RERUM"
-                   FontFamily="Segoe UI"
-                   FontSize="24"
-                   FontWeight="Bold"
-                   Foreground="White"
-                   VerticalAlignment="Center"
-                   DockPanel.Dock="Left" />
-
-        <StackPanel Orientation="Horizontal"
-                    HorizontalAlignment="Right"
-                    VerticalAlignment="Center"
-                    DockPanel.Dock="Right">
-          <TextBlock Text="{Binding NombreVisible}"
-                     FontFamily="Segoe UI"
-                     FontSize="16"
-                     FontWeight="SemiBold"
-                     Foreground="White"
-                     VerticalAlignment="Center"
-                     Margin="0,0,12,0"
-                     AutomationProperties.Name="Usuario autenticado" />
-
-          <Border Background="#22FFFFFF"
-                  CornerRadius="6"
-                  Padding="10,4"
-                  VerticalAlignment="Center"
-                  Margin="0,0,8,0">
-            <TextBlock Text="{Binding RolVisible}"
-                       FontFamily="Segoe UI"
-                       FontSize="14"
-                       FontWeight="SemiBold"
-                       Foreground="#E2E8F0" />
-          </Border>
-
-          <Border Visibility="{Binding EsPresidente, Converter={StaticResource BoolAVisibilidad}}"
-                  Background="{StaticResource BrushTeal}"
-                  CornerRadius="6"
-                  Padding="10,4"
-                  VerticalAlignment="Center"
-                  Margin="0,0,8,0">
-            <TextBlock Text="Presidente"
-                       FontFamily="Segoe UI"
-                       FontSize="14"
-                       FontWeight="SemiBold"
-                       Foreground="White" />
-          </Border>
-
-          <Border Visibility="{Binding EsSoloLectura, Converter={StaticResource BoolAVisibilidad}}"
-                  Background="{StaticResource BrushErrorFondo}"
-                  CornerRadius="6"
-                  Padding="10,4"
-                  VerticalAlignment="Center"
-                  Margin="0,0,12,0">
-            <TextBlock Text="Solo lectura"
-                       FontFamily="Segoe UI"
-                       FontSize="14"
-                       FontWeight="SemiBold"
-                       Foreground="{StaticResource BrushErrorTexto}" />
-          </Border>
-
-          <Button Content="Cerrar sesión"
-                  Command="{Binding CerrarSesionCommand}"
-                  Style="{StaticResource BotonSecundario}"
-                  MinHeight="40"
-                  Padding="14,6"
-                  AutomationProperties.Name="Cerrar sesión" />
-        </StackPanel>
-      </DockPanel>
-    </Border>
-
-    <!-- Panel de estado de sesión en el cliente -->
-    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-      <StackPanel Margin="36" MaxWidth="920">
-        <!-- Aviso para cuentas en modo solo lectura -->
-        <Border Visibility="{Binding EsSoloLectura, Converter={StaticResource BoolAVisibilidad}}"
-                Background="{StaticResource BrushErrorFondo}"
-                BorderBrush="{StaticResource BrushErrorBorde}"
-                BorderThickness="1.5"
-                CornerRadius="10"
-                Padding="16"
-                Margin="0,0,0,20">
-          <TextBlock Text="Cuenta en modo solo lectura: las operaciones de creación, edición, aprobación y baja están deshabilitadas."
-                     FontFamily="Segoe UI"
-                     FontSize="16"
-                     FontWeight="SemiBold"
-                     Foreground="{StaticResource BrushErrorTexto}"
-                     TextWrapping="Wrap" />
-        </Border>
-
-        <!-- Aviso de conectividad temporal -->
-        <Border Visibility="{Binding TieneAvisoConexion, Converter={StaticResource BoolAVisibilidad}}"
-                Background="{StaticResource BrushErrorFondo}"
-                BorderBrush="{StaticResource BrushErrorBorde}"
-                BorderThickness="1.5"
-                CornerRadius="10"
-                Padding="16"
-                Margin="0,0,0,20">
-          <TextBlock Text="{Binding AvisoConexion}"
-                     FontFamily="Segoe UI"
-                     FontSize="15"
-                     FontWeight="SemiBold"
-                     Foreground="{StaticResource BrushErrorTexto}"
-                     TextWrapping="Wrap" />
-        </Border>
-
-        <Border Background="{StaticResource BrushSuperficie}"
-                BorderBrush="{StaticResource BrushLinea}"
-                BorderThickness="1"
-                CornerRadius="12"
-                Padding="32">
-          <StackPanel>
-            <TextBlock Text="Sesión iniciada correctamente"
-                       Style="{StaticResource TituloPantalla}"
-                       Margin="0,0,0,10" />
-
-            <TextBlock Text="{Binding ResumenSesion}"
-                       Style="{StaticResource SubtituloPantalla}"
-                       Margin="0,0,0,24" />
-
-            <Grid Margin="0,0,0,24">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="20" />
-                <ColumnDefinition Width="*" />
-              </Grid.ColumnDefinitions>
-
-              <Border Grid.Column="0"
-                      Background="{StaticResource BrushFondo}"
-                      BorderBrush="{StaticResource BrushLinea}"
-                      BorderThickness="1"
-                      CornerRadius="10"
-                      Padding="18">
-                <StackPanel>
-                  <TextBlock Text="Estado de sesión"
-                             Style="{StaticResource EtiquetaCampo}" />
-                  <TextBlock Text="{Binding EstadoSesionTexto}"
-                             FontFamily="Segoe UI"
-                             FontSize="17"
-                             FontWeight="SemiBold"
-                             Foreground="{StaticResource BrushNavy}"
-                             TextWrapping="Wrap" />
+<Window x:Class="Rerum.Desktop.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:Rerum.Desktop.Views"
+        Title="RERUM" Width="1320" Height="760" MinWidth="820" MinHeight="480"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource Fondo}"
+        FontFamily="{StaticResource FuenteRerum}" FontSize="14" Foreground="{DynamicResource Texto}">
+    <Window.Resources>
+        <CollectionViewSource x:Key="Navegacion" Source="{Binding Rutas}">
+            <CollectionViewSource.GroupDescriptions>
+                <PropertyGroupDescription PropertyName="Grupo" />
+            </CollectionViewSource.GroupDescriptions>
+        </CollectionViewSource>
+        <Style x:Key="BotonMenu" TargetType="Button" BasedOn="{StaticResource BotonIcono}">
+            <Setter Property="Background" Value="{StaticResource MarinoSecundario}" />
+            <Setter Property="BorderBrush" Value="{StaticResource MarinoSecundario}" />
+            <Setter Property="Foreground" Value="{StaticResource TextoMarca}" />
+        </Style>
+        <Style x:Key="RutaMenu" TargetType="ListBoxItem">
+            <Setter Property="Margin" Value="3,2" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding Titulo}" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocoVisible}" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="FondoRuta" Background="Transparent" CornerRadius="{StaticResource RadioControl}">
+                            <Grid MinHeight="37">
+                                <Border x:Name="Seleccion" Width="3" HorizontalAlignment="Left"
+                                        Background="Transparent" CornerRadius="2" Margin="0,5" />
+                                <ContentPresenter />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="FondoRuta" Property="Background" Value="{StaticResource MarinoSecundario}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="FondoRuta" Property="Background" Value="{StaticResource MarinoSecundario}" />
+                                <Setter TargetName="Seleccion" Property="Background" Value="{StaticResource Verde}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Border Background="{StaticResource Marino}">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Width" Value="68" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Expandido}" Value="True">
+                            <Setter Property="Width" Value="222" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <DockPanel Margin="8,0">
+                <Grid DockPanel.Dock="Top" Height="64" Margin="7,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Image Source="{StaticResource LogoCompleto}" MaxWidth="111" HorizontalAlignment="Left"
+                           VerticalAlignment="Center" Stretch="Uniform"
+                           Visibility="{Binding Expandido, Converter={StaticResource VisibleSi}}" AutomationProperties.Name="RERUM" />
+                    <Button Grid.Column="1" Command="{Binding AlternarMenu}" Style="{StaticResource BotonMenu}"
+                            Height="38" ToolTip="Expandir o contraer menú" AutomationProperties.Name="Expandir o contraer menú">
+                        <TextBlock Text="&#xE700;" Foreground="{StaticResource TextoMarca}" Style="{StaticResource IconoLineal}" />
+                    </Button>
+                </Grid>
+                    <Image Width="26" Height="26" Stretch="Uniform" Source="{StaticResource LogoCompacto}"
+                           AutomationProperties.Name="RERUM" Margin="0,0,0,6" DockPanel.Dock="Top">
+                        <Image.Style>
+                            <Style TargetType="Image">
+                                <Setter Property="Visibility" Value="Visible" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Expandido}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Image.Style>
+                    </Image>
+                <StackPanel DockPanel.Dock="Bottom" Margin="4,7,4,12">
+                    <Button Command="{Binding Sesion.CerrarSesionCommand}" ToolTip="Cerrar sesión" AutomationProperties.Name="Cerrar sesión"
+                            Background="{StaticResource MarinoSecundario}" BorderBrush="{StaticResource MarinoSecundario}"
+                            >
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource BotonSecundario}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Sesion}" Value="{x:Null}">
+                                        <Setter Property="IsEnabled" Value="False" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8AC;" Style="{StaticResource IconoLineal}" Foreground="{StaticResource TextoMarca}" />
+                            <TextBlock Text="Cerrar sesión" Foreground="{StaticResource TextoMarca}" Margin="8,0,0,0"
+                                       Visibility="{Binding Expandido, Converter={StaticResource VisibleSi}}" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
-              </Border>
-
-              <Border Grid.Column="2"
-                      Background="{StaticResource BrushFondo}"
-                      BorderBrush="{StaticResource BrushLinea}"
-                      BorderThickness="1"
-                      CornerRadius="10"
-                      Padding="18">
-                <StackPanel>
-                  <TextBlock Text="Última verificación (Ecuador)"
-                             Style="{StaticResource EtiquetaCampo}" />
-                  <TextBlock Text="{Binding UltimaVerificacionTexto}"
-                             FontFamily="Segoe UI"
-                             FontSize="17"
-                             FontWeight="SemiBold"
-                             Foreground="{StaticResource BrushNavy}" />
-                </StackPanel>
-              </Border>
-            </Grid>
-
-            <StackPanel Orientation="Horizontal">
-              <Button Content="Verificar sesión"
-                      Command="{Binding VerificarSesionCommand}"
-                      Style="{StaticResource BotonPrincipal}"
-                      AutomationProperties.Name="Verificar sesión actual"
-                      Margin="0,0,14,0" />
-
-              <Button Content="Cerrar sesión"
-                      Command="{Binding CerrarSesionCommand}"
-                      Style="{StaticResource BotonSecundario}"
-                      AutomationProperties.Name="Cerrar sesión actual" />
-            </StackPanel>
-          </StackPanel>
+                <ListBox ItemsSource="{Binding Source={StaticResource Navegacion}}" SelectedItem="{Binding Ruta}"
+                         ItemContainerStyle="{StaticResource RutaMenu}" AutomationProperties.Name="Módulos"
+                         BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.Resources>
+                        <Style TargetType="ScrollBar" BasedOn="{StaticResource {x:Type ScrollBar}}">
+                            <Setter Property="Width" Value="6" />
+                            <Setter Property="Foreground" Value="{StaticResource TextoMarcaSecundario}" />
+                        </Style>
+                    </ListBox.Resources>
+                    <ListBox.GroupStyle>
+                        <GroupStyle>
+                            <GroupStyle.HeaderTemplate>
+                                <DataTemplate>
+                                    <TextBlock Margin="11,10,0,3" Text="{Binding Name}" FontSize="11" FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextoMarcaSecundario}"
+                                               Visibility="{Binding DataContext.Expandido,
+                                                   RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource VisibleSi}}" />
+                                </DataTemplate>
+                            </GroupStyle.HeaderTemplate>
+                        </GroupStyle>
+                    </ListBox.GroupStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid ToolTip="{Binding Titulo}" AutomationProperties.Name="{Binding Titulo}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="36" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Icono}" Style="{StaticResource IconoLineal}"
+                                           Foreground="{StaticResource TextoMarca}" />
+                                <TextBlock Grid.Column="1" Text="{Binding Titulo}" VerticalAlignment="Center"
+                                           Foreground="{StaticResource TextoMarca}" TextWrapping="Wrap" Margin="0,0,4,0"
+                                           Visibility="{Binding DataContext.Expandido,
+                                               RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource VisibleSi}}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
         </Border>
-      </StackPanel>
-    </ScrollViewer>
-  </Grid>
+        <DockPanel Grid.Column="1">
+            <Border DockPanel.Dock="Top" Background="{DynamicResource Superficie}"
+                    BorderBrush="{DynamicResource Borde}" BorderThickness="0,0,0,1" Padding="16,9">
+                <DockPanel VerticalAlignment="Center">
+                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,3,16,3"
+                                VerticalAlignment="Center">
+                        <Grid Width="152">
+                            <TextBox Text="{Binding Busqueda, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="Búsqueda global pendiente de integración" AutomationProperties.Name="Buscar en RERUM" />
+                            <TextBlock Text="Buscar en RERUM" IsHitTestVisible="False"
+                                       Foreground="{DynamicResource TextoSecundario}" Margin="9,0,0,0" VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Busqueda}" Value="">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                        <Button Content="&#xE721;" Style="{StaticResource BotonIcono}" IsEnabled="False" Margin="5,0,0,0"
+                                AutomationProperties.Name="Buscar" ToolTip="Búsqueda global pendiente de integración" />
+                    </StackPanel>
+                    <WrapPanel HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button Content="&#xE8FE;" Style="{StaticResource BotonIcono}" IsEnabled="False" Margin="0,3,6,3"
+                                AutomationProperties.Name="Escáner de productos" ToolTip="Escáner de productos pendiente de integración" />
+                        <Button Content="&#xEA8F;" Style="{StaticResource BotonIcono}" IsEnabled="False" Margin="0,3,6,3"
+                                AutomationProperties.Name="Notificaciones" ToolTip="Notificaciones pendientes de conexión" />
+                        <ToggleButton Style="{StaticResource BotonTema}" IsChecked="{Binding Oscuro}" Margin="0,3,6,3"
+                                      AutomationProperties.Name="Alternar tema claro u oscuro" ToolTip="Alternar tema" />
+                        <Button Content="&#xE713;" Style="{StaticResource BotonIcono}" Command="{Binding IrConfiguracion}"
+                                Margin="0,3,10,3" AutomationProperties.Name="Configuración" ToolTip="Configuración" />
+                        <Border Margin="0,3,10,3" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite">
+                            <Border.Style>
+                                <Style TargetType="Border" BasedOn="{StaticResource EtiquetaEstado}">
+                                    <Setter Property="Background" Value="{DynamicResource Hover}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Conexion.Disponible}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource Seleccion}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Conexion.IdentidadNoConfiable}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource FondoError}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock Text="{Binding Conexion.Resumen}" TextWrapping="Wrap" MaxWidth="260" />
+                        </Border>
+                        <StackPanel Orientation="Horizontal" Margin="0,3,0,3" VerticalAlignment="Center"
+                                    AutomationProperties.Name="Perfil de usuario">
+                            <TextBlock Text="&#xE77B;" Style="{StaticResource IconoLineal}" Foreground="{DynamicResource TextoSecundario}" />
+                            <TextBlock Text="{Binding Sesion.NombreUsuario, TargetNullValue=Sin sesión, FallbackValue=Sin sesión}" Margin="7,0,0,0" Style="{StaticResource TextoAuxiliar}" />
+                        </StackPanel>
+                    </WrapPanel>
+                </DockPanel>
+            </Border>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <Grid Margin="{StaticResource PaddingPagina}">
+                    <views:DashboardView Visibility="{Binding EnInicio, Converter={StaticResource VisibleSi}}" />
+                    <StackPanel>
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding EnInicio}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <HeaderedContentControl Header="{Binding Ruta.Titulo}" Style="{StaticResource EncabezadoPagina}" />
+                        <Border Style="{StaticResource Tarjeta}">
+                            <Grid>
+                                <TextBlock Text="Este módulo aún no está disponible.">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource EstadoVacio}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding EnConfiguracion}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <StackPanel Visibility="{Binding EnConfiguracion, Converter={StaticResource VisibleSi}}">
+                                    <TextBlock Text="Servidor" Style="{StaticResource TituloSeccion}" />
+                                    <TextBlock Text="{Binding Conexion.Resumen}" Style="{StaticResource TextoAuxiliar}" Margin="0,6,0,12" />
+                                    <WrapPanel>
+                                        <Button Content="Configurar servidor" Command="{Binding AbrirConfiguracionConexion}"
+                                                Style="{StaticResource BotonPrimario}" Margin="0,0,8,7" />
+                                        <Button Content="Volver a comprobar" Command="{Binding Conexion.VolverAComprobar}"
+                                                Style="{StaticResource BotonSecundario}" Margin="0,0,0,7" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+        </DockPanel>
+    </Grid>
 </Window>
