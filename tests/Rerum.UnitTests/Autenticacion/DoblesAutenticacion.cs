@@ -3,6 +3,7 @@ using Rerum.Application.Seguridad;
 using Rerum.Domain.Comun;
 using Rerum.Domain.Entidades;
 using Rerum.Domain.Enums;
+using Rerum.UnitTests.Trabajadores;
 
 namespace Rerum.UnitTests.Autenticacion;
 
@@ -146,6 +147,8 @@ internal sealed class UnidadDeTrabajoFalsa : IUnidadDeTrabajo
 {
     public int BloqueosGestionUsuarios { get; private set; }
 
+    public int Guardados { get; private set; }
+
     public UsuarioRepositorioFalso Usuarios { get; } = new();
 
     public SesionRepositorioFalso Sesiones { get; } = new();
@@ -166,7 +169,9 @@ internal sealed class UnidadDeTrabajoFalsa : IUnidadDeTrabajo
 
     public IProveedorRepositorio Proveedores => throw new NotSupportedException();
 
-    public ITrabajadorRepositorio Trabajadores => throw new NotSupportedException();
+    public TrabajadorRepositorioFalso Trabajadores { get; } = new();
+
+    ITrabajadorRepositorio IUnidadDeTrabajo.Trabajadores => Trabajadores;
 
     public ICompraRepositorio Compras => throw new NotSupportedException();
 
@@ -190,10 +195,15 @@ internal sealed class UnidadDeTrabajoFalsa : IUnidadDeTrabajo
 
     public IAreaProveedorRepositorio AreasProveedor => throw new NotSupportedException();
 
-    public IAreaTrabajoRepositorio AreasTrabajo => throw new NotSupportedException();
+    public AreaTrabajoRepositorioFalso AreasTrabajo { get; } = new();
+
+    IAreaTrabajoRepositorio IUnidadDeTrabajo.AreasTrabajo => AreasTrabajo;
 
     public Task<int> GuardarCambiosAsync(CancellationToken cancellationToken = default)
-        => Task.FromResult(0);
+    {
+        Guardados++;
+        return Task.FromResult(0);
+    }
 
     public Task IniciarTransaccionAsync(CancellationToken cancellationToken = default)
         => Task.CompletedTask;
