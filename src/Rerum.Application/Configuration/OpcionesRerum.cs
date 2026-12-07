@@ -47,6 +47,10 @@ public sealed class RespaldosOptions
     public string Prefijo { get; set; } = "respaldo";
 
     public int RetencionDias { get; set; } = 30;
+
+    public string RutaPgDump { get; set; } = "pg_dump";
+
+    public string RutaPgRestore { get; set; } = "pg_restore";
 }
 
 public sealed class ImportacionOptions

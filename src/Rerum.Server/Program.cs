@@ -114,6 +114,12 @@ public partial class Program
 
         app.MapAutenticacionEndpoints();
         app.MapAprobacionesEndpoints();
+        app.MapUsuariosEndpoints();
+        app.MapTrabajadoresEndpoints();
+        app.MapPrestamosEndpoints();
+        app.MapBajasEndpoints();
+        app.MapImportacionEndpoints();
+        app.MapRespaldosEndpoints();
 
         return app;
     }

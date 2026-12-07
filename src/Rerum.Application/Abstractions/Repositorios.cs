@@ -44,6 +44,8 @@ public interface IProductoRepositorio : IRepositorio<Producto, string>
         CancellationToken cancellationToken = default);
 
     Task<bool> ExisteAsync(string codigoBarras, CancellationToken cancellationToken = default);
+
+    Task<bool> TieneRelacionesAsync(string codigoBarras, CancellationToken cancellationToken = default);
 }
 
 public interface ICategoriaAreaRepositorio : IRepositorio<CategoriaArea, int>
@@ -83,6 +85,12 @@ public interface IPrestamoRepositorio : IRepositorio<Prestamo, int>
 
     Task<IReadOnlyList<Prestamo>> ListarAtrasadosAsync(
         DateTimeOffset ahora,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<Prestamo>> ListarConDetallesAsync(CancellationToken cancellationToken = default);
+
+    Task<Prestamo?> ObtenerAbiertoPorProductoAsync(
+        string codigoBarras,
         CancellationToken cancellationToken = default);
 }
 

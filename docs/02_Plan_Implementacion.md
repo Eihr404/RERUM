@@ -259,15 +259,15 @@ La actividad de planificación establece criterios para el despliegue y la recup
 
 **Objetivo:** administrar cuentas de Administrador y Asistente.
 
-- [ ] Backend: listar, crear, editar, activar/desactivar y resetear contraseña.
-- [ ] Validar cédula única, username único y rol válido (`r_admin`, `r_asistente`).
-- [ ] Impedir que el último Administrador activo se desactive.
-- [ ] Permitir marcar una sola cuenta como `ES_PRESIDENTE`.
-- [ ] Permitir activar/desactivar `SOLO_LECTURA` en cuentas de Asistente.
-- [ ] El Asistente no puede acceder a usuarios.
-- [ ] WPF: `UsersView` con filtros por nombre, rol y estado; modal de alta/edición; confirmación de desactivación.
-- [ ] Guardar en la sesión el nombre del usuario para mostrarlo en la barra superior.
-- [ ] Pruebas: duplicados, último admin, presidente único, solo lectura, permisos, auditoría.
+- [x] Backend: listar, crear, editar, activar/desactivar y resetear contraseña.
+- [x] Validar cédula única, username único y rol válido (`r_admin`, `r_asistente`).
+- [x] Impedir que el último Administrador activo se desactive.
+- [x] Permitir marcar una sola cuenta como `ES_PRESIDENTE`.
+- [x] Permitir activar/desactivar `SOLO_LECTURA` en cuentas de Asistente.
+- [x] El Asistente no puede acceder a usuarios.
+- [x] WPF: `UsuariosView` con filtros por nombre, rol y estado; diálogo modal de alta/edición; confirmación de desactivación.
+- [x] Guardar en la sesión el nombre del usuario para mostrarlo en la barra superior (ya implementado en el Paso 1.3.7 y reutilizado).
+- [x] Pruebas unitarias y HTTP: duplicados, último admin, presidente único, solo lectura, permisos y flujo CRUD. Se añadió prueba PostgreSQL de auditoría y contraseña, pendiente de ejecutar con conexión autorizada.
 
 **Commit:** `feat(usuarios): CRUD y reglas de cuentas`
 

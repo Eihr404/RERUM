@@ -4,7 +4,8 @@ namespace Rerum.Domain.Reglas;
 
 /// <summary>
 /// Cálculo de la hora límite de un préstamo. Por defecto es 17:30 del día de
-/// salida; si se registra una fecha y hora distintas, se respeta ese valor.
+/// salida; si esa hora ya pasó, es 17:30 del día siguiente. Si se registra
+/// una fecha y hora distintas, se respeta ese valor.
 /// </summary>
 public static class HoraLimitePrestamo
 {
@@ -30,12 +31,6 @@ public static class HoraLimitePrestamo
         DateTime fechaLimite = fechaHoraSalida.Date + hora.ToTimeSpan();
         DateTimeOffset limite = new(fechaLimite, fechaHoraSalida.Offset);
 
-        if (limite <= fechaHoraSalida)
-        {
-            throw new ReglaNegocioException(
-                "La hora límite por defecto ya pasó. Registre una fecha y hora de devolución distintas.");
-        }
-
-        return limite;
+        return limite <= fechaHoraSalida ? limite.AddDays(1) : limite;
     }
 }

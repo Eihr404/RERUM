@@ -9,6 +9,7 @@ using Rerum.Application.Abstractions;
 using Rerum.Application.Configuration;
 using Rerum.Application.Seguridad;
 using Rerum.Contracts.Aprobaciones;
+using Rerum.Contracts.Catalogos;
 using Rerum.Contracts.Comun;
 using Rerum.Contracts.Usuarios;
 using Rerum.Domain.Entidades;
@@ -125,6 +126,192 @@ public sealed class AutenticacionFlujoApiTests
 
         Assert.Equal(HttpStatusCode.Forbidden, bandeja.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, admin.StatusCode);
+    }
+
+    [Fact]
+    public async Task AsistenteNoPuedeConsultarNiModificarUsuarios()
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        entorno.SembrarUsuario("asistente", RolUsuario.Asistente, PasswordBase);
+        LoginResponse? login = await entorno.LoginOkAsync("asistente", PasswordBase);
+        Assert.NotNull(login);
+
+        using HttpResponseMessage lista = await entorno.EnviarConTokenAsync(
+            HttpMethod.Get, "/usuarios", login.Token);
+        using HttpResponseMessage alta = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post,
+            "/usuarios",
+            login.Token,
+            new CrearUsuarioRequest
+            {
+                Cedula = "0102030499",
+                Nombres = "Cuenta no autorizada",
+                Rol = "r_asistente",
+                Usuario = "no.autorizada",
+                PasswordTemporal = PasswordBase
+            });
+
+        Assert.Equal(HttpStatusCode.Forbidden, lista.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, alta.StatusCode);
+    }
+
+    [Fact]
+    public async Task AdministradorPuedeCrearFiltrarEditarYRestablecerCuenta()
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        entorno.SembrarUsuario("admin", RolUsuario.Admin, PasswordBase, esPresidente: true);
+        LoginResponse? login = await entorno.LoginOkAsync("admin", PasswordBase);
+        Assert.NotNull(login);
+
+        using HttpResponseMessage alta = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post,
+            "/usuarios",
+            login.Token,
+            new CrearUsuarioRequest
+            {
+                Cedula = "0102030499",
+                Nombres = "María Ayala",
+                Telefono = "0991234567",
+                Cargo = "Asistente",
+                Rol = "r_asistente",
+                Usuario = "maria.ayala",
+                PasswordTemporal = "ClaveTemporal2026!"
+            });
+        UsuarioDto? creada = await alta.Content.ReadFromJsonAsync<UsuarioDto>(OpcionesJson);
+        Assert.Equal(HttpStatusCode.Created, alta.StatusCode);
+        Assert.NotNull(creada);
+        Assert.DoesNotContain("ClaveTemporal2026!", await alta.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        using HttpResponseMessage lista = await entorno.EnviarConTokenAsync(
+            HttpMethod.Get,
+            "/usuarios?nombre=Mar%C3%ADa&rol=r_asistente&activo=true",
+            login.Token);
+        UsuarioDto[]? resultado = await lista.Content.ReadFromJsonAsync<UsuarioDto[]>(OpcionesJson);
+        Assert.Equal(HttpStatusCode.OK, lista.StatusCode);
+        Assert.Single(resultado!);
+        Assert.Equal("maria.ayala", resultado![0].Usuario);
+
+        using HttpResponseMessage edicion = await entorno.EnviarConTokenAsync(
+            HttpMethod.Put,
+            $"/usuarios/{creada.Id}",
+            login.Token,
+            new ActualizarUsuarioRequest
+            {
+                Nombres = "María Ayala",
+                Telefono = "0991234567",
+                Cargo = "Asistente",
+                Activo = true,
+                SoloLectura = true
+            });
+        UsuarioDto? actualizada = await edicion.Content.ReadFromJsonAsync<UsuarioDto>(OpcionesJson);
+        Assert.Equal(HttpStatusCode.OK, edicion.StatusCode);
+        Assert.True(actualizada?.SoloLectura);
+
+        using HttpResponseMessage reset = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post,
+            $"/usuarios/{creada.Id}/restablecer-password",
+            login.Token,
+            new RestablecerPasswordUsuarioRequest { PasswordTemporal = "OtraClaveTemporal2026!" });
+        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
+    }
+
+    [Fact]
+    public async Task AsistentePuedeConsultarTrabajadoresPeroNoModificarlos()
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        entorno.SembrarUsuario("asistente", RolUsuario.Asistente, PasswordBase);
+        LoginResponse? login = await entorno.LoginOkAsync("asistente", PasswordBase);
+        Assert.NotNull(login);
+
+        using HttpResponseMessage lista = await entorno.EnviarConTokenAsync(
+            HttpMethod.Get, "/trabajadores", login.Token);
+        using HttpResponseMessage areas = await entorno.EnviarConTokenAsync(
+            HttpMethod.Get, "/trabajadores/areas", login.Token);
+        using HttpResponseMessage alta = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post,
+            "/trabajadores",
+            login.Token,
+            new GuardarTrabajadorRequest
+            {
+                IdAreaTrabajo = 1,
+                Identificacion = "1712345678",
+                Nombres = "No autorizado",
+                Contacto = "0990000000"
+            });
+        using HttpResponseMessage altaArea = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post,
+            "/trabajadores/areas",
+            login.Token,
+            new GuardarAreaRequest { Nombre = "Limpieza" });
+
+        Assert.Equal(HttpStatusCode.OK, lista.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, areas.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, alta.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, altaArea.StatusCode);
+    }
+
+    [Fact]
+    public async Task AdministradorGestionaAreasYTrabajadores()
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        entorno.SembrarUsuario("admin", RolUsuario.Admin, PasswordBase, esPresidente: true);
+        LoginResponse? login = await entorno.LoginOkAsync("admin", PasswordBase);
+        Assert.NotNull(login);
+
+        using HttpResponseMessage altaArea = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post,
+            "/trabajadores/areas",
+            login.Token,
+            new GuardarAreaRequest { Nombre = "Jardinería" });
+        AreaTrabajoDto? area = await altaArea.Content.ReadFromJsonAsync<AreaTrabajoDto>(OpcionesJson);
+        Assert.Equal(HttpStatusCode.Created, altaArea.StatusCode);
+        Assert.NotNull(area);
+
+        GuardarTrabajadorRequest solicitud = new()
+        {
+            IdAreaTrabajo = area.Id,
+            Identificacion = " 1712345678 ",
+            Nombres = "Juan Pérez",
+            Contacto = "0991234567"
+        };
+        using HttpResponseMessage alta = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post, "/trabajadores", login.Token, solicitud);
+        TrabajadorDto? creado = await alta.Content.ReadFromJsonAsync<TrabajadorDto>(OpcionesJson);
+        Assert.Equal(HttpStatusCode.Created, alta.StatusCode);
+        Assert.NotNull(creado);
+        Assert.Equal("1712345678", creado.Identificacion);
+        Assert.Equal("Jardinería", creado.AreaTrabajo);
+
+        using HttpResponseMessage duplicado = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post, "/trabajadores", login.Token, solicitud);
+        RespuestaError? errorDuplicado = await duplicado.Content.ReadFromJsonAsync<RespuestaError>(OpcionesJson);
+        Assert.Equal(HttpStatusCode.Conflict, duplicado.StatusCode);
+        Assert.Equal("duplicado", errorDuplicado?.Codigo);
+
+        using HttpResponseMessage lista = await entorno.EnviarConTokenAsync(
+            HttpMethod.Get,
+            $"/trabajadores?buscar=juan&idArea={area.Id}&activo=true",
+            login.Token);
+        TrabajadorDto[]? resultado = await lista.Content.ReadFromJsonAsync<TrabajadorDto[]>(OpcionesJson);
+        Assert.Equal(HttpStatusCode.OK, lista.StatusCode);
+        Assert.Single(resultado!);
+
+        using HttpResponseMessage edicion = await entorno.EnviarConTokenAsync(
+            HttpMethod.Put,
+            $"/trabajadores/{creado.Id}",
+            login.Token,
+            solicitud with { Activo = false });
+        TrabajadorDto? desactivado = await edicion.Content.ReadFromJsonAsync<TrabajadorDto>(OpcionesJson);
+        Assert.Equal(HttpStatusCode.OK, edicion.StatusCode);
+        Assert.False(desactivado?.Activo);
+
+        using HttpResponseMessage eliminarArea = await entorno.EnviarConTokenAsync(
+            HttpMethod.Delete, $"/trabajadores/areas/{area.Id}", login.Token);
+        Assert.Equal(HttpStatusCode.Conflict, eliminarArea.StatusCode);
+
+        using HttpResponseMessage inexistente = await entorno.EnviarConTokenAsync(
+            HttpMethod.Get, "/trabajadores/999", login.Token);
+        Assert.Equal(HttpStatusCode.NotFound, inexistente.StatusCode);
     }
 
     [Fact]
@@ -414,6 +601,8 @@ public sealed class AutenticacionFlujoApiTests
             app.UseAuthorization();
             app.MapAutenticacionEndpoints();
             app.MapAprobacionesEndpoints();
+            app.MapUsuariosEndpoints();
+            app.MapTrabajadoresEndpoints();
             app.MapGet("/api/protegido", static () => Results.Ok(new { ok = true }))
                 .RequireAuthorization();
             app.MapPost("/api/protegido", static () => Results.Ok(new { ok = true }))
@@ -538,7 +727,9 @@ public sealed class AutenticacionFlujoApiTests
 
         public IProveedorRepositorio Proveedores => throw new NotSupportedException();
 
-        public ITrabajadorRepositorio Trabajadores => throw new NotSupportedException();
+        public TrabajadoresMemoria Trabajadores { get; } = new();
+
+        ITrabajadorRepositorio IUnidadDeTrabajo.Trabajadores => Trabajadores;
 
         public ICompraRepositorio Compras => throw new NotSupportedException();
 
@@ -562,7 +753,9 @@ public sealed class AutenticacionFlujoApiTests
 
         public IAreaProveedorRepositorio AreasProveedor => throw new NotSupportedException();
 
-        public IAreaTrabajoRepositorio AreasTrabajo => throw new NotSupportedException();
+        public AreasTrabajoMemoria AreasTrabajo { get; } = new();
+
+        IAreaTrabajoRepositorio IUnidadDeTrabajo.AreasTrabajo => AreasTrabajo;
 
         public Task<int> GuardarCambiosAsync(CancellationToken cancellationToken = default)
             => Task.FromResult(0);
@@ -576,6 +769,9 @@ public sealed class AutenticacionFlujoApiTests
             CancellationToken cancellationToken = default)
             => Task.CompletedTask;
 
+        public Task BloquearGestionUsuariosAsync(CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
         public Task ConfirmarTransaccionAsync(CancellationToken cancellationToken = default)
             => Task.CompletedTask;
 
@@ -583,6 +779,63 @@ public sealed class AutenticacionFlujoApiTests
             => Task.CompletedTask;
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    private sealed class TrabajadoresMemoria : ITrabajadorRepositorio
+    {
+        private readonly List<Trabajador> _elementos = [];
+
+        public Task<Trabajador?> ObtenerPorIdAsync(int id, CancellationToken cancellationToken = default)
+            => Task.FromResult(_elementos.FirstOrDefault(trabajador => trabajador.Id == id));
+
+        public Task<IReadOnlyList<Trabajador>> ListarAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<Trabajador>>(_elementos.ToArray());
+
+        public Task AgregarAsync(Trabajador entidad, CancellationToken cancellationToken = default)
+        {
+            entidad.Id = _elementos.Count == 0 ? 1 : _elementos.Max(trabajador => trabajador.Id) + 1;
+            _elementos.Add(entidad);
+            return Task.CompletedTask;
+        }
+
+        public void Actualizar(Trabajador entidad)
+        {
+        }
+
+        public void Eliminar(Trabajador entidad) => _elementos.Remove(entidad);
+
+        public IQueryable<Trabajador> Consultar() => _elementos.AsQueryable();
+
+        public Task<bool> ExisteIdentificacionAsync(
+            string identificacion,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(_elementos.Any(trabajador => trabajador.Identificacion == identificacion));
+    }
+
+    private sealed class AreasTrabajoMemoria : IAreaTrabajoRepositorio
+    {
+        private readonly List<AreaTrabajo> _elementos = [];
+
+        public Task<AreaTrabajo?> ObtenerPorIdAsync(int id, CancellationToken cancellationToken = default)
+            => Task.FromResult(_elementos.FirstOrDefault(area => area.Id == id));
+
+        public Task<IReadOnlyList<AreaTrabajo>> ListarAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<AreaTrabajo>>(_elementos.ToArray());
+
+        public Task AgregarAsync(AreaTrabajo entidad, CancellationToken cancellationToken = default)
+        {
+            entidad.Id = _elementos.Count == 0 ? 1 : _elementos.Max(area => area.Id) + 1;
+            _elementos.Add(entidad);
+            return Task.CompletedTask;
+        }
+
+        public void Actualizar(AreaTrabajo entidad)
+        {
+        }
+
+        public void Eliminar(AreaTrabajo entidad) => _elementos.Remove(entidad);
+
+        public IQueryable<AreaTrabajo> Consultar() => _elementos.AsQueryable();
     }
 
     private sealed class UsuariosMemoria : IUsuarioRepositorio
@@ -599,6 +852,11 @@ public sealed class AutenticacionFlujoApiTests
 
         public Task AgregarAsync(Usuario entidad, CancellationToken cancellationToken = default)
         {
+            if (entidad.Id <= 0)
+            {
+                entidad.Id = _elementos.Select(usuario => usuario.Id).DefaultIfEmpty().Max() + 1;
+            }
+
             _elementos.Add(entidad);
             return Task.CompletedTask;
         }

@@ -78,6 +78,9 @@ public sealed class MainWindowViewModel : BaseViewModel, IDisposable
 
     public bool PuedeEscribir => !EsSoloLectura;
 
+    public bool PuedeGestionarUsuarios
+        => _almacen.UsuarioActual?.Rol == "r_admin" && !EsSoloLectura;
+
     public string UrlServidorVisible => _almacen.UrlServidor?.ToString().TrimEnd('/') ?? string.Empty;
 
     public string ResumenSesion => string.IsNullOrWhiteSpace(NombreUsuario)

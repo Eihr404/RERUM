@@ -81,11 +81,21 @@ public sealed class PrestamoTests
     }
 
     [Fact]
-    public void HoraLimiteRechazaSalidaDespuesDe1730SinFechaDistinta()
+    public void HoraLimitePasaAl1730DelDiaSiguienteSiLaSalidaEsDespuesDe1730()
     {
         DateTimeOffset salida = new(2026, 12, 5, 18, 0, 0, TimeSpan.FromHours(-5));
 
-        Assert.Throws<ReglaNegocioException>(() => HoraLimitePrestamo.Calcular(salida));
+        DateTimeOffset limite = HoraLimitePrestamo.Calcular(salida);
+
+        Assert.Equal(new DateTimeOffset(2026, 12, 6, 17, 30, 0, TimeSpan.FromHours(-5)), limite);
+    }
+
+    [Fact]
+    public void HoraLimiteRechazaFechaIndicadaAnteriorALaSalida()
+    {
+        DateTimeOffset indicada = new(2026, 12, 5, 9, 0, 0, TimeSpan.FromHours(-5));
+
+        Assert.Throws<ReglaNegocioException>(() => HoraLimitePrestamo.Calcular(Salida, indicada));
     }
 
     [Fact]

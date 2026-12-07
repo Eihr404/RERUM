@@ -20,10 +20,12 @@
 | Base de datos | Regularizada, con datos iniciales | `01_schema.sql` a `05_usuarios.sql`; 27 tablas, 21 áreas, 369 productos y 2 cuentas iniciales. |
 | Persistencia | Mapeada y probada | Migración EF Core equivalente al esquema, repositorios, unidad de trabajo y auditoría automática. |
 | API | Configuración base lista | Logging JSON, `ProblemDetails`, health check y carpetas; los módulos empiezan en el Paso 1. |
+feature/usuarios-permisos
 | Cliente WPF | A.1 y A.2 implementados y validados localmente | Configuración manual y pruebas de salud antes del login. Pendientes acceso real, descubrimiento y módulos operativos. |
 | Pruebas | Dominio y persistencia cubiertos | 29 pruebas unitarias y 6 de integración con PostgreSQL; pasan. |
 | Módulos funcionales | Pendientes | Secuencia 2.1 a 2.11 del plan. |
 | Push / PR | No realizado | Solo hay commits locales; no se publica hasta cerrar un módulo completo. |
+
 
 ---
 
@@ -293,6 +295,16 @@ Falta por hacer el paso X sobre ...
 - **Commit:** `c046670` — `feat(authz): implementar autorización y aprobaciones`.
 - **Falta por hacer el paso 1.5 sobre auditoría y manejo uniforme de errores.**
 
+#### 2026-12-06 — Paso 2.1: usuarios y permisos
+
+- **Paso:** 2.1 — administración de cuentas `r_admin` y `r_asistente`.
+- **Qué se hizo:** se añadieron los casos de uso para listar con filtros por nombre, rol y estado; crear; consultar por ID; editar datos; activar/desactivar; asignar la cuenta presidencial; aplicar o quitar `SOLO_LECTURA` a asistentes y restablecer contraseña. La API expone `/usuarios` bajo la política de Administrador con escritura. Se valida la unicidad de cédula y username, el rol permitido, el último Administrador activo y que la designación presidencial permanezca en una sola cuenta activa. Las mutaciones usan una transacción y un bloqueo asesor global `pg_advisory_xact_lock`; se refrescan las cuentas ya cargadas por autenticación antes de evaluar reglas concurrentes. Al mover el presidente se libera primero la marca anterior y luego se asigna la nueva dentro de la misma transacción, para respetar el índice único parcial existente. Desactivar o restablecer contraseña revoca sesiones activas. La auditoría automática registra el cambio de cuenta, enmascara el hash y participa en la transacción. No se alteró el esquema ni se ejecutaron migraciones.
+- **WPF:** se añadió `UsuariosView`, accesible solo a Administradores con escritura, con filtros, alta y edición modal, confirmación al activar/desactivar, modo solo lectura y restablecimiento con contraseña temporal. El cliente envía el token de sesión y no recibe de vuelta la contraseña temporal. Se reutiliza el nombre del usuario que ya se incluye en la sesión desde el Paso 1.3.7.
+- **Pruebas:** `dotnet build Rerum.sln` correcto (0 advertencias, 0 errores); `dotnet test Rerum.sln` aprobó 156 pruebas unitarias y 29 de integración; 11 pruebas PostgreSQL se omitieron por no configurar `RERUM_TEST_CONNECTION`. Las nuevas pruebas PostgreSQL verifican auditoría/hash y que dos desactivaciones concurrentes no puedan desactivar ambos Administradores, pero no se ejecutaron. `dotnet format Rerum.sln --verify-no-changes` y `git diff --check` pasan. WPF compiló, sin prueba interactiva contra una API.
+- **Decisiones y límites:** el restablecimiento requiere que el Administrador ingrese una contraseña temporal; se guarda únicamente su hash y se fuerza el cambio al iniciar sesión. Los endpoints no permiten cambiar el rol de una cuenta existente. La transferencia presidencial puede elegir automáticamente al primer Administrador activo al desactivar al presidente actual.
+- **Commit:** `e274dad` — `feat(usuarios): CRUD y reglas de cuentas`; rama `feature/usuarios-permisos`.
+- **Falta por hacer el paso 2.2 sobre catálogos, áreas y gestión de trabajadores.**
+
 ---
 
 #### 2026-12-07 — Integración de autenticación y autorización
@@ -321,6 +333,35 @@ Falta por hacer el paso X sobre ...
 
 #### 2026-12-07 — Cierre remoto previo al cambio de servidor
 
+| Orden | Paso | Qué sigue | Estado |
+|---|---|---|---|
+| 1 | 0.1 | Crear `Rerum.sln` y los proyectos `src/` y `tests/`. | Completado (`d62292f`). |
+| 2 | 0.2 | Crear `.gitignore`, `.editorconfig`, `Directory.Build.props` y `README.md`. | Completado (`533b6d2`). |
+| 3 | 0.3 | Regularizar el script de base de datos y probarlo desde cero. | Completado (`7efb198`). |
+| 4 | 0.4 | Configurar la API, logging, health check y carpetas. | Completado (`36f97ec`). |
+| 5 | 0.5 | Cargar catálogos, áreas, administrador inicial y 369 productos. | Completado (`8e27c05`). |
+| 6 | 1.1 | Dominio, contratos y reglas. | Completado (`b979a6f`). |
+| 7 | 1.2 | Persistencia con EF Core y migraciones. | Completado (`9a3e167`). |
+| 8 | 1.3.2 | Generación y verificación de contraseñas. | Completado (`7a3d5e7`). |
+| 9 | 1.3.3 | Login y sesión única. | Completado (`fddc4c5`). |
+| 10 | 1.3.4 | Validación de tokens. | Completado (`1016c59`). |
+| 11 | 1.3.5 | Logout, expiración y revocación. | Completado (`d769a10`). |
+| 12 | 1.3.6 | Cambio obligatorio de contraseña. | Completado (`112b14e`). |
+| 13 | 1.3.7 | Pantalla de login WPF. | Completado (`5ccdd09`). |
+| 14 | 1.3.8 | Gestión de sesión WPF. | Completado (`0fff78d`). |
+| 15 | 1.3.9 | Pruebas de autenticación. | Completado (`423a2be`). |
+| 16 | 1.3.10 | Cierre de autenticación. | Completado, revisión aprobada con observaciones. |
+| 17 | 1.4 | Autorización y aprobaciones. | Implementado en `feature/autorizacion-aprobaciones`; validación PostgreSQL concurrente pendiente de conexión autorizada. |
+| 18 | 1.5 | Auditoría y manejo de errores. | Pendiente. |
+| 19 | 2.1 | Usuarios. | Implementado en `feature/usuarios-permisos`; falta ejecutar 2 pruebas PostgreSQL con conexión autorizada y registrar commit. |
+| 20 | 2.2 | Catálogos, áreas y trabajadores. | Siguiente: Persona A lidera catálogos/áreas; Persona B gestiona trabajadores. |
+| 21 | 2.3 | Bajas. | Pendiente. |
+| 22 | 2.4 | Importación Excel. | Pendiente. |
+| 23 | 2.5 | Respaldos y restauración. | Pendiente. |
+| 24 | 2.6 | Apoyo en indicadores. | Pendiente. |
+
+**Siguiente acción concreta:** Persona A ejecuta `UsuariosPostgresTests` con `RERUM_TEST_CONNECTION` autorizado para validar auditoría y concurrencia. No se debe iniciar otro paso de Persona B hasta que se apruebe; la próxima actividad de Persona B corresponde a gestión de trabajadores dentro del Paso 2.2.
+=======
 - **Desarrollador:** validó login HTTPS, logout con regreso al acceso y nuevo login sin reiniciar, cierre con **X** y regreso al acceso al cambiar el destino. En la base aislada observó que un cambio a un puerto sin API dejaba la sesión anterior `ACTIVA` y bloqueaba un nuevo login al restaurar el destino original.
 - **Corrección:** el diálogo solicita confirmación, avisa si la última comprobación del destino falló y reutiliza el logout del shell contra el origen anterior. Una vez resuelto ese intento se elimina la sesión local, se cancelan las operaciones anteriores, se guarda el destino y se vuelve al acceso. Si el cierre no se confirma, se informa al usuario y la sesión remota conserva las reglas vigentes de expiración y revocación.
 - **Verificación de Codex:** compilación sin advertencias ni errores. Pasaron 163 pruebas unitarias, 41 de escritorio y 21 HTTP/HTTPS sin PostgreSQL. Las dos regresiones de escritorio verifican el orden y origen del logout, la ausencia de llamadas duplicadas, la prueba sin guardar, la cancelación, el guardado del mismo destino y la restauración con origen disponible o sin confirmación de cierre. La API volvió a pasar los casos de sesión única, nuevo login tras logout y recuperación por expiración absoluta o por inactividad.
@@ -333,6 +374,7 @@ Falta por hacer el paso X sobre ...
 - **Codex:** en la revisión de las correcciones ejecutó 163 pruebas unitarias, 41 WPF y 21 HTTP/HTTPS sin PostgreSQL. Confirmó el rechazo TLS de una cadena no confiable y detectó el nombre incorrecto con el certificado sintético. Verificó también los SAN de `localhost` y `127.0.0.1` en el certificado de desarrollo.
 - **Estado:** 1.3.3–1.3.10 implementados e integrados en `fix/integracion-seguridad`. Infraestructura de 1.4 implementada y validada en la rama temporal. Los efectos de las aprobaciones pertenecen a los módulos funcionales.
 - **Pendientes:** A.3, aplicación de la política presidencial al cambio real de hora límite, efectos de aprobaciones en inventario y préstamos, revocación administrativa desde gestión de usuarios, HTTPS entre equipos, distribución y renovación de certificados LAN, descubrimiento LAN, reconciliación de EF Core y validaciones manuales sin evidencia directa. La integración en `develop` queda sujeta al PR.
+
 
 ---
 

@@ -1,7 +1,9 @@
 using System.Globalization;
 using Rerum.Application.Abstractions;
+using Rerum.Application.Operaciones;
 using Rerum.Domain.Comun;
 using Rerum.Domain.Entidades;
+using Rerum.Domain.Enums;
 using Rerum.Domain.Reglas;
 
 namespace Rerum.Application.Aprobaciones;
@@ -196,14 +198,24 @@ public sealed class AprobacionesService : IAprobacionesService
             .ConfigureAwait(false)
             ?? throw new SolicitudAprobacionNoEncontradaException();
 
+        await EfectosInventario.BloquearActivosAsync(_unidadDeTrabajo, cancellationToken).ConfigureAwait(false);
+
         if (aprobar)
         {
             entidad.Aprobar(idAprobador, fecha);
+            await EfectosInventario.MarcarPrestamoAprobadoAsync(_unidadDeTrabajo, entidad, cancellationToken)
+                .ConfigureAwait(false);
         }
         else
         {
             entidad.Rechazar(idAprobador, motivo!, fecha);
+            EstadoPrestamo finalizado = await EfectosInventario
+                .ObtenerEstadoAsync(_unidadDeTrabajo, EstadoPrestamoCodigo.Finalizado, cancellationToken)
+                .ConfigureAwait(false);
+            entidad.IdEstado = finalizado.Id;
         }
+
+        _unidadDeTrabajo.Prestamos.Actualizar(entidad);
     }
 
     private async Task ResolverBajaAsync(
@@ -222,6 +234,16 @@ public sealed class AprobacionesService : IAprobacionesService
         if (aprobar)
         {
             entidad.Aprobar(idAprobador, fecha);
+
+            if (entidad.Tipo == TipoBaja.Logica && entidad.CodigoBarras is { } codigo)
+            {
+                await EfectosInventario.BloquearActivosAsync(_unidadDeTrabajo, cancellationToken).ConfigureAwait(false);
+                Producto producto = await _unidadDeTrabajo.Productos.ObtenerPorIdAsync(codigo, cancellationToken)
+                        .ConfigureAwait(false)
+                    ?? throw new ReglaNegocioException($"El producto {codigo} ya no existe.");
+                await EfectosInventario.AplicarBajaLogicaAsync(_unidadDeTrabajo, producto, cancellationToken)
+                    .ConfigureAwait(false);
+            }
         }
         else
         {
