@@ -286,7 +286,7 @@ Falta por hacer el paso X sobre ...
 - **WPF:** se añadió `UsuariosView`, accesible solo a Administradores con escritura, con filtros, alta y edición modal, confirmación al activar/desactivar, modo solo lectura y restablecimiento con contraseña temporal. El cliente envía el token de sesión y no recibe de vuelta la contraseña temporal. Se reutiliza el nombre del usuario que ya se incluye en la sesión desde el Paso 1.3.7.
 - **Pruebas:** `dotnet build Rerum.sln` correcto (0 advertencias, 0 errores); `dotnet test Rerum.sln` aprobó 156 pruebas unitarias y 29 de integración; 11 pruebas PostgreSQL se omitieron por no configurar `RERUM_TEST_CONNECTION`. Las nuevas pruebas PostgreSQL verifican auditoría/hash y que dos desactivaciones concurrentes no puedan desactivar ambos Administradores, pero no se ejecutaron. `dotnet format Rerum.sln --verify-no-changes` y `git diff --check` pasan. WPF compiló, sin prueba interactiva contra una API.
 - **Decisiones y límites:** el restablecimiento requiere que el Administrador ingrese una contraseña temporal; se guarda únicamente su hash y se fuerza el cambio al iniciar sesión. Los endpoints no permiten cambiar el rol de una cuenta existente. La transferencia presidencial puede elegir automáticamente al primer Administrador activo al desactivar al presidente actual.
-- **Commit:** pendiente de autorización; rama actual `feature/usuarios-permisos`.
+- **Commit:** `e274dad` — `feat(usuarios): CRUD y reglas de cuentas`; rama `feature/usuarios-permisos`.
 - **Falta por hacer el paso 2.2 sobre catálogos, áreas y gestión de trabajadores.**
 
 ---
