@@ -1,0 +1,217 @@
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using Rerum.Contracts.Usuarios;
+using Rerum.Desktop.Services.Conexion;
+
+namespace Rerum.Desktop.Tests;
+
+public sealed class ClienteApiTests
+{
+    private const string Salud = """{"status":"ok","checks":{}}""";
+    private const string Lista = """{"status":"ok","checks":{"postgresql":"Healthy"}}""";
+    private const string SinPostgres = """{"status":"error","checks":{"postgresql":"Unhealthy"}}""";
+
+    [Fact]
+    public async Task SerializaUnaSolicitudYDeserializaUnContratoExistente()
+    {
+        using var cliente = CrearCliente(async (solicitud, ct) =>
+        {
+            Assert.Equal(HttpMethod.Post, solicitud.Method);
+            Assert.Equal("https://inventario.local/api/prueba", solicitud.RequestUri?.AbsoluteUri);
+            Assert.Equal("Bearer", solicitud.Headers.Authorization?.Scheme);
+            using JsonDocument json = JsonDocument.Parse(await solicitud.Content!.ReadAsStringAsync(ct));
+            Assert.Equal("ABC", json.RootElement.GetProperty("clave").GetString());
+            return Respuesta(HttpStatusCode.OK, """{"clave":"DEF","valor":"17:30"}""");
+        });
+
+        var respuesta = await cliente.EnviarAsync<ConfiguracionDto>(Destino(), HttpMethod.Post, "/api/prueba",
+            new { Clave = "ABC" }, new AuthenticationHeaderValue("Bearer", "valor-sintetico"));
+
+        Assert.Equal(EstadoRespuestaApi.Correcta, respuesta.Estado);
+        Assert.Equal("DEF", respuesta.Datos?.Clave);
+        Assert.Equal("17:30", respuesta.Datos?.Valor);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.OK, Lista, nameof(EstadoConexion.Disponible))]
+    [InlineData(HttpStatusCode.ServiceUnavailable, SinPostgres, nameof(EstadoConexion.SoloApi))]
+    [InlineData(HttpStatusCode.OK, Salud, nameof(EstadoConexion.RespuestaInvalida))]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "{", nameof(EstadoConexion.RespuestaInvalida))]
+    [InlineData(HttpStatusCode.ServiceUnavailable, Salud, nameof(EstadoConexion.Inaccesible))]
+    public async Task InterpretaLaDisponibilidad(HttpStatusCode codigo, string contenido, string esperado)
+    {
+        using var cliente = CrearCliente((solicitud, _) =>
+        {
+            Assert.Null(solicitud.Headers.Authorization);
+            return Task.FromResult(solicitud.RequestUri?.AbsolutePath == "/health"
+                ? Respuesta(HttpStatusCode.OK, Salud)
+                : Respuesta(codigo, contenido));
+        });
+
+        Assert.Equal(esperado, (await new ComprobadorConexion(cliente).ProbarAsync(Destino())).ToString());
+    }
+
+    [Theory]
+    [InlineData(HttpRequestError.ConnectionError, nameof(EstadoConexion.Inaccesible))]
+    [InlineData(HttpRequestError.SecureConnectionError, nameof(EstadoConexion.IdentidadNoConfiable))]
+    public async Task ClasificaErroresDeTransporte(HttpRequestError error, string esperado)
+    {
+        using var cliente = CrearCliente((_, _) => throw new HttpRequestException(error, "detalle interno sintético"));
+
+        Assert.Equal(esperado, (await new ComprobadorConexion(cliente).ProbarAsync(Destino())).ToString());
+    }
+
+    [Fact]
+    public async Task Un503NoReintentaLaEscrituraNiRevelaDetalles()
+    {
+        int intentos = 0;
+        using var cliente = CrearCliente((_, _) =>
+        {
+            intentos++;
+            return Task.FromResult(Respuesta(HttpStatusCode.ServiceUnavailable, """{"detail":"detalle interno sintético"}"""));
+        });
+
+        var resultado = await cliente.EnviarAsync<ConfiguracionDto>(Destino(), HttpMethod.Post, "/api/prueba", new { Valor = 1 });
+
+        Assert.Equal(1, intentos);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, resultado.CodigoHttp);
+        Assert.Equal(EstadoRespuestaApi.ErrorHttp, resultado.Estado);
+        Assert.Null(resultado.Datos);
+        Assert.DoesNotContain("detalle", resultado.Mensaje, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("{", "application/json")]
+    [InlineData("null", "application/json")]
+    [InlineData("<html>Error</html>", "text/html")]
+    public async Task RechazaRespuestasInvalidas(string cuerpo, string tipo)
+    {
+        using var cliente = CrearCliente((_, _) => Task.FromResult(Respuesta(HttpStatusCode.OK, cuerpo, tipo)));
+
+        var resultado = await cliente.EnviarAsync<ConfiguracionDto>(Destino(), HttpMethod.Get, "/api/prueba");
+
+        Assert.Equal(EstadoRespuestaApi.RespuestaInvalida, resultado.Estado);
+        Assert.Null(resultado.Datos);
+    }
+
+    [Fact]
+    public async Task AceptaRespuestaSinContenido()
+    {
+        using var cliente = CrearCliente((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent)));
+
+        var resultado = await cliente.EnviarAsync<ConfiguracionDto>(Destino(), HttpMethod.Post, "/api/prueba");
+
+        Assert.Equal(EstadoRespuestaApi.Correcta, resultado.Estado);
+        Assert.Equal(HttpStatusCode.NoContent, resultado.CodigoHttp);
+        Assert.Null(resultado.Datos);
+    }
+
+    [Fact]
+    public async Task DistingueTiempoAgotadoDeCancelacion()
+    {
+        using var cliente = CrearCliente(EsperarHastaCancelar, TimeSpan.FromMilliseconds(100));
+        var agotado = await cliente.EnviarAsync<ConfiguracionDto>(Destino(), HttpMethod.Get, "/api/prueba");
+        Assert.Equal(EstadoRespuestaApi.TiempoAgotado, agotado.Estado);
+
+        using var cancelacion = new CancellationTokenSource();
+        var inicio = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var cancelable = CrearCliente(async (solicitud, ct) =>
+        {
+            inicio.SetResult();
+            return await EsperarHastaCancelar(solicitud, ct);
+        });
+        Task<ResultadoApi<ConfiguracionDto>> tarea = cancelable.EnviarAsync<ConfiguracionDto>(
+            Destino(), HttpMethod.Get, "/api/prueba", cancellationToken: cancelacion.Token);
+        await inicio.Task;
+        await cancelacion.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => tarea);
+    }
+
+    [Theory]
+    [InlineData("https://ajeno.local/api/prueba")]
+    [InlineData("//ajeno.local/api/prueba")]
+    [InlineData("/\\ajeno.local/api/prueba")]
+    [InlineData("/api/prueba#fragmento")]
+    public async Task NoEnviaSolicitudesAUnDestinoInvalido(string ruta)
+    {
+        using var cliente = CrearCliente((_, _) => throw new InvalidOperationException("No debe usar el transporte."));
+
+        var resultado = await cliente.EnviarAsync<ConfiguracionDto>(Destino(), HttpMethod.Get, ruta);
+
+        Assert.Equal(EstadoRespuestaApi.ConfiguracionInvalida, resultado.Estado);
+    }
+
+    [Fact]
+    public async Task TrataLaRedireccionComoErrorSinReintento()
+    {
+        using var cliente = CrearCliente((solicitud, _) =>
+        {
+            Assert.Equal("inventario.local", solicitud.RequestUri?.Host);
+            var respuesta = new HttpResponseMessage(HttpStatusCode.Redirect);
+            respuesta.Headers.Location = new Uri("https://ajeno.local/api/prueba");
+            return Task.FromResult(respuesta);
+        });
+
+        var resultado = await cliente.EnviarAsync<ConfiguracionDto>(Destino(), HttpMethod.Get, "/api/prueba");
+
+        Assert.Equal(HttpStatusCode.Redirect, resultado.CodigoHttp);
+        Assert.Equal(EstadoRespuestaApi.ErrorHttp, resultado.Estado);
+    }
+
+    [Fact]
+    public async Task HttpSoloSeAdmiteEnDebugYParaComprobacionesDeSalud()
+    {
+        bool valido = ConfiguracionServidor.IntentarCrear("localhost", 5246, "http", out var configuracion);
+#if DEBUG
+        Assert.True(valido);
+        Assert.NotNull(configuracion);
+        using var cliente = CrearCliente((solicitud, _) =>
+        {
+            Assert.Equal(HttpMethod.Get, solicitud.Method);
+            Assert.Equal("/health", solicitud.RequestUri?.AbsolutePath);
+            Assert.Null(solicitud.Content);
+            Assert.Null(solicitud.Headers.Authorization);
+            return Task.FromResult(Respuesta(HttpStatusCode.OK, Salud));
+        });
+
+        var salud = await cliente.ConsultarSaludAsync(configuracion, false, CancellationToken.None);
+        Assert.Equal(EstadoRespuestaApi.Correcta, salud.Estado);
+        var rechazo = await cliente.EnviarAsync<ConfiguracionDto>(configuracion, HttpMethod.Post, "/health",
+            new { Valor = 1 }, new AuthenticationHeaderValue("Bearer", "valor-sintetico"));
+        Assert.Equal(EstadoRespuestaApi.ConfiguracionInvalida, rechazo.Estado);
+#else
+        await Task.CompletedTask;
+        Assert.False(valido);
+        Assert.Null(configuracion);
+#endif
+    }
+
+    private static ConfiguracionServidor Destino()
+    {
+        Assert.True(ConfiguracionServidor.IntentarCrear("inventario.local", 443, "https", out var configuracion));
+        return configuracion;
+    }
+
+    private static ClienteApi CrearCliente(
+        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> responder, TimeSpan? tiempo = null)
+        => new(new Transporte(responder), tiempo ?? TimeSpan.FromSeconds(5));
+
+    private static HttpResponseMessage Respuesta(HttpStatusCode codigo, string contenido, string tipo = "application/json")
+        => new(codigo) { Content = new StringContent(contenido, Encoding.UTF8, tipo) };
+
+    private static async Task<HttpResponseMessage> EsperarHastaCancelar(HttpRequestMessage solicitud, CancellationToken ct)
+    {
+        await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+        return Respuesta(HttpStatusCode.OK, Salud);
+    }
+
+    private sealed class Transporte(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> responder)
+        : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => responder(request, cancellationToken);
+    }
+}

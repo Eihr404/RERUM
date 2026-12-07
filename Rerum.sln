@@ -23,6 +23,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Rerum.UnitTests", "tests\Re
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Rerum.IntegrationTests", "tests\Rerum.IntegrationTests\Rerum.IntegrationTests.csproj", "{587449CA-C354-447B-BB0B-A05ADE081DFE}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Rerum.Desktop.Tests", "tests\Rerum.Desktop.Tests\Rerum.Desktop.Tests.csproj", "{F4D6C4CD-0F8F-4C52-847A-2B7AA7B14270}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -129,6 +131,18 @@ Global
 		{587449CA-C354-447B-BB0B-A05ADE081DFE}.Release|x64.Build.0 = Release|Any CPU
 		{587449CA-C354-447B-BB0B-A05ADE081DFE}.Release|x86.ActiveCfg = Release|Any CPU
 		{587449CA-C354-447B-BB0B-A05ADE081DFE}.Release|x86.Build.0 = Release|Any CPU
+		{F4D6C4CD-0F8F-4C52-847A-2B7AA7B14270}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F4D6C4CD-0F8F-4C52-847A-2B7AA7B14270}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F4D6C4CD-0F8F-4C52-847A-2B7AA7B14270}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{F4D6C4CD-0F8F-4C52-847A-2B7AA7B14270}.Debug|x64.Build.0 = Debug|Any CPU
+		{F4D6C4CD-0F8F-4C52-847A-2B7AA7B14270}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{F4D6C4CD-0F8F-4C52-847A-2B7AA7B14270}.Debug|x86.Build.0 = Debug|Any CPU
+		{F4D6C4CD-0F8F-4C52-847A-2B7AA7B14270}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F4D6C4CD-0F8F-4C52-847A-2B7AA7B14270}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F4D6C4CD-0F8F-4C52-847A-2B7AA7B14270}.Release|x64.ActiveCfg = Release|Any CPU
+		{F4D6C4CD-0F8F-4C52-847A-2B7AA7B14270}.Release|x64.Build.0 = Release|Any CPU
+		{F4D6C4CD-0F8F-4C52-847A-2B7AA7B14270}.Release|x86.ActiveCfg = Release|Any CPU
+		{F4D6C4CD-0F8F-4C52-847A-2B7AA7B14270}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -142,5 +156,6 @@ Global
 		{14592113-1DEB-414D-BED7-507A5E341242} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{407A37F2-8650-4228-A554-BD598A368392} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{587449CA-C354-447B-BB0B-A05ADE081DFE} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{F4D6C4CD-0F8F-4C52-847A-2B7AA7B14270} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal
