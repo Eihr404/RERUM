@@ -160,6 +160,13 @@ public sealed class ServicioSesiones : IServicioSesiones
         await _unidadDeTrabajo.IniciarTransaccionAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            await _unidadDeTrabajo.BloquearGestionUsuariosAsync(cancellationToken).ConfigureAwait(false);
+            var actor = await _unidadDeTrabajo.Usuarios.ObtenerVigenteAsync(idAdministrador, cancellationToken).ConfigureAwait(false);
+            if (actor is not { Activo: true, Rol: Rerum.Domain.Enums.RolUsuario.Admin, SoloLectura: false, DebeCambiarPassword: false })
+            {
+                throw new Rerum.Application.Operaciones.AccesoOperacionDenegadoException("Los permisos de la cuenta cambiaron.");
+            }
+
             int revocadas = await _unidadDeTrabajo.Sesiones
                 .RevocarActivasAsync(idUsuario, ahora, cancellationToken)
                 .ConfigureAwait(false);

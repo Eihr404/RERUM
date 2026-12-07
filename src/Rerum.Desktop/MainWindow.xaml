@@ -2,6 +2,9 @@
         x:Name="VentanaShell"
         xmlns:views="clr-namespace:Rerum.Desktop.Views"
         xmlns:modelos="clr-namespace:Rerum.Desktop.ViewModels"
+        xmlns:trabajadores="clr-namespace:Rerum.Desktop.Modules.Trabajadores.Views"
+        xmlns:usuarios="clr-namespace:Rerum.Desktop.Modules.Usuarios.Views"
+        xmlns:conexion="clr-namespace:Rerum.Desktop.Services.Conexion"
         Title="RERUM" Width="1320" Height="760" MinWidth="820" MinHeight="480"
         WindowStartupLocation="CenterScreen" Background="{DynamicResource Fondo}"
         FontFamily="{StaticResource FuenteRerum}" FontSize="14" Foreground="{DynamicResource Texto}">
@@ -210,11 +213,29 @@
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <Grid Margin="{StaticResource PaddingPagina}">
                     <views:DashboardView Visibility="{Binding EnInicio, Converter={StaticResource VisibleSi}}" />
+                    <ContentControl Content="{Binding DataContext.ContenidoTrabajadores, ElementName=VentanaShell}"
+                                    Visibility="{Binding DataContext.EnTrabajadores, ElementName=VentanaShell, Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
+                        <ContentControl.Resources>
+                            <DataTemplate DataType="{x:Type conexion:ContextoModulo}"><trabajadores:TrabajadoresView /></DataTemplate>
+                        </ContentControl.Resources>
+                    </ContentControl>
+                    <ContentControl Content="{Binding DataContext.ContenidoUsuarios, ElementName=VentanaShell}"
+                                    Visibility="{Binding DataContext.EnUsuarios, ElementName=VentanaShell, Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
+                        <ContentControl.Resources>
+                            <DataTemplate DataType="{x:Type conexion:ContextoModulo}"><usuarios:UsuariosView /></DataTemplate>
+                        </ContentControl.Resources>
+                    </ContentControl>
                     <StackPanel>
                         <StackPanel.Style>
                             <Style TargetType="StackPanel">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding EnInicio}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding EnTrabajadores}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding EnUsuarios}" Value="True">
                                         <Setter Property="Visibility" Value="Collapsed" />
                                     </DataTrigger>
                                 </Style.Triggers>
@@ -231,6 +252,9 @@
                                                     <Setter Property="Visibility" Value="Collapsed" />
                                                 </DataTrigger>
                                                 <DataTrigger Binding="{Binding EnAuditoria}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding EnConsulta}" Value="True">
                                                     <Setter Property="Visibility" Value="Collapsed" />
                                                 </DataTrigger>
                                             </Style.Triggers>
@@ -255,6 +279,12 @@
                                         <DataTemplate DataType="{x:Type modelos:AuditoriaViewModel}">
                                             <views:AuditoriaView />
                                         </DataTemplate>
+                                    </ContentControl.Resources>
+                                </ContentControl>
+                                <ContentControl Content="{Binding DataContext.ContenidoConsulta, ElementName=VentanaShell}"
+                                                Visibility="{Binding DataContext.EnConsulta, ElementName=VentanaShell, Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
+                                    <ContentControl.Resources>
+                                        <DataTemplate DataType="{x:Type views:ConsultaModulo}"><views:ConsultaOperacionesView /></DataTemplate>
                                     </ContentControl.Resources>
                                 </ContentControl>
                             </Grid>

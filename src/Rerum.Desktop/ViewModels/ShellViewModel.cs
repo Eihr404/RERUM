@@ -3,6 +3,8 @@ using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using Rerum.Desktop.Modules.Autenticacion.ViewModels;
 using Rerum.Desktop.Services;
+using Rerum.Desktop.Services.Conexion;
+using Rerum.Desktop.Views;
 
 namespace Rerum.Desktop.ViewModels;
 
@@ -16,11 +18,12 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     private string _busqueda = string.Empty;
 
     public ShellViewModel(ConexionViewModel conexion, Action abrirConfiguracionConexion, MainWindowViewModel? sesion = null,
-        AuditoriaViewModel? auditoria = null)
+        AuditoriaViewModel? auditoria = null, ContextoModulo? modulos = null)
     {
         Conexion = conexion;
         Sesion = sesion;
         Auditoria = auditoria;
+        Modulos = modulos;
         AbrirConfiguracionConexion = new ComandoVisual(abrirConfiguracionConexion);
         _ruta = Inicio;
         if (sesion is not null)
@@ -36,6 +39,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
 
                     Notificar(nameof(Rutas));
                     NotificarAuditoria();
+                    NotificarModulos();
                 }
             };
         }
@@ -79,6 +83,21 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     public MainWindowViewModel? Sesion { get; }
     private AuditoriaViewModel? Auditoria { get; }
     public AuditoriaViewModel? ContenidoAuditoria => EnAuditoria ? Auditoria : null;
+    private ContextoModulo? Modulos { get; }
+    public ContextoModulo? ContenidoTrabajadores => EnTrabajadores ? Modulos : null;
+    public ContextoModulo? ContenidoUsuarios => EnUsuarios ? Modulos : null;
+    public ConsultaModulo? ContenidoConsulta => Modulos is { Sesion.EstaAutenticado: true } contexto
+        && RutaConsulta is { } ruta ? new(contexto, ruta) : null;
+    public bool EnConsulta => Modulos?.Sesion.EstaAutenticado == true && RutaConsulta is not null;
+
+    private string? RutaConsulta => Ruta?.Titulo switch
+    {
+        "Préstamos" or "Devoluciones" => "/prestamos",
+        "Bajas" when Sesion?.EsAdministrador == true => "/bajas",
+        "Importación" when Sesion?.EsAdministrador == true => "/importacion/historial",
+        "Respaldos" when Sesion?.EsAdministrador == true => "/respaldos",
+        _ => null
+    };
 
     public ICommand AbrirConfiguracionConexion { get; }
     public ICommand AlternarMenu { get; }
@@ -112,6 +131,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
                 Notificar(nameof(EnInicio));
                 Notificar(nameof(EnConfiguracion));
                 NotificarAuditoria();
+                NotificarModulos();
             }
         }
     }
@@ -130,6 +150,20 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
 
         Notificar(nameof(EnAuditoria));
         Notificar(nameof(ContenidoAuditoria));
+    }
+
+    public bool EnTrabajadores => Ruta?.Titulo == "Trabajadores" && Modulos?.Sesion.EstaAutenticado == true;
+    public bool EnUsuarios => Ruta?.Titulo == "Usuarios" && Modulos?.Sesion.UsuarioActual is
+    { Activo: true, Rol: "r_admin", SoloLectura: false } && Modulos.Sesion.EstaAutenticado;
+
+    private void NotificarModulos()
+    {
+        Notificar(nameof(EnTrabajadores));
+        Notificar(nameof(EnUsuarios));
+        Notificar(nameof(ContenidoTrabajadores));
+        Notificar(nameof(ContenidoUsuarios));
+        Notificar(nameof(ContenidoConsulta));
+        Notificar(nameof(EnConsulta));
     }
 
     public string Busqueda

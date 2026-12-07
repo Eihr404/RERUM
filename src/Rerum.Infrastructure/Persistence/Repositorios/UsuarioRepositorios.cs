@@ -16,6 +16,9 @@ public sealed class UsuarioRepositorio : Repositorio<Usuario, int>, IUsuarioRepo
     {
     }
 
+    public Task<Usuario?> ObtenerVigenteAsync(int id, CancellationToken cancellationToken = default)
+        => Consultar().AsNoTracking().SingleOrDefaultAsync(usuario => usuario.Id == id, cancellationToken);
+
     public async Task<Usuario?> ObtenerPorNombreUsuarioAsync(
         string nombreUsuario,
         CancellationToken cancellationToken = default)
@@ -70,6 +73,7 @@ public sealed class SesionRepositorio : Repositorio<SesionUsuario, Guid>, ISesio
         ArgumentException.ThrowIfNullOrWhiteSpace(tokenHash);
 
         return await Consultar()
+            .AsNoTracking()
             .Include(sesion => sesion.Usuario)
             .SingleOrDefaultAsync(
                 sesion => sesion.TokenHash == tokenHash,

@@ -42,6 +42,8 @@ public sealed record CrearUsuarioRequest
     public string Usuario { get; init; } = string.Empty;
 
     public string PasswordTemporal { get; init; } = string.Empty;
+
+    public bool EsPresidente { get; init; }
 }
 
 public sealed record ActualizarUsuarioRequest
@@ -55,6 +57,13 @@ public sealed record ActualizarUsuarioRequest
     public bool Activo { get; init; } = true;
 
     public bool SoloLectura { get; init; }
+
+    public bool? EsPresidente { get; init; }
+}
+
+public sealed record RestablecerPasswordUsuarioRequest
+{
+    public string PasswordTemporal { get; init; } = string.Empty;
 }
 
 public sealed record CambiarPasswordRequest

@@ -179,6 +179,7 @@ public sealed class ServicioSesionesTests
     [Fact]
     public async Task RevocacionMarcaTodasLasSesionesActivasYAuditaAlAdministrador()
     {
+        SembrarAdministradorRevocacion();
         Usuario usuario = CrearUsuario();
         SesionUsuario primera = CrearSesion(usuario);
         SesionUsuario segunda = CrearSesion(usuario, hash: "otro-hash");
@@ -206,10 +207,20 @@ public sealed class ServicioSesionesTests
     [Fact]
     public async Task RevocacionSinSesionesActivasDevuelveCero()
     {
+        SembrarAdministradorRevocacion();
         Assert.Equal(
             0,
             await _servicio.RevocarSesionesUsuarioAsync(idUsuario: 1, idAdministrador: 99));
         Assert.Empty(_unidadDeTrabajo.Auditoria.Elementos);
+    }
+
+    private void SembrarAdministradorRevocacion()
+    {
+        Usuario administrador = CrearUsuario();
+        administrador.Id = 99;
+        administrador.Rol = RolUsuario.Admin;
+        administrador.DebeCambiarPassword = false;
+        _unidadDeTrabajo.Usuarios.Sembrar(administrador);
     }
 
     [Fact]

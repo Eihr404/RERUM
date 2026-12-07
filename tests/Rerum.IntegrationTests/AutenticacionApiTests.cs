@@ -63,6 +63,48 @@ public sealed class AutenticacionApiTests
             ruta: "/aprobaciones/pendientes");
     }
 
+    [Fact]
+    public async Task UsuariosSinTokenDevuelveNoAutenticado()
+    {
+        await VerificarRechazoAsync(agregarToken: false, ruta: "/usuarios");
+    }
+
+    [Fact]
+    public async Task TrabajadoresSinTokenDevuelveNoAutenticado()
+    {
+        await VerificarRechazoAsync(agregarToken: false, ruta: "/trabajadores");
+    }
+
+    [Fact]
+    public async Task PrestamosSinTokenDevuelveNoAutenticado()
+    {
+        await VerificarRechazoAsync(agregarToken: false, ruta: "/prestamos");
+    }
+
+    [Fact]
+    public async Task HoraLimiteSinTokenDevuelveNoAutenticado()
+    {
+        await VerificarRechazoAsync(agregarToken: false, ruta: "/configuracion/hora-limite-prestamo");
+    }
+
+    [Fact]
+    public async Task BajasSinTokenDevuelveNoAutenticado()
+    {
+        await VerificarRechazoAsync(agregarToken: false, ruta: "/bajas");
+    }
+
+    [Fact]
+    public async Task ImportacionSinTokenDevuelveNoAutenticado()
+    {
+        await VerificarRechazoAsync(agregarToken: false, ruta: "/importacion/historial");
+    }
+
+    [Fact]
+    public async Task RespaldosSinTokenDevuelveNoAutenticado()
+    {
+        await VerificarRechazoAsync(agregarToken: false, ruta: "/respaldos");
+    }
+
     [PruebaPostgresFact]
     public async Task FlujoAutenticacionCompletoContraPostgreSqlReal()
     {
