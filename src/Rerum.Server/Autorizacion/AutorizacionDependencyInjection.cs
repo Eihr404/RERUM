@@ -1,8 +1,14 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Rerum.Application.Aprobaciones;
+using Rerum.Application.Configuration;
+using Rerum.Application.Operaciones;
+using Rerum.Application.Prestamos;
 using Rerum.Application.Trabajadores;
 using Rerum.Application.Usuarios;
+using Rerum.Infrastructure.Archivos;
+using Rerum.Server.Configuration;
 
 namespace Rerum.Server.Autorizacion;
 
@@ -17,6 +23,19 @@ public static class AutorizacionDependencyInjection
         servicios.AddScoped<IAprobacionesService, AprobacionesService>();
         servicios.AddScoped<IUsuariosAdministracionService, UsuariosAdministracionService>();
         servicios.AddScoped<ITrabajadoresService, TrabajadoresService>();
+
+        servicios.AddSingleton(proveedor => ZonaHorariaRerum.Desde(
+            proveedor.GetRequiredService<IConfiguration>()[ZonaHorariaRerum.ClaveConfiguracion]));
+        servicios.AddSingleton(proveedor => proveedor.GetRequiredService<IConfiguration>()
+            .GetSection(PrestamosOptions.SectionName)
+            .Get<PrestamosOptions>() ?? new PrestamosOptions());
+        servicios.AddSingleton(proveedor =>
+        {
+            RutasAlmacenamiento rutas = proveedor.GetRequiredService<RutasAlmacenamiento>();
+            return new RutasServidor(rutas.Documentos, rutas.Respaldos);
+        });
+        servicios.AddSingleton<IComprobadorArchivos, ComprobadorArchivosSistema>();
+        servicios.AddScoped<IPrestamosService, PrestamosService>();
 
         return servicios;
     }

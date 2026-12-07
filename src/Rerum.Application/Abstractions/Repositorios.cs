@@ -78,6 +78,12 @@ public interface IPrestamoRepositorio : IRepositorio<Prestamo, int>
     Task<IReadOnlyList<Prestamo>> ListarAtrasadosAsync(
         DateTimeOffset ahora,
         CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<Prestamo>> ListarConDetallesAsync(CancellationToken cancellationToken = default);
+
+    Task<Prestamo?> ObtenerAbiertoPorProductoAsync(
+        string codigoBarras,
+        CancellationToken cancellationToken = default);
 }
 
 public interface IBajaRepositorio : IRepositorio<Baja, int>

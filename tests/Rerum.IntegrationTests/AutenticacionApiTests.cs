@@ -74,6 +74,18 @@ public sealed class AutenticacionApiTests
         await VerificarRechazoAsync(agregarToken: false, ruta: "/trabajadores");
     }
 
+    [Fact]
+    public async Task PrestamosSinTokenDevuelveNoAutenticado()
+    {
+        await VerificarRechazoAsync(agregarToken: false, ruta: "/prestamos");
+    }
+
+    [Fact]
+    public async Task HoraLimiteSinTokenDevuelveNoAutenticado()
+    {
+        await VerificarRechazoAsync(agregarToken: false, ruta: "/configuracion/hora-limite-prestamo");
+    }
+
     [PruebaPostgresFact]
     public async Task FlujoAutenticacionCompletoContraPostgreSqlReal()
     {

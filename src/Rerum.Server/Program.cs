@@ -83,6 +83,7 @@ public partial class Program
         app.MapAprobacionesEndpoints();
         app.MapUsuariosEndpoints();
         app.MapTrabajadoresEndpoints();
+        app.MapPrestamosEndpoints();
 
         return app;
     }
