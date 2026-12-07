@@ -3,18 +3,18 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Trabajador" Width="600" Height="650" MinHeight="560"
         WindowStartupLocation="CenterOwner" ResizeMode="CanResize"
-        Background="{StaticResource BrushFondo}">
+        Background="{StaticResource Fondo}">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="28">
-            <TextBlock x:Name="Titulo" Text="Nuevo trabajador" Style="{StaticResource TituloPantalla}" Margin="0,0,0,18" />
-            <TextBlock Text="Identificación" Style="{StaticResource EtiquetaCampo}" />
+            <TextBlock x:Name="Titulo" Text="Nuevo trabajador" Style="{StaticResource TituloPagina}" Margin="0,0,0,18" />
+            <TextBlock Text="Identificación" Style="{StaticResource TextoAuxiliar}" />
             <TextBox x:Name="Identificacion" MaxLength="20" AutomationProperties.Name="Identificación del trabajador" />
-            <TextBlock Text="Nombres" Style="{StaticResource EtiquetaCampo}" Margin="0,12,0,6" />
+            <TextBlock Text="Nombres" Style="{StaticResource TextoAuxiliar}" Margin="0,12,0,6" />
             <TextBox x:Name="Nombres" MaxLength="200" AutomationProperties.Name="Nombres del trabajador" />
-            <TextBlock Text="Área de trabajo" Style="{StaticResource EtiquetaCampo}" Margin="0,12,0,6" />
+            <TextBlock Text="Área de trabajo" Style="{StaticResource TextoAuxiliar}" Margin="0,12,0,6" />
             <ComboBox x:Name="Area" DisplayMemberPath="Nombre" SelectedValuePath="Id"
                       AutomationProperties.Name="Área de trabajo del trabajador" />
-            <TextBlock Text="Contacto" Style="{StaticResource EtiquetaCampo}" Margin="0,12,0,6" />
+            <TextBlock Text="Contacto" Style="{StaticResource TextoAuxiliar}" Margin="0,12,0,6" />
             <TextBox x:Name="Contacto" MaxLength="100" AutomationProperties.Name="Contacto del trabajador" />
             <CheckBox x:Name="Activo" Content="Trabajador activo" IsChecked="True" Margin="0,16,0,0" />
             <TextBlock x:Name="Error" Foreground="{DynamicResource Error}" TextWrapping="Wrap" Margin="0,14,0,0" />

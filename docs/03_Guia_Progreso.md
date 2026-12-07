@@ -22,8 +22,8 @@
 | API | Configuración base lista | Logging JSON, `ProblemDetails`, health check y carpetas; los módulos empiezan en el Paso 1. |
 | Cliente WPF | A.1 y A.2 implementados y validados localmente | Configuración manual y pruebas de salud antes del login. Pendientes acceso real, descubrimiento y módulos operativos. |
 | Pruebas | Dominio y persistencia cubiertos | 29 pruebas unitarias y 6 de integración con PostgreSQL; pasan. |
-| Módulos funcionales | Persona B parcialmente implementada | 2.1 y parte B de 2.2 (trabajadores) implementados y validados; 2.7, 2.8, 2.9 y 2.11 tienen backend pendiente de su validación funcional e integración por dependencias. |
-| Integración | Pendiente | La rama de trabajo es `feature/usuarios-permisos`; `develop` es ancestro de HEAD, pero el merge requiere autorización y coordinación con Persona A. |
+| Módulos funcionales | Persona B parcialmente implementada | 2.1 y trabajadores de 2.2 están en `develop`; 2.7 backend y vista integrados localmente con el shell actual de A; falta aceptación manual WPF. Para B faltan 2.8, 2.9 y 2.11. |
+| Integración | En validación | La rama `feature/usuarios-permisos` se actualizó desde `origin/develop`; el cambio WPF de 2.7 y la corrección XAML están pendientes de commit, publicación y PR hacia `develop`. |
 
 
 ---
@@ -61,7 +61,7 @@
 | Logo definitivo | PENDIENTE | La administración debe entregar SVG/PNG transparente. |
 | Escáner de códigos | PENDIENTE | Confirmar modelo y modo HID. |
 | Servidor y red | PENDIENTE | Definir descubrimiento, confianza del servidor, configuración manual y ubicación de respaldos. El despliegue debe admitir cambios de IP. |
-| Préstamo registrado después de las 17:30 | PENDIENTE | Hoy, sin una fecha/hora distinta, el sistema rechaza el préstamo porque las 17:30 del mismo día ya pasaron. Confirmar si debe pasar automáticamente al día siguiente. |
+| Préstamo registrado después de las 17:30 | CONFIRMADO | Vence a las 17:30 del día siguiente; regla confirmada por la administración y verificada manualmente. |
 
 ---
 
@@ -358,7 +358,7 @@ Falta por hacer el paso X sobre ...
 | 22 | 2.4 | Proveedores. | Pendiente de Persona A; dependencia de compras. |
 | 23 | 2.5 | Compras. | Pendiente de Persona A; necesario para integrar aprobación y validar efectos sobre inventario. |
 | 24 | 2.6 | Inventario y movimientos. | Pendiente de Persona A; necesario para validar en conjunto los efectos de aprobaciones y concurrencia de stock. |
-| 25 | 2.7 | Préstamos y devoluciones. | Backend B en la rama (`df018d7`); requiere validar con productos, trabajadores, aprobación y persistencia integrados. |
+| 25 | 2.7 | Préstamos y devoluciones. | Backend B y vista WPF conectada al contexto seguro del shell actual en la rama; aceptación manual final pendiente con API, trabajador activo y carpeta UNC. |
 | 26 | 2.8 | Bajas. | Backend B en la rama (`8f16c1f`); requiere validar con productos, movimientos, compras, préstamos y auditoría integrados. |
 | 27 | 2.9 | Importación desde Excel. | Backend B en la rama (`b3d7a34`); faltan pruebas funcionales API y validación con el archivo acordado. |
 | 28 | 2.10 | Alertas. | Pendiente de Persona A. |
@@ -372,6 +372,16 @@ Falta por hacer el paso X sobre ...
 - **Verificación actual:** los proyectos `Rerum.Application` y `Rerum.Domain` compilaron con `--no-restore`, cero advertencias y cero errores. La solución y `Rerum.Infrastructure` no pudieron completar Restore/Build en esta sesión: el SDK informó error en el destino Restore sin errores detallados; `dotnet --info` mostró acceso denegado al Service Control Manager al consultar workloads. La ejecución de pruebas unitarias no terminó de producir resultados. PostgreSQL no se conectó ni se ejecutaron migraciones.
 - **Estado:** los pasos listados arriba tienen código, pero no se consideran cerrados hasta compilar toda la solución, pasar formato y pruebas, agregar pruebas funcionales HTTP para los flujos B que aún no las tienen y validar la restauración con herramientas/base autorizadas. No avanzar a indicadores mientras estos módulos y las dependencias de A no estén validadas.
 - **Falta por hacer el paso 2.3 sobre productos y códigos de barras (Persona A); para Persona B, el siguiente trabajo independiente es completar la validación funcional del backend de trabajadores y preparar pruebas de API para 2.7, 2.8, 2.9 y 2.11, coordinando dependencias con A.**
+
+#### 2026-12-07 — Integración actual y revisión manual de préstamos y trabajadores
+
+- Se incorporó `origin/develop` a `feature/usuarios-permisos`, conservando el shell reciente de Persona A (auditoría, usuarios y consultas) y conectando `PrestamosView` mediante `ContextoModulo` y `ClienteModuloApi`, que valida HTTPS e identidad del servidor.
+- Se corrigió `TrabajadorDialog.xaml`: usaba los recursos inexistentes `BrushFondo`, `TituloPantalla` y `EtiquetaCampo`; ahora usa los recursos definidos `Fondo`, `TituloPagina` y `TextoAuxiliar`.
+- Resultado manual comunicado por la administración: aprobar/rechazar responde correctamente; la regla de vencimiento a las 17:30 del día siguiente al registrar después de las 17:30 funciona; se pudo registrar el documento por ruta; el cierre de ventana solicita cerrar sesión y permite iniciar otra sesión. No se pudo completar una solicitud de préstamo porque todavía no había un trabajador activo.
+- Pendiente para una próxima sesión manual con una sola persona: crear y editar un trabajador activo con el diálogo corregido; probar préstamo completo seleccionando ese trabajador; verificar aprobación y rechazo por rol, devolución y filtros; revisar abrir/verificar/actualizar documento en la carpeta UNC compartida.
+- Verificación automatizada de esta sesión: `dotnet build Rerum.sln --no-restore -m:1 -p:MSBuildEnableWorkloadResolver=false` (8 proyectos, 0 advertencias y errores); `dotnet format Rerum.sln --verify-no-changes --no-restore` (correcto); `dotnet test Rerum.sln --no-build` (258 unitarias, 49 Desktop y 46 integración aprobadas; 19 pruebas PostgreSQL omitidas porque no se configuró `RERUM_TEST_CONNECTION`). No se conectó ni alteró la base `Rerum`, y no se ejecutaron migraciones.
+- El usuario autorizó integrar los módulos actuales y dejar la aceptación manual restante pendiente. La rama contiene los cambios de `origin/develop`, pero el nuevo delta de préstamos y la corrección XAML aún deben publicarse e integrarse mediante PR.
+- **Falta por hacer el paso 2.8 sobre bajas; antes, terminar el commit y PR a `develop` del delta 2.7 y conservar como pendiente la aceptación manual WPF indicada arriba.**
 
 **Siguiente acción concreta:** Persona A completa catálogos y áreas de 2.2. El siguiente módulo de Persona B en el plan es 2.7, condicionado a que Persona A termine productos, compras y movimientos (2.3, 2.5 y 2.6). No integrar a `develop` sin coordinarlo con A.
 
@@ -501,7 +511,16 @@ La reconciliación del historial de EF Core requiere autorización independiente
 |---|---|
 | Documentos de compras | El plan los menciona. El esquema solo admite movimientos y préstamos. Confirmar la asociación requerida. |
 | Trabajador en reposiciones | El contrato y el esquema lo exigen en movimientos. Confirmar cómo se asigna para reposición. |
-| Préstamos después de las 17:30 | La regla actual exige una fecha y hora alternativa. Confirmar si se mantiene o se aplica otra conducta. |
+
+### Avance actual — Paso 2.7, sin cierre todavía
+
+- Se agregó la vista WPF de préstamos y devoluciones al shell de A: filtros de estado, trabajador, código, fecha y categoría/área; selección de trabajador activo; modal de alta con varios códigos escaneables; aprobación/rechazo, modal de devolución, configuración de hora solo para presidente y operaciones de documentos por ruta relativa.
+- El backend, contratos y endpoints del flujo ya estaban en la rama. Se revisaron las reglas de activo disponible, préstamo duplicado, aprobaciones, fecha límite, devolución y rutas seguras; no se alteraron contratos, `Program.cs`, DI ni esquema.
+- Se agregaron pruebas del cliente HTTP WPF para autenticación/filtros y serialización de alta.
+- Verificación de esta sesión: `dotnet build Rerum.sln --no-restore -m:1 -p:MSBuildEnableWorkloadResolver=false` compila los 9 proyectos con 0 advertencias/errores; `dotnet format Rerum.sln --verify-no-changes --no-restore` no detecta cambios; `dotnet test Rerum.sln --no-build` pasa 258 unitarias, 53 de integración y 43 de Desktop (354 total, 0 fallidas, 0 omitidas). Las pruebas de integración usaron el fixture autorizado que crea y elimina bases temporales en PostgreSQL del puerto 5433.
+- La prueba de archivos solicita la raíz UNC del servidor, restringe la selección/resolución a esa carpeta y abre únicamente extensiones permitidas; el servidor vuelve a validar la ruta. La raíz UNC de producción todavía debe definirse.
+- **Decisión confirmada por la administración:** si el préstamo se registra después de las 17:30, su vencimiento es a las 17:30 del día siguiente; coincide con la implementación y las pruebas unitarias existentes.
+- **Pendiente para cerrar:** aceptación manual de la pantalla conectada a una API con datos operativos y recurso UNC. Hasta esa prueba, no se declara completa la aceptación WPF ni se hace commit/push del paso.
 
 ---
 

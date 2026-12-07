@@ -336,20 +336,23 @@ La actividad de planificación establece criterios para el despliegue y la recup
 
 **Objetivo:** registrar préstamos de activos, aprobarlos y devolverlos.
 
-- [ ] Backend: crear préstamo con `ID_TRABAJADOR`, `ID_ADMIN`, fechas y detalles.
-- [ ] Validar que el producto sea activo, esté `DISPONIBLE` y no tenga préstamo abierto.
-- [ ] Leer `HORA_LIMITE_PRESTAMO` desde `CONFIGURACION`; por defecto **17:30**.
-- [ ] Calcular `FECHA_HORA_LIMITE` a las 17:30 locales del día de salida, salvo que se registre otra fecha/hora.
-- [ ] Si no se devuelve antes de la hora límite, mantener el préstamo como **pendiente/no devuelto** y marcarlo **atrasado** cuando la fecha límite ya pasó.
-- [ ] Si lo crea un Asistente, estado `PENDIENTE`; si lo crea un Admin, `APROBADA`.
-- [ ] Aprobar/rechazar; al aprobar, marcar el activo como `PRESTADO`.
-- [ ] Registrar devolución; marcar `DISPONIBLE`; calcular atraso.
-- [ ] Registrar documentos **solo por ruta** (`DOCUMENTO`): abrir, mostrar en carpeta, verificar y actualizar ruta.
-- [ ] Listar con filtros: estado, trabajador, código, fecha, área.
-- [ ] Endpoints: `GET/POST /prestamos`, `POST /prestamos/{id}/aprobar`, `POST /prestamos/{id}/rechazar`, `POST /prestamos/{id}/devolver`, `POST /prestamos/{id}/documentos`, `POST /prestamos/{id}/documentos/verificar`.
-- [ ] WPF: `PrestamosView`, modal de creación con escaneo, modal de devolución, panel de aprobación y acciones de ruta.
-- [ ] Pantalla de configuración visible solo para `ES_PRESIDENTE` para cambiar la hora límite.
-- [ ] Pruebas: doble préstamo, activo no disponible, consumible rechazado, atraso tras 17:30, fecha distinta, aprobación, devolución, concurrencia, ruta inexistente.
+- [x] Backend: crear préstamo con `ID_TRABAJADOR`, `ID_ADMIN`, fechas y detalles.
+- [x] Validar que el producto sea activo, esté `DISPONIBLE` y no tenga préstamo abierto.
+- [x] Leer `HORA_LIMITE_PRESTAMO` desde `CONFIGURACION`; por defecto **17:30**.
+- [x] Calcular fecha límite con zona `America/Guayaquil` y admitir fecha/hora alternativa.
+- [x] Mantener sin devolver los préstamos vencidos y marcarlos atrasados al pasar el límite.
+- [x] Si lo crea un Asistente, estado `PENDIENTE`; si lo crea un Admin, `APROBADA`.
+- [x] Aprobar/rechazar; al aprobar, marcar el activo como `PRESTADO`.
+- [x] Registrar devolución; marcar `DISPONIBLE`; calcular atraso.
+- [x] Registrar documentos **solo por ruta** (`DOCUMENTO`): abrir, mostrar en carpeta, verificar y actualizar ruta.
+- [x] Listar con filtros: estado, trabajador, código, fecha y categoría/área.
+- [x] Endpoints: `GET/POST /prestamos`, `POST /prestamos/{id}/aprobar`, `POST /prestamos/{id}/rechazar`, `POST /prestamos/{id}/devolver`, rutas de documentos y configuración de hora límite.
+- [x] WPF: `PrestamosView`, modal de creación con lector/varios códigos, modal de devolución, panel de aprobación y acciones de ruta.
+- [x] Pantalla para que solo `ES_PRESIDENTE` cambie la hora límite; la API aplica la autorización.
+- [x] Pruebas unitarias de doble préstamo, activo no disponible, consumible, atraso, fecha alternativa, aprobación, devolución y ruta inexistente; pruebas PostgreSQL de persistencia y concurrencia de aprobación; pruebas de cliente HTTP WPF.
+- [ ] Aceptación manual WPF contra una API con productos y trabajadores de prueba, incluyendo carpetas UNC compartidas.
+
+**Regla confirmada:** si se registra después de las 17:30, el préstamo vence a las 17:30 del día siguiente. El servicio actual ya aplica esta conducta.
 
 **Commit:** `feat(prestamos): registro, aprobación, devolución y rutas de documentos`
 
