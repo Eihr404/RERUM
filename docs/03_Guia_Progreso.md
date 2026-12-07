@@ -263,6 +263,14 @@ Falta por hacer el paso X sobre ...
 - **Commit:** `423a2be` — `test(auth): matriz completa de pruebas de autenticacion`.
 - **Falta por hacer el paso 1.3.10 sobre el cierre del módulo de autenticación.**
 
+#### 2026-12-06 — Paso 1.3.10: cierre del módulo de autenticación
+
+- **Paso:** 1.3.10 — revisión de seguridad, documentación de evidencia y cierre de autenticación.
+- **Qué se hizo:** se revisó el flujo de autenticación y sesión única contra las secciones 13 y 15 de `docs/05_Seguridad_Y_Codificacion.md`, incluidos endpoints, políticas de contraseña, manejo de token, cambio obligatorio y evidencia de auditoría. Se registró el informe en `docs/seguridad/revision-autenticacion.md`. No se modificaron código, contratos compartidos, `Program.cs` ni esquema; no se ejecutaron migraciones.
+- **Verificación:** `dotnet build Rerum.sln` correcto (8 proyectos, 0 advertencias y 0 errores); `dotnet test Rerum.sln` aprobó 129 unitarias y 21 de integración, con 8 pruebas PostgreSQL omitidas por no configurar `RERUM_TEST_CONNECTION`; `dotnet list package --vulnerable --include-transitive` no reportó paquetes vulnerables; `dotnet format Rerum.sln --verify-no-changes` terminó sin cambios. La revisión quedó **APROBADA CON OBSERVACIONES**: PostgreSQL real y prueba interactiva de WPF quedan pendientes de aceptación en un entorno configurado.
+- **Commit:** pendiente de registrar.
+- **Falta por hacer el paso 1.4 sobre autorización y aprobaciones.**
+
 ---
 
 #### 2026-12-06 — Paso 1.2.1: consolidación técnica y documental
@@ -294,7 +302,7 @@ Falta por hacer el paso X sobre ...
 | 13 | 1.3.7 | Pantalla de login WPF. | Completado (`5ccdd09`). |
 | 14 | 1.3.8 | Gestión de sesión WPF. | Completado (`0fff78d`). |
 | 15 | 1.3.9 | Pruebas de autenticación. | Completado (`423a2be`). |
-| 16 | 1.3.10 | Cierre de autenticación. | Pendiente. |
+| 16 | 1.3.10 | Cierre de autenticación. | Completado, revisión aprobada con observaciones. |
 | 17 | 1.4 | Autorización y aprobaciones. | Pendiente. |
 | 18 | 1.5 | Auditoría y manejo de errores. | Pendiente. |
 | 19 | 2.1 | Usuarios. | Pendiente. |
@@ -304,7 +312,7 @@ Falta por hacer el paso X sobre ...
 | 23 | 2.5 | Respaldos y restauración. | Pendiente. |
 | 24 | 2.6 | Apoyo en indicadores. | Pendiente. |
 
-**Siguiente acción concreta:** ejecutar el Paso 1.3.10 (cierre de autenticación): revisión del Agente de Seguridad según la sección 13 de `docs/05_Seguridad_Y_Codificacion.md`, con evidencia escrita en `docs/seguridad/revision-autenticacion.md`, y los comandos de la sección 13.4 (compilación, pruebas, `dotnet list package --vulnerable --include-transitive` y formato). La integración hacia `develop` y cualquier PR siguen sujetos a autorización. Para probar contra PostgreSQL real se requieren las credenciales locales; para la cuenta presidencial definitiva, los datos reales de la administración.
+**Siguiente acción concreta:** iniciar el Paso 1.4 sobre autorización y aprobaciones. Para completar la aceptación ambiental del módulo de autenticación faltan una conexión PostgreSQL autorizada y la validación interactiva de WPF contra la API.
 
 ---
 
