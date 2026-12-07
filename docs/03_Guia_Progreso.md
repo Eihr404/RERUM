@@ -20,7 +20,7 @@
 | Base de datos | Regularizada, con datos iniciales | `01_schema.sql` a `05_usuarios.sql`; 27 tablas, 21 áreas, 369 productos y 2 cuentas iniciales. |
 | Persistencia | Mapeada y probada | Migración EF Core equivalente al esquema, repositorios, unidad de trabajo y auditoría automática. |
 | API | Configuración base lista | Logging JSON, `ProblemDetails`, health check y carpetas; los módulos empiezan en el Paso 1. |
-| Cliente WPF | No iniciado | Depende de los módulos del Paso 1. |
+| Cliente WPF | Base visual aprobada en A.1 | Shell de previsualización, temas y recursos. Pendientes acceso real, conexión y módulos operativos. |
 | Pruebas | Dominio y persistencia cubiertos | 29 pruebas unitarias y 6 de integración con PostgreSQL; pasan. |
 | Módulos funcionales | Pendientes | Secuencia 2.1 a 2.11 del plan. |
 | Push / PR | No realizado | Solo hay commits locales; no se publica hasta cerrar un módulo completo. |
@@ -255,6 +255,16 @@ Falta por hacer el paso X sobre ...
 - **Compartido:** acordar los contratos transversales, aislar los entornos y coordinar el orden de cambios compartidos según el plan. Esta actualización documental queda a la espera de aprobación antes de iniciar implementación.
 
 La reconciliación del historial de EF Core requiere autorización independiente.
+
+### 2026-12-06 — Persona A, bloque A.1: base visual WPF
+
+- **Resultado:** sistema de diseño reutilizable, shell con navegación y temas, dashboard sin datos ficticios y recursos de acceso para Persona B. El arranque normal muestra acceso pendiente. La previsualización requiere una compilación Debug y un argumento explícito.
+- **Verificación:** solución compilada con cero errores y advertencias, cliente Release compilado, formato verificado y 71 pruebas unitarias aprobadas. Sin conexión autorizada para las pruebas de integración de esta ejecución.
+- **Verificación WPF:** se abrieron Debug normal, Debug con previsualización y Release con el argumento de previsualización. Se comprobó navegación a Configuración, cambio de tema, contracción y desplazamiento del menú. Se inspeccionaron capturas de la ventana a 1366 × 768 en claro y 1920 × 1080 en oscuro.
+- **Validación del desarrollador:** comprobó ambos temas, logotipos, navegación, menú contraíble, redimensionamiento, legibilidad, teclado y funcionamiento sin Internet. A.1 aprobado.
+- **Ajustes de cierre:** barra superior alineada, desplazamiento fino según tema y distribución adaptable de indicadores y acciones. Se compiló la solución con cero errores y advertencias y se comprobó en WPF la navegación y el cambio de tema y menú.
+- **Pendientes funcionales:** el login, permisos, perfil y casos de uso de los módulos conservan su asignación y estado previos.
+- **Documentación:** [base visual y guía de reutilización](Base_Visual_WPF.md). El prototipo original queda fuera del cambio propuesto. Se copiaron únicamente sus logotipos PNG como activos del cliente.
 
 ### Pendientes técnicos
 

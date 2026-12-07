@@ -1,0 +1,15 @@
+<Window x:Class="Rerum.Desktop.Views.ConfirmacionWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Confirmar acción" SizeToContent="Height" Width="430" MaxWidth="510"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False"
+        Background="{DynamicResource Fondo}" Foreground="{DynamicResource Texto}" FontFamily="{StaticResource FuenteRerum}" FontSize="14">
+    <Border Style="{StaticResource Tarjeta}" Margin="14">
+        <StackPanel>
+            <TextBlock Text="{Binding Titulo}" Style="{StaticResource TituloSeccion}" />
+            <TextBlock Text="{Binding Mensaje}" Style="{StaticResource TextoAuxiliar}" Margin="0,8,0,16" />
+            <WrapPanel HorizontalAlignment="Right">
+                <Button Content="_Cancelar" IsCancel="True" Style="{StaticResource BotonSecundario}" Margin="0,0,7,0" />
+                <Button Content="_Confirmar" Click="Confirmar" Style="{StaticResource BotonPeligro}" />
+            </WrapPanel>
+        </StackPanel>
+    </Border>
+</Window>

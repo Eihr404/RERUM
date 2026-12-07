@@ -1,0 +1,25 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="Marino" Color="#142139" />
+    <SolidColorBrush x:Key="MarinoSecundario" Color="#1C2D4A" />
+    <SolidColorBrush x:Key="Verde" Color="#08AF7C" />
+    <SolidColorBrush x:Key="VerdeOscuro" Color="#07986D" />
+    <SolidColorBrush x:Key="Turquesa" Color="#15B8B6" />
+    <SolidColorBrush x:Key="Violeta" Color="#7657E8" />
+    <SolidColorBrush x:Key="AzulClaro" Color="#65A8E8" />
+    <SolidColorBrush x:Key="TextoMarca" Color="#ECF1F7" />
+    <SolidColorBrush x:Key="TextoMarcaSecundario" Color="#BBC9DA" />
+    <SolidColorBrush x:Key="TextoAccion" Color="#102B28" />
+    <FontFamily x:Key="FuenteRerum">Segoe UI</FontFamily>
+    <Thickness x:Key="PaddingPagina">24</Thickness>
+    <Thickness x:Key="PaddingTarjeta">16</Thickness>
+    <Thickness x:Key="MargenTarjeta">0,0,12,12</Thickness>
+    <CornerRadius x:Key="RadioControl">8</CornerRadius>
+    <CornerRadius x:Key="RadioTarjeta">12</CornerRadius>
+    <CornerRadius x:Key="RadioAcceso">18</CornerRadius>
+    <LinearGradientBrush x:Key="FondoMarcaAcceso" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#142139" Offset="0" />
+        <GradientStop Color="#1C2D4A" Offset="1" />
+    </LinearGradientBrush>
+    <BitmapImage x:Key="LogoCompleto" UriSource="/Rerum.Desktop;component/Assets/rerumlogo_completo.png" />
+    <BitmapImage x:Key="LogoCompacto" UriSource="/Rerum.Desktop;component/Assets/r_logo_completo.png" />
+</ResourceDictionary>

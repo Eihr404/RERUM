@@ -1,6 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <Resource Include="Assets\*.png" />
     <ProjectReference Include="..\Rerum.Contracts\Rerum.Contracts.csproj" />
   </ItemGroup>
 
