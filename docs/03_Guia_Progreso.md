@@ -21,7 +21,7 @@
 | Persistencia | Mapeada y probada | Migración EF Core equivalente al esquema, repositorios, unidad de trabajo y auditoría automática. |
 | API | Configuración base lista | Logging JSON, `ProblemDetails`, health check y carpetas; los módulos empiezan en el Paso 1. |
 | Cliente WPF | No iniciado | Depende de los módulos del Paso 1. |
-| Pruebas | Dominio, persistencia y autenticación cubiertos | 75 pruebas unitarias (59 previas + 16 de login y tokens) y 6 de integración con PostgreSQL; pasan u omiten según la conexión. |
+| Pruebas | Dominio, persistencia y autenticación cubiertos | 84 pruebas unitarias (59 previas + 16 de login/tokens + 9 de validación de sesión) y 11 de integración; las que requieren PostgreSQL se omiten si falta `RERUM_TEST_CONNECTION`. |
 | Módulos funcionales | Pendientes | Secuencia 2.1 a 2.11 del plan. |
 | Push / PR | No realizado | Solo hay commits locales; no se publica hasta cerrar un módulo completo. |
 
@@ -215,6 +215,14 @@ Falta por hacer el paso X sobre ...
 - **Commit:** `fddc4c5` — `feat(auth): login y sesion unica`.
 - **Falta por hacer el paso 1.3.4 sobre validación de tokens de sesión.**
 
+#### 2026-12-06 — Paso 1.3.4: validación de tokens de sesión
+
+- **Paso:** 1.3.4 — validar el token opaco en cada petición autenticada y aplicar expiración.
+- **Qué se hizo:** se agregó `IContextoUsuario`, `ResultadoValidacionSesion`, `IServicioSesiones` y `ServicioSesiones`. El servicio calcula el hash del token presentado, lo busca en `SESION_USUARIO` con su usuario, exige sesión activa y cuenta habilitada, aplica la expiración absoluta (`Auth:TokenHoras`) y por inactividad (`Auth:InactividadMinutos`), cierra las sesiones vencidas y actualiza `ULTIMA_ACTIVIDAD` en las válidas. Se añadió `ObtenerPorTokenHashAsync` al repositorio de sesiones con carga del usuario. En la API se registró el esquema `Sesion`, que lee `Authorization: Bearer <token>`, crea las reclamaciones de identidad (id, usuario, rol y sesión), completa `IContextoUsuario` y el contexto de auditoría automática, y responde `401` con `WWW-Authenticate: Bearer` y un error JSON cuando la sesión no es válida. `GET /auth/me` quedó protegido para devolver la identidad de la sesión actual. No se implementaron logout, revocación ni cambio de contraseña.
+- **Verificación:** `dotnet build Rerum.sln` compila con 0 advertencias y 0 errores; `dotnet format Rerum.sln --verify-no-changes` pasa; `dotnet test Rerum.sln` ejecuta 84 pruebas unitarias correctas (9 nuevas de validación de sesión) y 11 de integración, con 4 correctas y 7 omitidas por no configurar `RERUM_TEST_CONNECTION`. Las pruebas nuevas cubren token válido, token vacío o desconocido, sesión cerrada, expiración por inactividad, expiración absoluta, cuenta inactiva y los rechazos `401` de `/auth/me` sin token y con token inválido. No se modificó el esquema de PostgreSQL, los contratos compartidos ni la interfaz WPF.
+- **Commit:** `1016c59` — `feat(auth): validacion de tokens de sesion`.
+- **Falta por hacer el paso 1.3.5 sobre logout, expiración y revocación de sesiones.**
+
 ---
 
 #### 2026-12-06 — Paso 1.2.1: consolidación técnica y documental
@@ -240,7 +248,7 @@ Falta por hacer el paso X sobre ...
 | 7 | 1.2 | Persistencia con EF Core y migraciones. | Completado (`9a3e167`). |
 | 8 | 1.3.2 | Generación y verificación de contraseñas. | Completado (`7a3d5e7`). |
 | 9 | 1.3.3 | Login y sesión única. | Completado (`fddc4c5`). |
-| 10 | 1.3.4 | Validación de tokens. | Pendiente. |
+| 10 | 1.3.4 | Validación de tokens. | Completado (`1016c59`). |
 | 11 | 1.3.5 | Logout, expiración y revocación. | Pendiente. |
 | 12 | 1.3.6 | Cambio obligatorio de contraseña. | Pendiente. |
 | 13 | 1.3.7 | Pantalla de login WPF. | Pendiente. |
@@ -256,7 +264,7 @@ Falta por hacer el paso X sobre ...
 | 23 | 2.5 | Respaldos y restauración. | Pendiente. |
 | 24 | 2.6 | Apoyo en indicadores. | Pendiente. |
 
-**Siguiente acción concreta:** ejecutar el Paso 1.3.4 (validación de tokens de sesión) reutilizando `IGeneradorTokenSesion` y el hash guardado en `SESION_USUARIO`. El login y la sesión única ya están cerrados y probados; no se modificaron logout, expiración, cambio de contraseña ni interfaz WPF. Para conectarse a una base real se necesitan las credenciales locales de PostgreSQL; para la cuenta presidencial definitiva, los datos reales de la administración.
+**Siguiente acción concreta:** ejecutar el Paso 1.3.5 (logout, expiración y revocación) reutilizando `IServicioSesiones` y los estados de `SESION_USUARIO`. La validación de tokens ya está cerrada y probada; no se modificaron logout, cambio de contraseña ni interfaz WPF. Para conectarse a una base real se necesitan las credenciales locales de PostgreSQL; para la cuenta presidencial definitiva, los datos reales de la administración.
 
 ---
 
@@ -349,6 +357,7 @@ La reconciliación del historial de EF Core requiere autorización independiente
 | `9a3e167` | `feat(infra): DbContext, mapeos y repositorios` | Local |
 | `7a3d5e7` | `feat(auth): generacion y verificacion de contrasenas` | Local |
 | `fddc4c5` | `feat(auth): login y sesion unica` | Local |
+| `1016c59` | `feat(auth): validacion de tokens de sesion` | Local |
 
 La lista anterior es histórica. La rama verificada para el paso 1.2.1 es `feature/base-transversal`.
 

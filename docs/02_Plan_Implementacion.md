@@ -205,10 +205,11 @@ La actividad de planificación establece criterios para el despliegue y la recup
 - [x] Validar `ESTADO_ADMIN`, bloqueo e intentos fallidos. — **Paso 1.3.3:** valida cuenta activa, bloqueo vigente y bloquea tras 5 intentos fallidos (configurable).
 - [x] Crear sesión con token opaco; guardar solo el hash. — **Paso 1.3.3:** token de 256 bits y hash SHA-256 en `SESION_USUARIO`; la validación del token corresponde al Paso 1.3.4.
 - [x] Aplicar la regla de una sola sesión activa. — **Paso 1.3.3:** rechaza un segundo inicio sin cerrar la sesión existente.
+- [x] Validar el token de sesión en cada petición autenticada. — **Paso 1.3.4:** `ServicioSesiones` y esquema `Sesion`; valida sesión activa, expiración absoluta e inactividad, cierra sesiones vencidas y protege `GET /auth/me`.
 - [ ] Implementar logout, expiración por inactividad y revocación por Administrador.
 - [ ] Implementar cambio de contraseña obligatorio.
 - [ ] Registrar login/logout en auditoría.
-- [ ] Endpoints: `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/change-password`.
+- [ ] Endpoints: `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/change-password`. — **Paso 1.3.4:** disponibles `POST /auth/login` y `GET /auth/me`; faltan logout y cambio de contraseña.
 - [ ] Pruebas: credenciales válidas/inválidas, cuenta inactiva, bloqueo, segunda sesión, expiración.
 
 **Commit:** `feat(auth): login, sesión única y cambio de contraseña`
