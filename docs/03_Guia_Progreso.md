@@ -22,8 +22,8 @@
 | API | Configuración base lista | Logging JSON, `ProblemDetails`, health check y carpetas; los módulos empiezan en el Paso 1. |
 | Cliente WPF | A.1 y A.2 implementados y validados localmente | Configuración manual y pruebas de salud antes del login. Pendientes acceso real, descubrimiento y módulos operativos. |
 | Pruebas | Dominio y persistencia cubiertos | 29 pruebas unitarias y 6 de integración con PostgreSQL; pasan. |
-| Módulos funcionales | Persona B parcialmente implementada | 2.1 y trabajadores de 2.2 están en `develop`; 2.7 backend y vista integrados localmente con el shell actual de A; falta aceptación manual WPF. Para B faltan 2.8, 2.9 y 2.11. |
-| Integración | En validación | La rama `feature/usuarios-permisos` se actualizó desde `origin/develop`; el cambio WPF de 2.7 y la corrección XAML están pendientes de commit, publicación y PR hacia `develop`. |
+| Módulos funcionales | Persona B parcialmente implementada | 2.1 y trabajadores de 2.2 están en `develop`; 2.7 backend y vista publicados en la rama feature y propuestos a develop mediante PR #10; falta aceptación manual WPF. Para B faltan 2.8, 2.9 y 2.11. |
+| Integración | En validación | La rama `feature/usuarios-permisos` parte de `origin/develop`; commit `6f43200` publicado. PR #10 está abierto hacia `develop`; integración pendiente de revisión y merge. |
 
 
 ---
@@ -380,10 +380,10 @@ Falta por hacer el paso X sobre ...
 - Resultado manual comunicado por la administración: aprobar/rechazar responde correctamente; la regla de vencimiento a las 17:30 del día siguiente al registrar después de las 17:30 funciona; se pudo registrar el documento por ruta; el cierre de ventana solicita cerrar sesión y permite iniciar otra sesión. No se pudo completar una solicitud de préstamo porque todavía no había un trabajador activo.
 - Pendiente para una próxima sesión manual con una sola persona: crear y editar un trabajador activo con el diálogo corregido; probar préstamo completo seleccionando ese trabajador; verificar aprobación y rechazo por rol, devolución y filtros; revisar abrir/verificar/actualizar documento en la carpeta UNC compartida.
 - Verificación automatizada de esta sesión: `dotnet build Rerum.sln --no-restore -m:1 -p:MSBuildEnableWorkloadResolver=false` (8 proyectos, 0 advertencias y errores); `dotnet format Rerum.sln --verify-no-changes --no-restore` (correcto); `dotnet test Rerum.sln --no-build` (258 unitarias, 49 Desktop y 46 integración aprobadas; 19 pruebas PostgreSQL omitidas porque no se configuró `RERUM_TEST_CONNECTION`). No se conectó ni alteró la base `Rerum`, y no se ejecutaron migraciones.
-- El usuario autorizó integrar los módulos actuales y dejar la aceptación manual restante pendiente. La rama contiene los cambios de `origin/develop`, pero el nuevo delta de préstamos y la corrección XAML aún deben publicarse e integrarse mediante PR.
-- **Falta por hacer el paso 2.8 sobre bajas; antes, terminar el commit y PR a `develop` del delta 2.7 y conservar como pendiente la aceptación manual WPF indicada arriba.**
+- El usuario autorizó integrar los módulos actuales y dejar la aceptación manual restante pendiente. El delta de préstamos y la corrección XAML están publicados en `feature/usuarios-permisos`, commit `6f43200`; PR #10 está abierto hacia `develop`. La aceptación manual sigue pendiente para una sesión con trabajador activo.
+- **Falta por hacer el paso 2.8 sobre bajas. El cambio 2.7 está en el PR #10, pendiente de revisión y merge a `develop`; las pruebas manuales WPF indicadas arriba quedan pendientes y se retomarán en una sesión conjunta.**
 
-**Siguiente acción concreta:** Persona A completa catálogos y áreas de 2.2. El siguiente módulo de Persona B en el plan es 2.7, condicionado a que Persona A termine productos, compras y movimientos (2.3, 2.5 y 2.6). No integrar a `develop` sin coordinarlo con A.
+**Siguiente acción concreta:** revisión y merge del PR #10 a `develop`. El siguiente módulo de Persona B es el paso 2.8 sobre bajas. Las pruebas manuales de trabajadores y préstamos quedan pendientes para una sesión conjunta con datos operativos.
 
 #### 2026-12-07 — Paso 2.2, parte B: trabajadores
 
