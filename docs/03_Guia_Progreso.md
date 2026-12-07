@@ -211,6 +211,16 @@ Falta por hacer el paso X sobre ...
 
 ---
 
+#### 2026-12-06 — Paso 1.3.2: generación y verificación de contraseñas
+
+- **Implementación original (Persona B):** servicio y pruebas en `7a3d5e7`, con registro documental en `c732cd4`. Ambos commits se conservan en el merge preparado.
+- **Corrección e integración (Persona A):** el verificador admite únicamente PBKDF2-HMAC-SHA256 con 600.000 iteraciones, sal aleatoria de 16 bytes y resultado de 32 bytes. Valida longitud total y estructura antes de decodificar, exige los tamaños exactos y deriva únicamente tras validar los parámetros. Conserva la comparación en tiempo constante. El perfil vigente no requiere rehash y los registros inválidos se rechazan.
+- **Conflictos resueltos:** plan y guía de progreso. Se mantuvieron la reorganización A/B, la validación de 1.3.1 con 38 pruebas, los criterios de 1.3.1.A y la reconciliación de EF Core pendiente. Se incorporó el trabajo de Persona B sin reemplazar la hoja de ruta vigente.
+- **Verificación de la integración:** compilaron los ocho proyectos con cero errores y advertencias. La verificación de formato de la solución pasó. La suite unitaria registró 71 aprobadas, 0 fallidas y 0 omitidas, incluidos el vector sintético no ASCII generado con PowerShell y los rechazos de entradas no autorizadas. La suite de integración no se ejecutó por falta de una conexión de pruebas autorizada.
+- **Pendientes:** aprobación del commit del merge, política de contraseñas comunes o reutilizadas y eventual actualización de hashes cuando exista un perfil nuevo. El paso 1.3.3 (login y sesión única) queda para la siguiente actividad autorizada.
+
+---
+
 ## 4. Próximos pasos
 
 ### 2026-12-06 — Paso 1.3.1: integración de persistencia con la API
@@ -241,7 +251,7 @@ Falta por hacer el paso X sobre ...
 ### Reorganización del desarrollo paralelo
 
 - **Persona A:** puede iniciar el diseño visual común de WPF y el análisis del paso 1.5, auditoría y manejo de errores.
-- **Persona B:** retomará el paso 1.3.2 y continuará con las actividades de autenticación y sesión única hasta 1.3.10.
+- **Persona B:** implementó el paso 1.3.2. Tras la aprobación de la integración, la siguiente actividad es el paso 1.3.3, login y sesión única.
 - **Compartido:** acordar los contratos transversales, aislar los entornos y coordinar el orden de cambios compartidos según el plan. Esta actualización documental queda a la espera de aprobación antes de iniciar implementación.
 
 La reconciliación del historial de EF Core requiere autorización independiente.
