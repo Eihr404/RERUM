@@ -163,7 +163,7 @@ Un paso se considera terminado cuando:
 
 ### Paso 1.3 — Autenticación y sesión única
 
-- [ ] Implementar hash de contraseñas con un algoritmo recomendado (Argon2id o PBKDF2 con iteraciones adecuadas).
+- [x] Implementar hash de contraseñas con un algoritmo recomendado (Argon2id o PBKDF2 con iteraciones adecuadas). — **Paso 1.3.2 completado:** `ServicioPassword` con PBKDF2-HMAC-SHA256, 600.000 iteraciones, sal de 128 bits y formato compatible con `scripts/Generar-HashPassword.ps1`.
 - [ ] Implementar login con usuario/contraseña.
 - [ ] Validar `ESTADO_ADMIN`, bloqueo e intentos fallidos.
 - [ ] Crear sesión con token opaco; guardar solo el hash.
