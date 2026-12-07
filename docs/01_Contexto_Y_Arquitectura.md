@@ -233,7 +233,7 @@ Domain  ◀── Application  ◀── Infrastructure
 
 ### 6.4 Despliegue
 
-- **Servidor:** una computadora con PostgreSQL 17 y el servicio de API. IP fija o reserva DHCP; nombre local sugerido `inventario.local`.
+- **Servidor:** una computadora con PostgreSQL 17 y el servicio de API. El despliegue debe admitir cambios de IP. Un nombre local como `inventario.local` puede servir para configuración manual si el entorno lo resuelve. El descubrimiento automático en la LAN está pendiente. Verificar la identidad del servidor antes de enviar credenciales.
 - **Clientes:** WPF instalado en cada computadora administrativa; se conectan a la API por la LAN.
 - **Archivos:** carpeta de datos del servidor para imágenes y documentos; carpeta de respaldos separada (otro disco o equipo si es posible).
 - **Sin Internet:** no se usan servicios en la nube, CDN ni autenticación externa.
@@ -727,7 +727,7 @@ Para evitar conflictos:
 | Documentos por ruta. | Si la carpeta compartida no está disponible, el archivo se mueve o se elimina. | Usar ruta UNC, botón Verificar, estado `NO_ENCONTRADO` y actualización de ruta; no borrar el registro. |
 | Zona horaria. | Cálculos de fechas y atrasos. | Usar `America/Guayaquil` y `TIMESTAMPTZ`. |
 | Escáner de códigos. | Lectura de Code 128 / Code 39. | Confirmar modelo y modo teclado (HID). |
-| Servidor y red. | Despliegue. | Definir IP fija, nombre local y carpeta de respaldos. |
+| Servidor y red. | Despliegue. | Definir nombre local si corresponde, método de descubrimiento y confianza, configuración manual y ubicación de respaldos. |
 | Contraseñas de demostración en documentos. | Riesgo de seguridad. | No reutilizarlas; rotarlas y usar secretos fuera del repositorio. |
 | Licencia de Nasalization. | Distribución del logo. | Usar imagen/vectores; no empaquetar la fuente sin licencia. |
 | Importación de terceros. | Alcance futuro. | Primero el Excel real; plantilla de terceros después. |

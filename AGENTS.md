@@ -21,6 +21,12 @@ RERUM centraliza el inventario del Conjunto Habitacional Dos Hemisferios. Un sol
 - `rerum` se instaló por SQL. Antes de adoptar migraciones, compara el esquema y el historial según la guía de desarrollo. La reconciliación y cualquier aplicación de DDL requieren aprobación. Mantén migraciones incrementales, conserva las ya aplicadas y prueba el SQL generado en una base aislada y en una copia representativa.
 - Protege los datos de trabajo. Prohíbe acciones destructivas sin autorización. Usa una conexión de pruebas expresamente autorizada para el fixture que crea y elimina una base temporal.
 
+## Instalación, conectividad y recuperación
+
+- Permite instalar y configurar servidor y clientes sin modificar código fuente y operar sin Internet ni IP fija. Prevé descubrimiento automático en la LAN, configuración manual alternativa y recuperación al cambiar la IP. El descubrimiento sigue pendiente de implementación.
+- Verifica la identidad del servidor antes de enviar credenciales. Aplica la misma comprobación al configurar una dirección manual, redescubrir el servidor o recuperar el servicio en otro equipo.
+- Conserva los datos en el servidor al reinstalar clientes. Documenta instalación, migración a otro equipo y recuperación. Verifica la restauración de la base y de los archivos necesarios, incluidas las rutas compartidas y la configuración aplicable.
+
 ## Flujo y cierre
 
 1. Comprueba `git status --short --branch`, la rama esperada y el alcance antes de editar. Si la rama difiere, informa y detente. Respeta los cambios existentes. Usa `main` como rama estable y ramas `feature/*` o `fix/*` para trabajo autorizado. Commit, push, merge y cambios de rama requieren autorización.

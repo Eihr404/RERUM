@@ -72,6 +72,6 @@ La API expone `GET /health` para comprobar que está viva. Responde JSON, regist
 
 ## Estado
 
-Fase 0 y pasos 1.1 (dominio y contratos) y 1.2 (persistencia) completados. El paso 1.2.1 consolida el desarrollo individual y registra los pendientes de la base transversal. El siguiente paso funcional es **1.3 — Autenticación y sesión única**, sujeto a aprobación.
+Fase 0 y pasos 1.1 (dominio y contratos) y 1.2 (persistencia) completados. El paso 1.2.1 consolida el desarrollo individual y registra los pendientes de la base transversal. El paso **1.3.1 — Integración de persistencia con la API** está validado. El paso 1.3.2 queda pendiente de aprobación y la reconciliación del historial de EF Core sigue pendiente por separado.
 
 Consulta [AGENTS.md](AGENTS.md), la [hoja de ruta](docs/02_Plan_Implementacion.md) y el [procedimiento de migraciones](docs/04_Guia_Desarrollo.md).

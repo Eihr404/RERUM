@@ -59,7 +59,7 @@
 | Nombres reales de usuarios | PENDIENTE | La administración debe entregar nombres, cédulas y cargos. |
 | Logo definitivo | PENDIENTE | La administración debe entregar SVG/PNG transparente. |
 | Escáner de códigos | PENDIENTE | Confirmar modelo y modo HID. |
-| Servidor y red | PENDIENTE | Definir IP fija, nombre local y carpeta de respaldos. |
+| Servidor y red | PENDIENTE | Definir descubrimiento, confianza del servidor, configuración manual y ubicación de respaldos. El despliegue debe admitir cambios de IP. |
 | Préstamo registrado después de las 17:30 | PENDIENTE | Hoy, sin una fecha/hora distinta, el sistema rechaza el préstamo porque las 17:30 del mismo día ya pasaron. Confirmar si debe pasar automáticamente al día siguiente. |
 
 ---
@@ -222,10 +222,17 @@ Falta por hacer el paso X sobre ...
 - **Pendiente independiente:** reconciliar el historial de migraciones de EF Core, previa autorización.
 - **Commit:** pendiente de autorización. El paso 1.3.2 queda sujeto a aprobación.
 
+### Paso 1.3.1.A — Planificación técnica de instalación, conectividad y recuperación
+
+- **Estado:** planificación documentada, pendiente de aprobación. La validación del paso 1.3.1 se conserva con 38 pruebas aprobadas y conexión satisfactoria a PostgreSQL reportadas por el desarrollador.
+- **Resultado:** se registraron los criterios de instalación, conectividad y recuperación en el plan y las instrucciones permanentes en `AGENTS.md`.
+- **Pendientes de implementación y validación:** descubrimiento automático en LAN, alternativa manual, recuperación ante cambios de IP y validación de identidad antes de enviar credenciales. La elección del mecanismo y la recuperación de confianza en un equipo de reemplazo quedan pendientes de diseño.
+- **Recuperación:** los procedimientos deberán cubrir reinstalación de clientes, migración del servidor y verificación de restauración de datos y archivos. La reconciliación del historial de EF Core sigue pendiente de aprobación independiente.
+
 | Fase | Secuencia |
 |---|---|
 | 0 | Preparación completada (0.1 a 0.5). |
-| 1 | 1.1 Dominio, 1.2 Persistencia y 1.2.1 Consolidación completados. 1.3.1 Integración de persistencia validado. Pendientes el resto de 1.3 Autenticación y sesión única, 1.4 Autorización y aprobaciones, 1.5 Auditoría y errores. |
+| 1 | 1.1 Dominio, 1.2 Persistencia y 1.2.1 Consolidación completados. 1.3.1 Integración de persistencia validado. 1.3.1.A Planificación documentada, pendiente de aprobación. Pendientes el resto de 1.3 Autenticación y sesión única, 1.4 Autorización y aprobaciones, 1.5 Auditoría y errores. |
 | 2 | 2.1 Usuarios, 2.2 Catálogos, áreas y trabajadores, 2.3 Productos y códigos de barras, 2.4 Proveedores, 2.5 Compras, 2.6 Inventario y movimientos, 2.7 Préstamos y devoluciones, 2.8 Bajas, 2.9 Importación desde Excel, 2.10 Alertas, 2.11 Respaldos y restauración. |
 | 3 | Dashboard, indicadores de consumo, compras e inventario, y exportación a Excel. |
 | 4 | Integración y aceptación. |

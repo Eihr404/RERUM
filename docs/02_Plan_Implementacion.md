@@ -174,6 +174,26 @@ Un paso se considera terminado cuando:
 
 La reconciliación del historial de EF Core permanece pendiente y requiere aprobación independiente.
 
+### Paso 1.3.1.A — Planificación técnica de instalación, conectividad y recuperación
+
+La actividad de planificación establece criterios para el despliegue y la recuperación. El descubrimiento automático en la LAN queda como **requisito técnico pendiente de implementación y validación**. Los criterios se verificarán al implementar los componentes correspondientes y durante la aceptación del despliegue.
+
+| Criterio | Evidencia de aceptación futura |
+|---|---|
+| Instalación sin editar código fuente | Instalar servidor y cliente con los recursos de distribución y configurar el entorno por medios externos al código. |
+| Funcionamiento sin IP estática | Ejecutar ambos componentes en una LAN con dirección asignada dinámicamente. |
+| Descubrimiento automático en la LAN | Desde un cliente sin dirección configurada, encontrar el servidor autorizado en la LAN de prueba. |
+| Configuración manual alternativa | Con el descubrimiento indisponible, indicar manualmente la dirección o nombre del servidor y conectar después de validar su identidad. |
+| Recuperación ante cambios de IP | Cambiar la IP del servidor y recuperar la conexión mediante redescubrimiento o actualización manual, conservando la validación de identidad. |
+| Identidad antes de credenciales | Confirmar que el cliente solo envía credenciales después de verificar al servidor. Probar rechazo ante identidad desconocida o no válida, tanto por descubrimiento como por configuración manual. |
+| Reinstalación de clientes | Reinstalar un cliente y verificar que los datos del servidor siguen disponibles. |
+| Migración o recuperación en otro computador | Recuperar el servicio en un equipo de reemplazo y verificar una conexión desde el cliente conforme al procedimiento documentado. |
+| Restauración de información y archivos | Restaurar el respaldo en un entorno aislado y verificar datos de inventario, imágenes y acceso a los documentos referenciados. Los documentos compartidos requieren respaldo y restauración de sus archivos además de las rutas guardadas en PostgreSQL. |
+| Operación sin Internet | Instalar con los recursos disponibles localmente y comprobar conectividad, acceso y recuperación con Internet desconectado y la LAN disponible. |
+| Procedimientos documentados | Ejecutar instalación y recuperación siguiendo los procedimientos y registrar el resultado, la versión y los datos y archivos comprobados. |
+
+**Riesgos y limitaciones.** El descubrimiento puede estar limitado por cortafuegos, aislamiento de clientes, segmentación de red o restricciones de difusión. Puede haber varios candidatos o anuncios que suplanten al servidor. La detección solo aporta direcciones candidatas. La identidad debe validarse por un mecanismo de confianza antes de autenticar al usuario. La selección ante varios candidatos y el mecanismo de descubrimiento y confianza quedan pendientes de diseño. Debe documentarse cómo se conserva o vuelve a establecer la confianza al reemplazar el servidor. La configuración manual cubre el caso en que el descubrimiento no funciona, siempre que exista conectividad entre cliente y servidor.
+
 ### Paso 1.3 — Autenticación y sesión única
 
 - [ ] Implementar hash de contraseñas con un algoritmo recomendado (Argon2id o PBKDF2 con iteraciones adecuadas).
