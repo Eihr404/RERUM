@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Rerum.Contracts.Compras;
 
 public sealed record DetalleCompraDto
@@ -46,6 +48,7 @@ public sealed record CompraDto
     public IReadOnlyList<DetalleCompraDto> Detalles { get; init; } = [];
 }
 
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record DetalleCompraRequest
 {
     public string CodigoBarras { get; init; } = string.Empty;
@@ -53,6 +56,8 @@ public sealed record DetalleCompraRequest
     public decimal Cantidad { get; init; }
 
     public decimal PrecioUnitario { get; init; }
+
+    public NuevoProductoCompraRequest? ProductoNuevo { get; init; }
 }
 
 public sealed record CrearCompraRequest
@@ -61,5 +66,18 @@ public sealed record CrearCompraRequest
 
     public DateOnly Fecha { get; init; }
 
+    public bool ConfirmarAltas { get; init; }
+
     public IReadOnlyList<DetalleCompraRequest> Detalles { get; init; } = [];
 }
+
+
+public sealed record NuevoProductoCompraRequest(int IdCategoria, string Nombre, string Tipo,
+    string? Marca, string? Modelo, string? Serie, decimal StockMinimo, int? LeadTimeDias, string? CodigoProveedor,
+    int? IdMedida, IReadOnlyList<CantidadPorTallaRequest>? Tallas);
+
+public sealed record CantidadPorTallaRequest(int IdTalla, int Cantidad);
+
+public sealed record DistribucionDetalleCompraRequest(int IdDetalle, IReadOnlyList<CantidadPorTallaRequest> Tallas);
+
+public sealed record AprobarCompraRequest(IReadOnlyList<DistribucionDetalleCompraRequest>? Distribuciones);

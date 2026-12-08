@@ -123,7 +123,7 @@ public sealed class DetalleCompra
 
     public decimal Monto
     {
-        get => Cantidad * PrecioUnitario;
+        get => decimal.Round(Cantidad * PrecioUnitario, 2, MidpointRounding.AwayFromZero);
         private set => _ = value;
     }
 

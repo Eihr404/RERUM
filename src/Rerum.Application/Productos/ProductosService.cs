@@ -23,6 +23,17 @@ public sealed class ProductosService(IUnidadDeTrabajo unidad)
         => await unidad.Productos.ObtenerDetalleAsync(ValidarCodigo(codigo), ct).ConfigureAwait(false)
             ?? throw new RecursoNoEncontradoException("El producto no existe.");
 
+    public async Task<DetalleProducto> SeleccionarPorCodigoAsync(string codigo, CancellationToken ct)
+    {
+        codigo = ValidarCodigo(codigo);
+        if (await unidad.Productos.CodigoEsAmbiguoAsync(codigo, ct).ConfigureAwait(false))
+        {
+            throw new ConflictoOperacionException("El código coincide con productos distintos. Seleccione por nombre y código interno.");
+        }
+
+        return await DetalleAsync(codigo, ct).ConfigureAwait(false);
+    }
+
     public async Task<DetalleProducto> EditarAsync(string codigo, EdicionProducto datos, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(datos);

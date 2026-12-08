@@ -19,11 +19,12 @@ public sealed class ApiClienteException : Exception
     {
     }
 
-    public ApiClienteException(HttpStatusCode estadoHttp, string codigo, string mensaje)
+    public ApiClienteException(HttpStatusCode estadoHttp, string codigo, string mensaje, IReadOnlyDictionary<string, string[]>? errores = null)
         : base(mensaje)
     {
         EstadoHttp = estadoHttp;
         Codigo = codigo;
+        Errores = errores ?? new Dictionary<string, string[]>();
     }
 
     public ApiClienteException(
@@ -40,4 +41,5 @@ public sealed class ApiClienteException : Exception
     public HttpStatusCode EstadoHttp { get; }
 
     public string Codigo { get; } = string.Empty;
+    public IReadOnlyDictionary<string, string[]> Errores { get; } = new Dictionary<string, string[]>();
 }

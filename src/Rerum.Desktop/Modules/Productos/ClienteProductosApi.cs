@@ -21,6 +21,9 @@ internal sealed class ClienteProductosApi(ContextoModulo contexto)
     public Task<DetalleProductoDto> DetalleAsync(string codigo, CancellationToken ct)
         => EnviarAsync<DetalleProductoDto>(HttpMethod.Get, Ruta("detalle", codigo), null, ct);
 
+    public Task<DetalleProductoDto> SeleccionarPorCodigoAsync(string codigo, CancellationToken ct)
+        => EnviarAsync<DetalleProductoDto>(HttpMethod.Get, Ruta("detalle", codigo) + "&seleccion=true", null, ct);
+
     public Task<DetalleProductoDto> GuardarAsync(string codigo, EditarDatosProductoRequest datos, CancellationToken ct)
         => EnviarAsync<DetalleProductoDto>(HttpMethod.Put, Ruta("detalle", codigo), datos, ct);
 

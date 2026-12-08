@@ -26,13 +26,22 @@ internal sealed partial class ProductoWindow : Window
         ProductoDto dato = detalle.Producto;
         string inventario = dato.EsActivo ? $"Disponibilidad: {dato.Estado}"
             : string.Create(CultureInfo.CurrentCulture, $"Existencias: {dato.CantidadActual:0.##} · {dato.Estado}");
+        if (!dato.EsActivo && detalle.Medidas.Count == 1 && detalle.Tallas.Count == 0)
+        {
+            inventario += " · " + detalle.Medidas[0].Nombre;
+        }
+        else if (!dato.EsActivo && detalle.Medidas.Count == 0 && detalle.Tallas.Count == 0)
+        {
+            inventario += " · Control histórico sin clasificar";
+        }
+
         Resumen.Text = $"{dato.CodigoBarras} · {dato.Tipo} · {dato.CategoriaArea}\n{inventario} · Condición: {dato.EstadoOperativo}";
         Relaciones.Text = string.Join(Environment.NewLine, new[]
         {
             $"Marca: {dato.Marca ?? "—"} · Modelo: {dato.Modelo ?? "—"} · Serie: {dato.Serie ?? "—"}",
             $"Códigos de proveedor: {Mostrar(detalle.CodigosProveedor)}",
             $"Medidas: {Mostrar(detalle.Medidas.Select(item => item.Nombre))}",
-            $"Tallas: {Mostrar(detalle.Tallas.Select(item => string.Create(CultureInfo.CurrentCulture, $"{item.Nombre} ({item.Cantidad})")))}",
+            $"Existencias por talla: {Mostrar(detalle.Tallas.Select(item => string.Create(CultureInfo.CurrentCulture, $"{item.Nombre} ({item.Cantidad})")))}",
             $"Fechas (adquisición / fabricación / caducidad): {Mostrar(detalle.Fechas.Select(item =>
                 string.Create(CultureInfo.CurrentCulture, $"{item.Adquisicion:d} / {item.Fabricacion:d} / {item.Caducidad:d}")))}"
         });

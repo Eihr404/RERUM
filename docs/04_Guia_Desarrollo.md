@@ -6,7 +6,7 @@
 **Fecha:** 2026-12-04  
 **Alcance:** preparar el equipo, ejecutar la solución y mantener las convenciones del repositorio.
 
-> Esta guía describe el entorno verificado y los pasos previstos. La solución ya tiene sus proyectos `.csproj` y la base se crea desde cero con los scripts de `database/` (Pasos 0.1 a 0.3). No contiene contraseñas reales ni cadenas de conexión definitivas.
+> Esta guía describe el entorno verificado y los pasos previstos. La solución ya tiene sus proyectos `.csproj` y la instalación inicial se documentó con los scripts de `database/` (Pasos 0.1 a 0.3). El desarrollo actual conserva el esquema aprovisionado. No contiene contraseñas reales ni cadenas de conexión definitivas.
 
 ---
 
@@ -74,7 +74,7 @@ Reglas de ramas:
 - `develop`: integración de actividades mediante PR.
 - `feature/*`: ramas de actividades individuales. Cada PR se dirige a `develop`.
 
-Promueve `develop` a `main` únicamente tras validar la integración. Antes de editar, verifica la rama autorizada y coordina cambios en entidades, contratos compartidos, migraciones, `Program.cs`, dependencias, configuración y `AGENTS.md`. Si la rama difiere de la prevista, detente e informa. Commit, push, merge y cambio de rama requieren autorización.
+Promueve `develop` a `main` únicamente tras validar la integración. Antes de editar, verifica la rama autorizada y coordina cambios en entidades, contratos compartidos, `Program.cs`, dependencias, configuración y `AGENTS.md`. Si la rama difiere de la prevista, detente e informa. Commit, push, merge y cambio de rama requieren autorización.
 
 ### 3.2 Verificar el SDK
 
@@ -85,42 +85,11 @@ dotnet --list-sdks
 
 Debe aparecer `10.0.400` o superior dentro de .NET 10.
 
-### 3.3 Crear la base de datos local
+### 3.3 Verificar la base de datos local
 
-> **No usar las contraseñas de demostración de los documentos.** elegir una contraseña nueva y guardarla fuera del repositorio.
+Usa una base local ya aprovisionada con el esquema vigente y una cuenta de ejecución autorizada. Comprueba el destino antes de configurar la API. Para probar la funcionalidad usa el entorno aislado. Conserva el historial del esquema y usa los scripts de privilegios específicos cuando exista autorización para aplicarlos.
 
-Con `psql` como superusuario local, crear el login de ejecución y una base cuyo propietario sea el rol de mantenimiento:
-
-```sql
-CREATE ROLE rerum_app LOGIN;
-\password rerum_app
-CREATE DATABASE rerum OWNER postgres ENCODING 'UTF8' TEMPLATE template0;
-```
-
-Luego conectarse a la base y ejecutar el esquema, los catálogos y los productos del Excel:
-
-```powershell
-psql -h localhost -p 5432 -U postgres -d rerum -v ON_ERROR_STOP=1 -f database/01_schema.sql
-psql -h localhost -p 5432 -U postgres -d rerum -v ON_ERROR_STOP=1 -f database/02_seed.sql
-psql -h localhost -p 5432 -U postgres -d rerum -v ON_ERROR_STOP=1 -v rol_ejecucion=rerum_app -f database/03_roles.sql
-psql -h localhost -p 5432 -U postgres -d rerum -v ON_ERROR_STOP=1 -f database/04_productos.sql
-```
-
-`database/04_productos.sql` carga las 369 filas del Excel real. Cada fila es una unidad física, por eso `CANTIDAD_ACTUAL` queda en 1: la columna B del Excel no se usa porque en varias filas contiene el número del ítem (por ejemplo `Silla color beige 25` con 25), no una cantidad. Al final el script verifica que existan los 369 códigos.
-
-Por último, crear las dos cuentas temporales. Las contraseñas no se guardan en el repositorio: el script genera un hash PBKDF2-HMAC-SHA256 con 600.000 iteraciones y una sal aleatoria de 128 bits. `05_usuarios.sql` recibe esos hashes como variables de `psql`:
-
-```powershell
-$admin = .\scripts\Generar-HashPassword.ps1
-$pres  = .\scripts\Generar-HashPassword.ps1
-psql -h localhost -p 5432 -U postgres -d rerum -v ON_ERROR_STOP=1 `
-  -v admin_hash="$admin" -v presidente_hash="$pres" `
-  -f database/05_usuarios.sql
-```
-
-El script pide la contraseña sin mostrarla. Crea `admin.inicial` y `presidente.inicial`, ambas con `DEBE_CAMBIAR_PASSWORD=TRUE`; solo la segunda queda con `ES_PRESIDENTE=TRUE`. Los nombres, cédulas y teléfonos son provisionales y deben reemplazarse cuando la administración entregue los datos reales.
-
-`database/01_schema.sql` es el script regularizado: crea las 27 tablas desde cero, es idempotente y aplica los cambios del Paso 0.3. `database/RERUM-script-BaseDeDatos.txt` se conserva como fuente histórica, no se ejecuta.
+`database/01_schema.sql` describe la instalación inicial y contiene operaciones destructivas. Los scripts de instalación se conservan como referencia histórica. Para cargar el inventario en la base manual ya aprovisionada, sigue el procedimiento de copia selectiva con verificación del destino. [Aprovisionamiento del inventario manual](Aprovisionamiento_Inventario_Manual.md)
 
 ### 3.4 Configurar la conexión sin secretos en el repositorio
 
@@ -293,23 +262,13 @@ La carpeta de documentos debe ser accesible desde los equipos cliente por UNC. N
 | `database/backup.ps1` | Respaldo con `pg_dump` (previsto en el Paso 2.11). |
 | `database/restore.ps1` | Restauración controlada (prevista en el Paso 2.11). |
 
-### 5.2 Migraciones de EF Core
+### 5.2 Esquema vigente e historial de EF Core
 
-El proyecto `Rerum.Infrastructure` ya incluye la migración inicial `20261206013632_Inicial`, que reproduce `database/01_schema.sql`. La herramienta `dotnet-ef` está declarada como herramienta local en `.config/dotnet-tools.json` (10.0.15); restaurarla con `dotnet tool restore`.
+El esquema instalado en PostgreSQL es una restricción transversal para el resto del proyecto. Las funcionalidades deben adaptarse a sus tablas, columnas, tipos, claves, restricciones, relaciones y secuencias vigentes. Se conservan la migración inicial y el snapshot como referencia histórica. Queda prohibido generar o aplicar migraciones y actualizar el esquema original. Cualquier permiso nuevo debe ser mínimo, específico y estar en un script separado de privilegios.
 
-La fábrica de diseño usa `RERUM_CONNECTION` y tiene una configuración local de respaldo. Configura el acceso autorizado fuera del repositorio. En tiempo de ejecución la API registra la persistencia con `ConnectionStrings:Rerum` cuando la clave está configurada.
+La API registra la persistencia con `ConnectionStrings:Rerum` cuando la clave está configurada. Configura el acceso autorizado fuera del repositorio. La comprobación del esquema y del historial se limita a metadatos y consultas de solo lectura. Si difieren del repositorio, registra la desviación y detén la operación que dependa de ella.
 
-#### Comprobación de la línea base en solo lectura
-
-El paso 1.2.1 confirmó que SQL y la inicial definen los mismos 27 nombres de tabla. El snapshot registra EF Core 10.0.15 y las identidades Npgsql. El contexto carga los mapeos por ensamblado y desactiva los índices implícitos de FK. La equivalencia del esquema instalado y el historial actual quedan por comprobar.
-
-1. Genera el SQL inicial para revisión con la herramienta local ya disponible. Este comando genera texto.
-
-```powershell
-dotnet ef migrations script 0 20261206013632_Inicial --project src/Rerum.Infrastructure --startup-project src/Rerum.Infrastructure
-```
-
-2. Abre una conexión autorizada con un servicio libpq configurado fuera del repositorio. Sustituye el nombre del servicio por el que corresponda. Usa la sesión interactiva para comprobar que el destino sea `rerum` y que la transacción esté en solo lectura. En la consola interactiva, ejecuta el segundo `SELECT` solo cuando el primero confirme la existencia del historial.
+Con un servicio libpq de solo lectura configurado fuera del repositorio, comprueba el destino y la existencia del historial:
 
 ```powershell
 psql -X -v ON_ERROR_STOP=1 "service=rerum_metadatos dbname=rerum"
@@ -319,41 +278,14 @@ psql -X -v ON_ERROR_STOP=1 "service=rerum_metadatos dbname=rerum"
 BEGIN READ ONLY;
 SELECT current_database(), current_setting('transaction_read_only'),
        to_regclass('public."__EFMigrationsHistory"') AS historial;
-SELECT "MigrationId", "ProductVersion"
-FROM public."__EFMigrationsHistory"
-ORDER BY "MigrationId";
 ROLLBACK;
 ```
 
-3. Desde un directorio fuera del repositorio, exporta únicamente el DDL. Usa una referencia aislada ya provisionada con la inicial. Si no existe, compara manualmente la exportación de `rerum` con el SQL del primer paso hasta que se autorice preparar la referencia.
-
-```powershell
-pg_dump --schema-only --schema=public --no-owner --no-privileges --exclude-table='public."__EFMigrationsHistory"' --file=rerum-esquema.sql "service=rerum_metadatos dbname=rerum"
-pg_dump --schema-only --schema=public --no-owner --no-privileges --exclude-table='public."__EFMigrationsHistory"' --file=rerum-referencia.sql "service=rerum_referencia"
-git diff --no-index -- rerum-referencia.sql rerum-esquema.sql
-```
-
-Compara columnas, tipos, nulabilidad, valores por defecto, identidades, secuencias, PK, FK y acciones de borrado, restricciones e índices con sus predicados. Distingue diferencias de orden y cabeceras de cambios de estructura. Revisa por separado los propietarios y privilegios visibles con `\dp public.*` y la pertenencia a roles con `\du`, frente a `03_roles.sql`. Limita las consultas a metadatos y al historial de EF Core.
-
-#### Decisión posterior a la comprobación
-
-- Si el historial ya registra la inicial y el esquema coincide, úsala como punto de partida.
-- Si falta la inicial y el esquema es equivalente, ensaya en una copia el reconocimiento de la línea base. Si hay diferencias, prepara primero una reconciliación específica.
-- Reconciliar el historial o aplicar DDL requiere aprobación independiente. La inicial crea tablas y el script idempotente de EF decide qué ejecutar según el historial. Reserva `01_schema.sql` para bases desechables por sus operaciones `DROP`.
-- Crea una migración incremental por cambio coherente. Conserva las ya aplicadas, revisa el SQL y prueba en una base limpia y en una copia representativa. Separa la cuenta de mantenimiento del rol operativo y el aprovisionamiento de roles y semillas del historial del esquema.
+Los catálogos de PostgreSQL permiten inventariar columnas, restricciones, claves e identidades. Se pueden contrastar con `database/01_schema.sql` sin ejecutar ese archivo sobre una base existente. Para ACL, revisa `\dp` y las membresías del rol operativo. Las discrepancias del historial se documentan sin escribir metadatos.
 
 ### 5.3 Pruebas de integración con PostgreSQL
 
-Cada desarrollador dispone de su propia base local y su entorno de pruebas, con conexiones y configuración independientes. Verifica el destino antes de ejecutar el fixture o comandos de mantenimiento. Comunica en el PR cualquier cambio de esquema y su orden de aplicación. Coordina el snapshot y las migraciones antes de generar cambios desde ambos entornos.
-
-Las pruebas de `Rerum.IntegrationTests` crean una base temporal, aplican la migración y la eliminan al terminar. Requieren una base de mantenimiento accesible en la variable `RERUM_TEST_CONNECTION`; si la variable no existe, las pruebas de persistencia se omiten.
-
-```powershell
-$env:RERUM_TEST_CONNECTION = "Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres;Password=..."
-dotnet test Rerum.sln
-```
-
-Las pruebas cubren la forma del esquema, la idempotencia de la migración, repositorios, unidad de trabajo, auditoría con datos ocultos y consultas de préstamos atrasados.
+Cada desarrollador dispone de un entorno aislado independiente. Se exige autorización explícita de `RERUM_TEST_CONNECTION` y una base compatible ya aprovisionada. El fixture histórico crea una base temporal y aplica una migración. Con la restricción vigente, su ejecución queda pendiente hasta adaptarlo para usar el esquema ya aprovisionado sin ejecutar migraciones. Las pruebas que no usan PostgreSQL pueden ejecutarse por separado.
 
 ### 5.4 Codificación de la base
 
@@ -474,7 +406,6 @@ docs: actualizar guía de progreso
 |---|---|---|
 | `password authentication failed` | Contraseña o usuario incorrectos. | Revisar `ConnectionStrings__Rerum`; no usar las claves de demostración. |
 | `relation does not exist` | Script no ejecutado o base equivocada. | Ejecutar el esquema en la base correcta. |
-| `dotnet ef` no se reconoce | Falta la herramienta. | `dotnet tool install --global dotnet-ef`. |
 | Error al crear WPF | SDK o carga de trabajo incompleta. | Instalar .NET Desktop Runtime/SDK en Windows. |
 | Acentos dañados en consola | Codificación de la consola. | `chcp 65001` y revisar `client_encoding`. |
 | `psql` no está en PATH | PostgreSQL no agregó `bin`. | Agregar `C:\Program Files\PostgreSQL\17\bin` al PATH. |

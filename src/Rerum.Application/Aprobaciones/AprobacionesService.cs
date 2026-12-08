@@ -1,5 +1,6 @@
 using System.Globalization;
 using Rerum.Application.Abstractions;
+using Rerum.Application.Compras;
 using Rerum.Application.Operaciones;
 using Rerum.Domain.Comun;
 using Rerum.Domain.Entidades;
@@ -104,6 +105,12 @@ public sealed class AprobacionesService : IAprobacionesService
         await _unidadDeTrabajo.IniciarTransaccionAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            if (tipo == TipoSolicitudAprobacion.Compra)
+            {
+                await _unidadDeTrabajo.BloquearGestionUsuariosAsync(cancellationToken).ConfigureAwait(false);
+                aprobador = await OperadorCompras.ValidarAsync(_unidadDeTrabajo, _contextoUsuario, cancellationToken).ConfigureAwait(false);
+            }
+
             await _unidadDeTrabajo.BloquearOperacionAsync(clave, idSolicitud, cancellationToken)
                 .ConfigureAwait(false);
 
@@ -147,6 +154,11 @@ public sealed class AprobacionesService : IAprobacionesService
         DateTimeOffset fecha,
         CancellationToken cancellationToken)
     {
+        if (aprobar)
+        {
+            await EfectosInventario.BloquearActivosAsync(_unidadDeTrabajo, cancellationToken).ConfigureAwait(false);
+        }
+
         Compra entidad = await _unidadDeTrabajo.Compras
             .ObtenerConDetallesAsync(id, cancellationToken)
             .ConfigureAwait(false)
@@ -155,6 +167,7 @@ public sealed class AprobacionesService : IAprobacionesService
         if (aprobar)
         {
             entidad.Aprobar(idAprobador, fecha);
+            await ComprasService.AplicarCompraPendienteAsync(_unidadDeTrabajo, entidad, cancellationToken).ConfigureAwait(false);
         }
         else
         {

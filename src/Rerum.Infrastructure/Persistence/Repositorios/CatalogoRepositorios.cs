@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Rerum.Application.Abstractions;
+using Rerum.Application.Compras;
 using Rerum.Application.Productos;
 using Rerum.Domain.Entidades;
 using Rerum.Domain.Enums;
@@ -74,6 +75,51 @@ public sealed class ProductoRepositorio : Repositorio<Producto, string>, IProduc
 
         return (elementos, total);
     }
+
+    public async Task AplicarSaldoTallaAsync(string codigo, int idTalla, int cantidad, CancellationToken ct)
+    {
+        var vigente = await Contexto.TallasProducto.FindAsync([idTalla, codigo], ct).ConfigureAwait(false);
+        if (vigente is null)
+        {
+            await Contexto.TallasProducto.AddAsync(new()
+            {
+                IdTalla = idTalla,
+                CodigoBarras = codigo,
+                CantidadTalla = cantidad
+            }, ct).ConfigureAwait(false);
+        }
+        else
+        {
+            vigente.CantidadTalla = cantidad;
+        }
+    }
+
+    public async Task RegistrarDatosAdquisicionAsync(Producto producto, DateOnly fecha, string? codigoAlternativo,
+        int? medida, IReadOnlyList<CantidadPorTalla> tallas, CancellationToken ct)
+    {
+        await Contexto.FechasProducto.AddAsync(new() { Producto = producto, Adquisicion = fecha }, ct).ConfigureAwait(false);
+        if (codigoAlternativo is not null)
+        {
+            await Contexto.CodigosProveedorProducto.AddAsync(new()
+            { Producto = producto, CodigoProveedor = codigoAlternativo }, ct).ConfigureAwait(false);
+        }
+
+        if (medida is int idMedida)
+        {
+            await Contexto.MedidasProducto.AddAsync(new()
+            { Producto = producto, IdMedida = idMedida }, ct).ConfigureAwait(false);
+        }
+
+        foreach (var talla in tallas)
+        {
+            await Contexto.TallasProducto.AddAsync(new()
+            { Producto = producto, IdTalla = talla.IdTalla, CantidadTalla = talla.Cantidad }, ct).ConfigureAwait(false);
+        }
+    }
+
+    public Task<bool> CodigoEsAmbiguoAsync(string codigo, CancellationToken ct)
+        => Contexto.CodigosProveedorProducto.AnyAsync(item => item.CodigoProveedor == codigo && item.CodigoBarras != codigo
+            && Contexto.Productos.Any(producto => producto.CodigoBarras == codigo), ct);
 
     public async Task<DetalleProducto?> ObtenerDetalleAsync(string codigo, CancellationToken ct)
     {
@@ -177,6 +223,9 @@ public sealed class ProveedorRepositorio : Repositorio<Proveedor, int>, IProveed
         : base(contexto)
     {
     }
+
+    protected override IQueryable<Proveedor> ConsultaPaginada
+        => Consultar().AsNoTracking().Include(item => item.AreaProveedor);
 
     public async Task<bool> ExisteCodigoAsync(
         string codigo,

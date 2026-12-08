@@ -14,6 +14,11 @@ public static class ProteccionAuditoria
         "fechaHoraSolicitud", "fechaHoraAutorizacion"
     };
 
+    private static readonly HashSet<string> CamposNumericosTalla = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "idDetalle", "idTalla", "cantidadTalla", "cantidadAdquirida"
+    };
+
     private static readonly HashSet<string> CamposFecha = new(StringComparer.OrdinalIgnoreCase)
     {
         "bloqueadoHasta", "ultimoAcceso", "fechaHora", "fechaHoraSolicitud", "fechaHoraAutorizacion"
@@ -37,7 +42,9 @@ public static class ProteccionAuditoria
             var datos = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
             foreach (var campo in documento.RootElement.EnumerateObject())
             {
-                if (Campos.Contains(campo.Name) && EsValorPermitido(campo))
+                if ((Campos.Contains(campo.Name) && EsValorPermitido(campo))
+                    || (CamposNumericosTalla.Contains(campo.Name)
+                        && campo.Value.ValueKind == JsonValueKind.Number && campo.Value.TryGetInt32(out int valor) && valor >= 0))
                 {
                     datos[campo.Name] = campo.Value;
                 }

@@ -592,3 +592,33 @@ A.3 está integrado en `origin/develop` mediante el PR #8. Las 256 pruebas corre
 ### Cierre de A.4
 
 A.4.1 y A.4.2 tienen aceptación manual del desarrollador. El bloque se publica en eature/catalogos-productos para revisión hacia develop. Se mantienen los pendientes de validación indicados y la deuda técnica registrada.
+
+### A.5 — Proveedores y compras
+
+- Implementación local en `feature/proveedores-compras` sobre `e3b763e`, con A.4 integrado. Proveedores dispone de áreas comerciales, alta, edición, filtros y acceso al historial. Compras registra múltiples líneas, conserva costos y fechas y reutiliza los selectores del shell.
+- Decisiones confirmadas por Persona A. Una compra con altas requiere confirmación y se aprueba y aplica en la misma transacción. El administrador indica el sufijo. La compra de consumibles existentes conserva el registro pendiente y la aprobación posterior. Se reutilizan `INVENTARIO_ACTIVOS`, el bloqueo de solicitud y A.3.
+- Codex verificó la compilación con 0 advertencias y 0 errores, formato y comprobaciones de Git. Pasaron 262 pruebas unitarias, 49 WPF y 55 de la selección de integración sin PostgreSQL, sin fallos ni omisiones en esas selecciones. La suite PostgreSQL queda pendiente por ausencia de `RERUM_TEST_CONNECTION` y falta la aceptación manual del desarrollador.
+- Quedan pendientes las reglas de anulación, los adjuntos de compras y una posible asociación directa de proveedor con códigos comerciales. El formulario permite una asignación de talla por alta. A.6 sigue pendiente. [Documentación técnica y aceptación](Proveedores_Y_Compras.md)
+
+### A.5 — Correcciones de compras, tallas y unidades de medida
+
+- El desarrollador confirmó el funcionamiento de proveedores y compras de la entrega anterior. Las correcciones incorporan la tarjeta del proveedor, edición y cancelación de líneas y mensajes por campo.
+- Los consumibles nuevos se controlan por una medida o por múltiples tallas excluyentes. El total por talla coincide con la existencia general. La asignación automática de códigos en la transacción sustituye al sufijo manual. La reposición por medida conserva la modalidad y solo modifica stock al aprobar.
+- La reposición por talla queda bloqueada hasta autorizar un detalle histórico normalizado. El alta por talla guarda las existencias iniciales y el detalle de compra conserva el total. El inventario histórico queda intacto.
+- Codex verificó compilación sin advertencias ni errores, formato y comprobaciones Git. Pasaron 269 pruebas unitarias, 49 WPF y 55 de integración seleccionadas, 373 en total sin fallos ni omisiones. No se ejecutó PostgreSQL por falta de RERUM_TEST_CONNECTION autorizada. La aceptación manual de estas correcciones y A.6 siguen pendientes. [Propuestas, permisos y verificación manual](Proveedores_Y_Compras.md)
+
+### A.5 — Compatibilidad obligatoria con PostgreSQL
+
+- Persona A fijó como regla transversal conservar el esquema PostgreSQL y las migraciones existentes. La propuesta de una tabla de desglose queda descartada. Las guías de desarrollo y el plan registran la restricción.
+- Las compras de altas confirmadas se aplican al registrar. Las compras de consumibles existentes por medida quedan pendientes. La API y WPF separan los dos flujos y mantienen bloqueada la reposición por talla. El alta por talla emite evidencia numérica de auditoría por talla en la misma transacción.
+- Se revisaron préstamos, bajas, importación y contratos de productos. La conciliación de una baja lógica con saldos por talla y las validaciones de códigos importados quedan documentadas para la depuración conjunta. `sal_d_prod` tampoco conserva tallas para un movimiento pendiente. A.6 sigue sin iniciar.
+- Codex verificó compilación con 0 advertencias y 0 errores y 375 pruebas aprobadas en las selecciones ejecutadas: 271 unitarias, 49 WPF y 55 integraciones sin PostgreSQL. PostgreSQL queda pendiente de conexión autorizada y adaptación del fixture para usar el esquema ya aprovisionado. [Flujos, auditoría y validación manual](Proveedores_Y_Compras.md)
+
+#### A.5 — Reposición de consumibles por talla
+
+- El desarrollador confirmó en la aceptación anterior el registro de proveedores, el registro y aprobación de compras, los códigos internos automáticos, el alta de consumibles con múltiples tallas, el alta y reposición por medida y el registro general de auditoría. Guantes industriales quedó con un código y S 10, M 20, L 15 y XL 5, para un total de 50.
+- La reposición por talla registra una compra pendiente con el total por detalle. La distribución se define durante la aprobación y se aplica junto con las líneas por medida, los saldos, el cambio de estado y la auditoría en una sola transacción.
+- Codex compiló con 0 advertencias y 0 errores y ejecutó 377 pruebas seleccionadas con 0 fallos y 0 omisiones. Pasaron 273 unitarias, 49 WPF y 55 de integración sin PostgreSQL.
+- El desarrollador confirmó la aceptación funcional de A.5, incluidas las nueve comprobaciones finales de reposición por talla. Verificó la creación y edición de proveedores, el registro de compras, la generación de códigos internos, el alta con múltiples tallas, la exclusividad entre talla y medida, la edición de detalles antes del registro y la reposición por medida.
+- En la reposición por talla confirmó que el stock se mantuvo mientras la compra estuvo pendiente, la aprobación aplicó el incremento una sola vez, el rechazo dejó las existencias intactas y las operaciones quedaron auditadas. Guantes industriales terminó con 80 unidades (S 10, M 25, L 25 y XL 20). El esquema y las migraciones permanecen intactos.
+- A.5 queda validado localmente y pendiente de integración en develop. Siguen pendientes las pruebas automatizadas PostgreSQL en un entorno autorizado compatible, la aplicación del permiso granular en instalaciones existentes, las mejoras de presentación y las limitaciones documentadas. A.6 sigue pendiente de autorización.
