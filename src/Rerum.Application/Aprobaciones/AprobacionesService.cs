@@ -269,7 +269,7 @@ public sealed class AprobacionesService : IAprobacionesService
                 Producto producto = await _unidadDeTrabajo.Productos.ObtenerPorIdAsync(codigo, cancellationToken)
                         .ConfigureAwait(false)
                     ?? throw new ReglaNegocioException($"El producto {codigo} ya no existe.");
-                await EfectosInventario.AplicarBajaLogicaAsync(_unidadDeTrabajo, producto, cancellationToken)
+                await EfectosInventario.AplicarBajaLogicaAsync(_unidadDeTrabajo, producto, idAprobador, fecha, cancellationToken)
                     .ConfigureAwait(false);
             }
         }
@@ -288,7 +288,8 @@ public sealed class AprobacionesService : IAprobacionesService
             Id = compra.Id,
             Solicitante = await ObtenerNombreAsync(compra.IdAdmin, cancellationToken).ConfigureAwait(false),
             FechaHoraSolicitud = compra.FechaHoraSolicitud,
-            Resumen = $"{compra.Detalles.Count} detalles; monto ${compra.Monto.ToString("0.00", CultureInfo.InvariantCulture)}"
+            Resumen = $"{(await _unidadDeTrabajo.Proveedores.ObtenerPorIdAsync(compra.IdProveedor, cancellationToken).ConfigureAwait(false))?.Nombre ?? "Proveedor sin nombre"}"
+                + $"; {compra.Detalles.Count} detalles; monto ${compra.Monto.ToString("0.00", CultureInfo.InvariantCulture)}"
         };
 
     private async Task<AprobacionPendiente> MapearMovimientoAsync(
@@ -300,7 +301,9 @@ public sealed class AprobacionesService : IAprobacionesService
             Id = movimiento.Id,
             Solicitante = await ObtenerNombreAsync(movimiento.IdAdmin, cancellationToken).ConfigureAwait(false),
             FechaHoraSolicitud = movimiento.FechaHoraSolicitud,
-            Resumen = $"{movimiento.Tipo.ACodigo()}; cantidad {movimiento.Cantidad.ToString(CultureInfo.InvariantCulture)}"
+            Resumen = $"{movimiento.Tipo.ACodigo()}; "
+                + $"{(await _unidadDeTrabajo.Trabajadores.ObtenerPorIdAsync(movimiento.IdTrabajador, cancellationToken).ConfigureAwait(false))?.Nombres ?? "Trabajador sin nombre"}"
+                + $"; cantidad {movimiento.Cantidad.ToString(CultureInfo.InvariantCulture)}"
         };
 
     private async Task<AprobacionPendiente> MapearPrestamoAsync(
@@ -312,7 +315,8 @@ public sealed class AprobacionesService : IAprobacionesService
             Id = prestamo.Id,
             Solicitante = await ObtenerNombreAsync(prestamo.IdAdmin, cancellationToken).ConfigureAwait(false),
             FechaHoraSolicitud = prestamo.FechaHoraSolicitud,
-            Resumen = $"Activos: {prestamo.Detalles.Count}; límite {prestamo.FechaHoraLimite:O}"
+            Resumen = $"{(await _unidadDeTrabajo.Trabajadores.ObtenerPorIdAsync(prestamo.IdTrabajador, cancellationToken).ConfigureAwait(false))?.Nombres ?? "Trabajador sin nombre"}"
+                + $"; activos: {prestamo.Detalles.Count}"
         };
 
     private async Task<AprobacionPendiente> MapearBajaAsync(

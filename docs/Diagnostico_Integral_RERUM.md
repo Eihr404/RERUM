@@ -85,3 +85,15 @@ Inicio tiene base visual y textos vacíos estáticos. Alertas, Reportes y Aproba
 ## F.1 — Persistencia y validación PostgreSQL
 
 El diagnóstico inicial conserva sus cifras históricas. El desarrollador aceptó F.1 después de ejecutar la suite con PostgreSQL 17 aislado en `localhost:5433` y cuentas separadas. La compilación fue satisfactoria y se registraron 464 pruebas, 461 aprobadas, 0 fallidas y 3 omitidas. La ejecución duró 77,5 segundos de pruebas y 79 segundos en total. La aceptación verifica el esquema de la base temporal, los permisos operativos de los escenarios ejecutados y las regresiones de concurrencia y rollback cubiertas. Las omisiones corresponden a dos restauraciones temporales y al Excel institucional. Permanecen las brechas de cobertura y decisiones registradas en el procedimiento. [Infraestructura de pruebas PostgreSQL](Infraestructura_Pruebas_PostgreSQL.md).
+
+## F.2 — Cambios sobre el diagnóstico inicial
+
+Las rutas WPF de Bajas, Importación y Aprobaciones cuentan con pantallas conectadas. Los historiales resueltos se consultan mediante los módulos específicos. Se conserva la autorización actual de la API. La baja lógica definitiva por talla y la detección de códigos reservados durante la importación tienen regresiones nuevas y siguen pendientes de aceptación en PostgreSQL en este bloque. [Guía de aceptación de F.2](Aceptacion_F2_Modulos_Operativos.md).
+
+La revisión de aceptación encontró un 42501 no atribuible aún a una acción concreta de Usuarios; los logs manuales disponibles no contienen tabla ni columna. Las áreas de trabajadores y categorías del inventario son entidades relacionales separadas. Los productos con detalle de compra no pueden borrarse físicamente sin eliminar el historial. La lectura Excel se conserva en una instantánea local y Movimientos rechaza reposiciones nuevas en favor de Compras; ambos cambios esperan regresión PostgreSQL y recorrido manual.
+
+### Actualización F.2 (2026-12-08)
+
+La cuenta presidencial conserva uno de los dos roles existentes. La API transfiere a otro administrador activo tras reautenticar y revoca las sesiones presidenciales anteriores, con auditoría transaccional. La designación inicial/recuperación queda como procedimiento manual fuera de la API. El login operativo necesita UPDATE de `administracion.es_presidente`, no UPDATE general en esa tabla; se reflejó en el script de aprovisionamiento y en los perfiles de pruebas/manual sin ejecutarlos.
+
+La correlación `0HNQL96RMOIKV:00000004` termina en HTTP 409 y no registra producto ni cuerpo de solicitud. El dato proporcionado de `CAD-ADM-9001` (75 general, 50 por tallas) confirma una discrepancia existente en el entorno manual, pero no atribuye de forma concluyente esa correlación. La API ahora devuelve el código, nombre, ambos saldos y diferencia al rechazar el movimiento. Las consultas diagnósticas son de solo lectura; no se corrigen saldos automáticamente. La batería sin PostgreSQL pasó 315 unitarias, 60 WPF y 80 HTTP/HTTPS. Las pruebas nuevas con PostgreSQL 5433 permanecen sin ejecutar porque el proceso no recibió credenciales; no se inició base temporal.

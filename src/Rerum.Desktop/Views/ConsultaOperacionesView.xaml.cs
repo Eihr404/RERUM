@@ -2,9 +2,6 @@ using System.Globalization;
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
-using Rerum.Contracts.Bajas;
-using Rerum.Contracts.Importaciones;
-using Rerum.Contracts.Prestamos;
 using Rerum.Contracts.Respaldos;
 using Rerum.Desktop.Services;
 using Rerum.Desktop.Services.Conexion;
@@ -48,9 +45,6 @@ public sealed partial class ConsultaOperacionesView : UserControl, IDisposable
         {
             var filas = await (consulta.Ruta switch
             {
-                "/prestamos" => CargarAsync<PrestamoDto>(p => Fila(p.Id, p.FechaHoraSalida, p.Trabajador, p.EstadoPrestamo)),
-                "/bajas" => CargarAsync<BajaDto>(b => Fila(b.Id, b.FechaBaja, b.NombreProductoSnapshot, b.EstadoAprobacion)),
-                "/importacion/historial" => CargarAsync<ImportacionDto>(i => Fila(i.Id, i.FechaHora, i.NombreArchivo, i.Estado)),
                 "/respaldos" => CargarAsync<RespaldoDto>(r => Fila(r.Id, r.FechaHora, r.NombreArchivo,
                     r.Verificado ? "Catálogo comprobado" : "Sin comprobación")),
                 _ => Task.FromResult(Array.Empty<FilaConsulta>())

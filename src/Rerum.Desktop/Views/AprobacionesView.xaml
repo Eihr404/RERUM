@@ -1,0 +1,54 @@
+<UserControl x:Class="Rerum.Desktop.Views.AprobacionesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Loaded="AlCargar" Unloaded="AlDescargar">
+    <StackPanel>
+        <HeaderedContentControl Header="Aprobaciones" Style="{StaticResource EncabezadoPagina}" />
+        <TextBlock Text="Consulte las solicitudes pendientes y abra su detalle para resolverlas."
+                   Style="{StaticResource TextoAuxiliar}" TextWrapping="Wrap" />
+        <WrapPanel Margin="0,10,0,0">
+            <StackPanel Margin="0,0,8,0">
+                <Label Content="Buscar" Target="{Binding ElementName=Texto}" />
+                <TextBox x:Name="Texto" Width="185" TextChanged="CambiarFiltro" />
+            </StackPanel>
+            <StackPanel Margin="0,0,8,0">
+                <Label Content="Solicitante" Target="{Binding ElementName=Solicitante}" />
+                <TextBox x:Name="Solicitante" Width="155" TextChanged="CambiarFiltro" />
+            </StackPanel>
+            <StackPanel Margin="0,0,8,0">
+                <Label Content="Tipo" Target="{Binding ElementName=Tipo}" />
+                <ComboBox x:Name="Tipo" Width="140" SelectedIndex="0" SelectionChanged="CambiarFiltro">
+                    <ComboBoxItem Content="Todos" />
+                    <ComboBoxItem Content="Compra" />
+                    <ComboBoxItem Content="Movimiento" />
+                    <ComboBoxItem Content="Reposición" />
+                    <ComboBoxItem Content="Préstamo" />
+                    <ComboBoxItem Content="Baja" />
+                </ComboBox>
+            </StackPanel>
+            <StackPanel Margin="0,0,8,0">
+                <Label Content="Desde" Target="{Binding ElementName=Desde}" />
+                <DatePicker x:Name="Desde" SelectedDateChanged="CambiarFiltro" />
+            </StackPanel>
+            <StackPanel>
+                <Label Content="Hasta" Target="{Binding ElementName=Hasta}" />
+                <DatePicker x:Name="Hasta" SelectedDateChanged="CambiarFiltro" />
+            </StackPanel>
+        </WrapPanel>
+        <WrapPanel Margin="0,10,0,6">
+            <Button Content="_Actualizar" Click="Actualizar" Style="{StaticResource BotonSecundario}" />
+            <Button Content="Abrir _detalle" Click="Detalle" Style="{StaticResource BotonPrimario}" Margin="8,0,0,0" />
+        </WrapPanel>
+        <TextBlock x:Name="Estado" AutomationProperties.LiveSetting="Polite" Style="{StaticResource TextoAuxiliar}" TextWrapping="Wrap" />
+        <DataGrid x:Name="Tabla" IsReadOnly="True" AutoGenerateColumns="False" MaxHeight="500"
+                  MouseDoubleClick="Detalle" AutomationProperties.Name="Solicitudes pendientes">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Solicitud" Binding="{Binding Registro.Id}" />
+                <DataGridTextColumn Header="Tipo" Binding="{Binding Tipo}" />
+                <DataGridTextColumn Header="Fecha local" Binding="{Binding Fecha}" />
+                <DataGridTextColumn Header="Solicitante" Binding="{Binding Registro.Solicitante}" />
+                <DataGridTextColumn Header="Resumen" Binding="{Binding Resumen}" Width="*" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </StackPanel>
+</UserControl>

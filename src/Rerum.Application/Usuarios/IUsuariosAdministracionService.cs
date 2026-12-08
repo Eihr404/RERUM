@@ -23,4 +23,13 @@ public interface IUsuariosAdministracionService
         int idUsuario,
         string passwordTemporal,
         CancellationToken cancellationToken = default);
+
+    Task<UsuarioAdministrado> CambiarRolAsync(
+        int idUsuario,
+        CambioRolUsuario solicitud,
+        CancellationToken cancellationToken = default);
+
+    Task<UsuarioAdministrado> TransferirPresidenciaAsync(
+        TransferenciaPresidencia solicitud,
+        CancellationToken cancellationToken = default);
 }

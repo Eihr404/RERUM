@@ -1,4 +1,5 @@
 using Rerum.Application.Bajas;
+using Rerum.Application.Compras;
 using Rerum.Application.Configuration;
 using Rerum.Application.Operaciones;
 using Rerum.Domain.Comun;
@@ -40,6 +41,25 @@ public sealed class BajasServiceTests
     }
 
     [Fact]
+    public async Task BajaDefinitivaDeConsumibleRetiraSaldosPorTallaYAuditaElDesglose()
+    {
+        Escenario escenario = new();
+        Producto producto = Assert.Single(escenario.Unidad.Productos.Elementos);
+        producto.Tipo = TipoProducto.Consumible;
+        producto.CantidadActual = 5;
+        escenario.Unidad.Productos.TallasProducto[producto.CodigoBarras] = [new CantidadPorTalla(1, 2), new(2, 3)];
+
+        await escenario.Servicio().CrearAsync(new SolicitudBaja(producto.CodigoBarras, "LOGICA", "Daño", "Lote irrecuperable"));
+
+        Assert.Equal(EstadoProducto.Baja, producto.Estado);
+        Assert.Equal(0, producto.CantidadActual);
+        Assert.Empty(escenario.Unidad.Productos.TallasProducto[producto.CodigoBarras]);
+        Assert.Collection(escenario.Unidad.Auditoria.Elementos,
+            fila => Assert.Contains("\"cantidadTalla\":2", fila.DatosAntes, StringComparison.Ordinal),
+            fila => Assert.Contains("\"cantidadTalla\":3", fila.DatosAntes, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task BajaFisicaDentroDeLasHorasEliminaElProductoYGuardaSnapshot()
     {
         Escenario escenario = new();
@@ -61,8 +81,10 @@ public sealed class BajasServiceTests
         Escenario escenario = new();
         escenario.Unidad.Productos.Elementos[0].FechaRegistro = Ahora.AddHours(-49);
 
-        await Assert.ThrowsAsync<ConflictoOperacionException>(() => escenario.Servicio().CrearAsync(
+        var conflicto = await Assert.ThrowsAsync<ConflictoOperacionException>(() => escenario.Servicio().CrearAsync(
             new SolicitudBaja("SL1-ADM-0001", "FISICA", "Duplicado", "Se ingresó dos veces")));
+        Assert.Equal("baja_fisica_no_permitida", conflicto.Codigo);
+        Assert.Contains("48 horas", conflicto.Message, StringComparison.Ordinal);
         Assert.Single(escenario.Unidad.Productos.Elementos);
         Assert.Equal(1, escenario.Unidad.Reversiones);
     }
@@ -74,8 +96,9 @@ public sealed class BajasServiceTests
         escenario.Unidad.Productos.Elementos[0].FechaRegistro = Ahora.AddHours(-1);
         escenario.Unidad.Productos.ConRelaciones.Add("SL1-ADM-0001");
 
-        await Assert.ThrowsAsync<ConflictoOperacionException>(() => escenario.Servicio().CrearAsync(
+        var conflicto = await Assert.ThrowsAsync<ConflictoOperacionException>(() => escenario.Servicio().CrearAsync(
             new SolicitudBaja("SL1-ADM-0001", "FISICA", "Duplicado", "Se ingresó dos veces")));
+        Assert.Contains("compra asociada", conflicto.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Single(escenario.Unidad.Productos.Elementos);
     }
 

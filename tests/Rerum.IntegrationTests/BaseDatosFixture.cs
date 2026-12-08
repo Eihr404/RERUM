@@ -151,6 +151,7 @@ public sealed class BaseDatosFixture : IAsyncLifetime
         var conexion = new NpgsqlConnectionStringBuilder(cadena);
         if (conexion.Database != "rerum_test_control"
             || conexion.Host is not ("localhost" or "127.0.0.1" or "::1")
+            || conexion.Port != 5433
             || string.IsNullOrWhiteSpace(conexion.Username)
             || !string.IsNullOrWhiteSpace(conexion.Options))
         {
@@ -167,6 +168,10 @@ public sealed class BaseDatosFixture : IAsyncLifetime
 #pragma warning disable CA2100 // Archivos SQL versionados o identificadores generados por el fixture.
         await using var comando = new NpgsqlCommand(sql, conexion);
 #pragma warning restore CA2100
+        // La eliminación segura de una base temporal puede esperar a que terminen
+        // conexiones concurrentes de la suite; el timeout predeterminado de 30 s
+        // convertía esa limpieza en un fallo de clase aunque no fallara ninguna prueba.
+        comando.CommandTimeout = 120;
         await comando.ExecuteNonQueryAsync().ConfigureAwait(false);
     }
 }
@@ -188,12 +193,26 @@ public sealed class DestinoPruebasPostgresTests
     [InlineData("rerum")]
     [InlineData("rerum_pruebas_manual")]
     [InlineData("postgres")]
+    [InlineData("rerum_test_control")]
     public void RechazaBasesQueNoSonDeControl(string baseDatos)
     {
         var cadena = new NpgsqlConnectionStringBuilder
         {
             Host = "127.0.0.1",
             Database = baseDatos,
+            Username = "sintetico"
+        };
+        Assert.Throws<InvalidOperationException>(() => BaseDatosFixture.ValidarConexion(cadena.ConnectionString));
+    }
+
+    [Fact]
+    public void RechazaInstanciasQueNoUsanElPuertoAislado5433()
+    {
+        var cadena = new NpgsqlConnectionStringBuilder
+        {
+            Host = "127.0.0.1",
+            Port = 5432,
+            Database = "rerum_test_control",
             Username = "sintetico"
         };
         Assert.Throws<InvalidOperationException>(() => BaseDatosFixture.ValidarConexion(cadena.ConnectionString));

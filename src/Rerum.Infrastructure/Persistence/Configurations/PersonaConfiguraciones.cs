@@ -48,8 +48,9 @@ public sealed class TrabajadorConfiguracion : IEntityTypeConfiguration<Trabajado
             .HasConstraintName("trabajadores_id_area_trab_fkey")
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasAlternateKey(trabajador => trabajador.Identificacion)
-            .HasName("uq_trabajadores_identificacion");
+        builder.HasIndex(trabajador => trabajador.Identificacion)
+            .IsUnique()
+            .HasDatabaseName("uq_trabajadores_identificacion");
 
         builder.HasIndex(trabajador => trabajador.IdAreaTrabajo)
             .HasDatabaseName("ix_trabajadores_area");

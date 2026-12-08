@@ -113,11 +113,18 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     public PrestamosModulo? ContenidoDevoluciones => Modulos is { Sesion.EstaAutenticado: true } contexto
         && Ruta?.Titulo == "Devoluciones" ? new(contexto, "Devoluciones") : null;
     public bool EnConsulta => Modulos?.Sesion.EstaAutenticado == true && RutaConsulta is not null;
+    public bool EnImportacion => Ruta?.Titulo == "Importación" && Modulos is
+    { Sesion.EstaAutenticado: true, Sesion.UsuarioActual.Rol: "r_admin", Sesion.UsuarioActual.SoloLectura: false };
+    public ContextoModulo? ContenidoImportacion => EnImportacion ? Modulos : null;
+    public bool EnBajas => Ruta?.Titulo == "Bajas" && Modulos is
+    { Sesion.EstaAutenticado: true, Sesion.UsuarioActual.Rol: "r_admin" };
+    public ContextoModulo? ContenidoBajas => EnBajas ? Modulos : null;
+    public bool EnAprobaciones => Ruta?.Titulo == "Aprobaciones" && Modulos is
+    { Sesion.EstaAutenticado: true, Sesion.UsuarioActual.Rol: "r_admin", Sesion.UsuarioActual.SoloLectura: false };
+    public ContextoModulo? ContenidoAprobaciones => EnAprobaciones ? Modulos : null;
 
     private string? RutaConsulta => Ruta?.Titulo switch
     {
-        "Bajas" when Sesion?.EsAdministrador == true => "/bajas",
-        "Importación" when Sesion?.EsAdministrador == true => "/importacion/historial",
         "Respaldos" when Sesion?.EsAdministrador == true => "/respaldos",
         _ => null
     };
@@ -201,6 +208,12 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
         Notificar(nameof(ContenidoUsuarios));
         Notificar(nameof(ContenidoConsulta));
         Notificar(nameof(EnConsulta));
+        Notificar(nameof(EnImportacion));
+        Notificar(nameof(ContenidoImportacion));
+        Notificar(nameof(EnBajas));
+        Notificar(nameof(ContenidoBajas));
+        Notificar(nameof(EnAprobaciones));
+        Notificar(nameof(ContenidoAprobaciones));
         Notificar(nameof(ContenidoPrestamos));
         Notificar(nameof(ContenidoDevoluciones));
         Notificar(nameof(EnRutaPrestamos));

@@ -31,4 +31,10 @@ public interface IClienteUsuariosApi
         int idUsuario,
         RestablecerPasswordUsuarioRequest solicitud,
         CancellationToken cancellationToken = default);
+
+    Task<UsuarioDto> TransferirPresidenciaAsync(Uri urlServidor, string token,
+        TransferirPresidenciaRequest solicitud, CancellationToken cancellationToken = default);
+
+    Task<UsuarioDto> CambiarRolAsync(Uri urlServidor, string token, int idUsuario,
+        CambiarRolUsuarioRequest solicitud, CancellationToken cancellationToken = default);
 }

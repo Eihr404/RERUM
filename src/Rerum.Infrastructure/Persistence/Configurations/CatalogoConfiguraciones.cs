@@ -48,8 +48,9 @@ public sealed class AreaTrabajoConfiguracion : IEntityTypeConfiguration<AreaTrab
             .HasMaxLength(50)
             .IsRequired();
 
-        builder.HasAlternateKey(area => area.Nombre)
-            .HasName("uq_area_trabajo_nombre");
+        builder.HasIndex(area => area.Nombre)
+            .IsUnique()
+            .HasDatabaseName("uq_area_trabajo_nombre");
     }
 }
 

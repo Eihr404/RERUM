@@ -52,7 +52,7 @@ public interface IProductoRepositorio : IRepositorio<Producto, string>
 
     Task<bool> ExisteAsync(string codigoBarras, CancellationToken cancellationToken = default);
 
-    Task<bool> TieneRelacionesAsync(string codigoBarras, CancellationToken cancellationToken = default);
+    Task<string?> ObtenerMotivoRelacionBajaFisicaAsync(string codigoBarras, CancellationToken cancellationToken = default);
 
     void ActualizarEstado(Producto producto) => Actualizar(producto);
 
@@ -63,6 +63,8 @@ public interface IProductoRepositorio : IRepositorio<Producto, string>
         int? medida, IReadOnlyList<CantidadPorTalla> tallas, CancellationToken ct) => throw new NotSupportedException();
 
     Task<bool> CodigoEsAmbiguoAsync(string codigo, CancellationToken ct) => Task.FromResult(false);
+
+    Task<IReadOnlyList<string>> ListarCodigosAlternosAsync(CancellationToken ct);
 
     Task<DetalleProducto?> ObtenerDetalleAsync(string codigo, CancellationToken ct)
         => throw new NotSupportedException();

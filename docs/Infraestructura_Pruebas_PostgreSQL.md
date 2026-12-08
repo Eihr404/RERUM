@@ -17,7 +17,7 @@ Las columnas exactas están en [PrivilegiosPruebas.sql](../scripts/pruebas-postg
 | Responsabilidad | Privilegios de la cuenta operativa |
 |---|---|
 | Conexión y lectura | CONNECT de la base temporal, USAGE de `public` y SELECT en las tablas que usa la API, incluidos seguridad, reportes y catálogos. |
-| Usuarios y sesiones | INSERT por columnas en cuentas y sesiones, UPDATE de datos editables y del ciclo de autenticación. Prohibido DELETE de cuentas y UPDATE de identidad presidencial. |
+| Usuarios y sesiones | INSERT por columnas en cuentas y sesiones, UPDATE de datos editables y del ciclo de autenticación. DELETE de cuentas prohibido. `UPDATE(es_presidente)` se limita a la transferencia validada por la API y su transacción; el permiso por columna no sustituye la autorización presidencial de aplicación. |
 | Catálogos, trabajadores y proveedores | Altas y cambios por columnas. DELETE solo de áreas de trabajo cuando el flujo y la integridad referencial lo permiten. |
 | Inventario | Altas y actualización de atributos editables, existencias y estado. DELETE solo en producto para baja física y relaciones de talla para agotamiento. |
 | Compras, movimientos, préstamos y bajas | Altas de cabeceras y detalles por columnas. Actualización parcial de aprobación, devolución o referencia de baja según corresponda. |
@@ -29,7 +29,7 @@ El mantenedor posee sus bases temporales y puede sembrar datos fuera de los fluj
 
 ## Ejecución autorizada
 
-El administrador del entorno debe proporcionar una instancia PostgreSQL local **aislada**, una base de control vacía `rerum_test_control` y los dos logins previos. Ambos deben poder conectarse al servidor. El fixture rechaza una cadena dirigida a cualquier otra base de control. Ajuste el puerto a la instancia aislada autorizada.
+El administrador del entorno debe proporcionar la instancia PostgreSQL local **aislada** en `127.0.0.1:5433`, una base de control vacía `rerum_test_control` y los logins `rerum_test_mantenedor` y `rerum_test_operador`. Ambos deben poder conectarse al servidor. El fixture rechaza una cadena dirigida a otra base de control, host o puerto.
 
 ```powershell
 $puertoRerumF1 = 5433
@@ -56,6 +56,8 @@ finally {
     Remove-Item Env:RERUM_TEST_AUTORIZAR_TEMPORALES,Env:RERUM_TEST_CONNECTION,Env:RERUM_TEST_OPERATIVA -ErrorAction SilentlyContinue
 }
 ```
+
+Para ejecutar el procedimiento reutilizable, desde la raíz del repositorio use `powershell -ExecutionPolicy Bypass -File scripts/validacion/Validar-Rerum.ps1 -Modo Completa`. El script solicita una vez las dos cuentas con `Get-Credential`, ejecuta restore/build/formato y las suites unitarias, WPF y PostgreSQL, y guarda resultados TRX en `%TEMP%\rerum-validacion-resultados`. Los modos funcionales usan `-Modo Usuarios`, `Inventario`, `Compras`, `Movimientos`, `Prestamos`, `Bajas` o `Importacion`; `-Modo WPF` ejecuta las pruebas STA. `-SinPostgreSQL` se reserva a una validación sin base y no acredita integración real.
 
 Las dos pruebas que invocan `pg_restore` quedan reservadas a una autorización separada mediante `RERUM_TEST_AUTORIZAR_RESTAURACION=SI`. Ese procedimiento histórico usa el catálogo `postgres` para mantenimiento de la restauración y requiere revisión específica de su aislamiento antes de habilitarlo. No forma parte de la ejecución anterior.
 

@@ -17,7 +17,7 @@
       <TextBox x:Name="Cargo" MaxLength="50" />
       <TextBlock Text="Rol" Style="{StaticResource TextoAuxiliar}" Margin="0,12,0,6" />
       <ComboBox x:Name="Rol" SelectedIndex="1" Loaded="Rol_Loaded">
-        <ComboBoxItem Content="Administrador" Tag="r_admin" />
+        <ComboBoxItem x:Name="OpcionAdministrador" Content="Administrador" Tag="r_admin" />
         <ComboBoxItem Content="Asistente" Tag="r_asistente" />
       </ComboBox>
       <StackPanel x:Name="UsernamePanel">
@@ -32,7 +32,7 @@
       <TextBlock x:Name="Error" Foreground="{DynamicResource Error}" TextWrapping="Wrap" Margin="0,14,0,0" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
         <Button Content="Cancelar" IsCancel="True" Style="{StaticResource BotonSecundario}" Margin="0,0,8,0" />
-        <Button Content="Guardar" Click="Guardar_Click" IsDefault="True" Style="{StaticResource BotonPrimario}" />
+        <Button x:Name="Guardar" Content="Guardar" Click="Guardar_Click" IsDefault="True" Style="{StaticResource BotonPrimario}" />
       </StackPanel>
     </StackPanel>
   </ScrollViewer>

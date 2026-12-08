@@ -1,5 +1,11 @@
 # A.6 — Movimientos de inventario
 
+## Decisión F.2: reposiciones nuevas
+
+Desde la aceptación F.2, las altas y reposiciones nuevas se registran en **Compras**. Movimientos permite registrar únicamente salidas de consumibles. WPF presenta el tipo de salida sin un selector para crear operaciones, y la API rechaza `REPOSICION` nueva con `reposicion_movimientos_retirada`. Los filtros e historial siguen mostrando las reposiciones antiguas y no alteran sus existencias. Las solicitudes de reposición pendientes anteriores deben permanecer visibles; su aprobación, rechazo o cancelación requiere una decisión de transición y no se hace automáticamente.
+
+Las secciones siguientes describen compatibilidad histórica del modelo y de registros existentes. No autorizan crear reposiciones nuevas desde Movimientos.
+
 ## Operaciones y permisos
 
 El modelo admite SALIDA y REPOSICION, con estados PENDIENTE, APROBADA y RECHAZADA. La reposición es un ajuste positivo de un consumible existente. Compras conserva sus entradas, las altas y las adquisiciones. El movimiento carece de vínculo con una compra y se reserva para ajustes independientes. Los activos individuales se gestionan mediante préstamos, devoluciones y bajas.

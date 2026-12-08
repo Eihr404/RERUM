@@ -33,6 +33,7 @@ public sealed class ServicioSesionesTests
     public async Task TokenValidoDevuelveLaSesionYActualizaLaActividad()
     {
         Usuario usuario = CrearUsuario();
+        _unidadDeTrabajo.Usuarios.Sembrar(usuario);
         SesionUsuario sesion = CrearSesion(usuario);
         _unidadDeTrabajo.Sesiones.Sembrar(sesion);
 
@@ -181,6 +182,8 @@ public sealed class ServicioSesionesTests
     {
         SembrarAdministradorRevocacion();
         Usuario usuario = CrearUsuario();
+        usuario.Rol = RolUsuario.Asistente;
+        _unidadDeTrabajo.Usuarios.Sembrar(usuario);
         SesionUsuario primera = CrearSesion(usuario);
         SesionUsuario segunda = CrearSesion(usuario, hash: "otro-hash");
         _unidadDeTrabajo.Sesiones.Sembrar(primera);
@@ -208,9 +211,31 @@ public sealed class ServicioSesionesTests
     public async Task RevocacionSinSesionesActivasDevuelveCero()
     {
         SembrarAdministradorRevocacion();
+        Usuario objetivo = CrearUsuario();
+        objetivo.Rol = RolUsuario.Asistente;
+        _unidadDeTrabajo.Usuarios.Sembrar(objetivo);
         Assert.Equal(
             0,
-            await _servicio.RevocarSesionesUsuarioAsync(idUsuario: 1, idAdministrador: 99));
+            await _servicio.RevocarSesionesUsuarioAsync(idUsuario: objetivo.Id, idAdministrador: 99));
+        Assert.Empty(_unidadDeTrabajo.Auditoria.Elementos);
+    }
+
+    [Fact]
+    public async Task AdministradorOrdinarioNoPuedeRevocarSesionesDeOtroAdministrador()
+    {
+        SembrarAdministradorRevocacion();
+        Usuario objetivo = CrearUsuario();
+        objetivo.Id = 2;
+        objetivo.Rol = RolUsuario.Admin;
+        objetivo.DebeCambiarPassword = false;
+        _unidadDeTrabajo.Usuarios.Sembrar(objetivo);
+        SesionUsuario sesion = CrearSesion(objetivo);
+        _unidadDeTrabajo.Sesiones.Sembrar(sesion);
+
+        await Assert.ThrowsAsync<Rerum.Application.Operaciones.AccesoOperacionDenegadoException>(
+            () => _servicio.RevocarSesionesUsuarioAsync(objetivo.Id, idAdministrador: 99));
+
+        Assert.Equal(EstadoSesion.Activa, sesion.Estado);
         Assert.Empty(_unidadDeTrabajo.Auditoria.Elementos);
     }
 

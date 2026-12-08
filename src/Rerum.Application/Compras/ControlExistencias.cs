@@ -62,10 +62,18 @@ internal static class ControlExistencias
     {
         if (detalle.Tallas.Count > 0)
         {
-            if (detalle.Medidas.Count != 0 || detalle.Tallas.Any(talla => talla.CantidadTalla <= 0)
-                || detalle.Tallas.Sum(talla => (long)talla.CantidadTalla) != detalle.Producto.CantidadActual)
+            if (detalle.Medidas.Count != 0)
             {
-                throw new ControlExistenciasCompraException("control_existencias_inconsistente", "El control de existencias requiere conciliación.");
+                throw new ControlExistenciasCompraException("modalidad_existencias_incompatible",
+                    $"No se puede operar con {detalle.Producto.Nombre} ({detalle.Producto.CodigoBarras}) porque tiene control por talla y por medida a la vez. Solicite una revisión del inventario.");
+            }
+
+            long sumaTallas = detalle.Tallas.Sum(talla => (long)talla.CantidadTalla);
+            if (detalle.Tallas.Any(talla => talla.CantidadTalla < 0) || sumaTallas != detalle.Producto.CantidadActual)
+            {
+                decimal diferencia = detalle.Producto.CantidadActual - sumaTallas;
+                throw new ControlExistenciasCompraException("control_existencias_inconsistente",
+                    $"No se puede registrar la operación de {detalle.Producto.Nombre} ({detalle.Producto.CodigoBarras}) porque las existencias generales ({detalle.Producto.CantidadActual}) no coinciden con la suma por talla ({sumaTallas}); diferencia: {diferencia}. Solicite una revisión del inventario.");
             }
 
             if (cantidad <= 0 || decimal.Truncate(cantidad) != cantidad)
@@ -76,9 +84,16 @@ internal static class ControlExistencias
             return;
         }
 
-        if (detalle.Medidas.Count != 1)
+        if (detalle.Medidas.Count == 0)
         {
-            throw new ControlExistenciasCompraException("medida_sin_conciliar", "El consumible requiere una unidad de medida conciliada antes de reponerlo.");
+            throw new ControlExistenciasCompraException("modalidad_existencias_ausente",
+                $"No se puede operar con {detalle.Producto.Nombre} ({detalle.Producto.CodigoBarras}) porque no hay modalidad de control registrada. Si se agotaron todas sus tallas, el esquema vigente no conserva esa modalidad; se requiere un procedimiento autorizado.");
+        }
+
+        if (detalle.Medidas.Count > 1)
+        {
+            throw new ControlExistenciasCompraException("modalidad_existencias_incompatible",
+                $"No se puede operar con {detalle.Producto.Nombre} ({detalle.Producto.CodigoBarras}) porque tiene más de una unidad de medida registrada. Solicite una revisión del inventario.");
         }
 
         ValidarUnidadesIndividuales(detalle.Medidas[0].Nombre, cantidad);

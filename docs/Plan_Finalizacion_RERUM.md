@@ -49,4 +49,12 @@ Base de partida **ea3cce9**, con las entregas de ambas personas integradas. Un s
 
 ## F.1 — Persistencia y validación PostgreSQL
 
-F.1 quedó aceptado por el desarrollador con PostgreSQL 17 aislado en `localhost:5433` y cuentas separadas. Compilación satisfactoria, 464 pruebas, 461 aprobadas, 0 fallidas y 3 omitidas, 77,5 segundos de pruebas y 79 segundos en total. Continúan pendientes las carreras cruzadas sin prueba, el rollback documental integral, la restauración opcional, la reconciliación de EF Core, el agotamiento completo por talla y la ratificación formal de la autoautorización. F.2 queda pendiente de inicio. [Infraestructura de pruebas PostgreSQL](Infraestructura_Pruebas_PostgreSQL.md).
+F.1 quedó aceptado por el desarrollador con PostgreSQL 17 aislado en `localhost:5433` y cuentas separadas. Compilación satisfactoria, 464 pruebas, 461 aprobadas, 0 fallidas y 3 omitidas, 77,5 segundos de pruebas y 79 segundos en total. Continúan pendientes las carreras cruzadas sin prueba, el rollback documental integral, la restauración opcional, la reconciliación de EF Core, el agotamiento completo por talla y la ratificación formal de la autoautorización. [Infraestructura de pruebas PostgreSQL](Infraestructura_Pruebas_PostgreSQL.md).
+
+## F.2 — Módulos operativos
+
+Las pantallas operativas de Bajas, Importación y Aprobaciones están conectadas. La siguiente validación del bloque es ejecutar las regresiones PostgreSQL con la matriz de F.1 y realizar el recorrido HTTPS con datos sintéticos. F.3 depende de confirmar la consistencia del inventario y los estados de operaciones que alimentarán los indicadores. [Guía de aceptación de F.2](Aceptacion_F2_Modulos_Operativos.md).
+
+La decisión de F.2 separa las operaciones futuras: Compras gestiona adquisiciones y reposiciones; Movimientos solo registra salidas. Se conservan consultas y registros históricos de reposiciones. Definir cómo resolver solicitudes de reposición pendientes anteriores antes de cerrarlas. La aprobación por talla sigue limitada por el esquema actual. La aceptación de correcciones aún requiere reproducir el error de Usuarios y ejecutar PostgreSQL aislado después de los cambios.
+
+**Actualización de validación F.2 (2026-12-08):** transferencia presidencial y diagnóstico específico de conciliación por talla implementados; 315 unitarias, 60 WPF y 80 HTTP/HTTPS pasaron con build sin advertencias y formato verificado. Las 38 omisiones incluyen integración PostgreSQL. Las pruebas PostgreSQL nuevas y regresiones generales en `127.0.0.1:5433` requieren ejecutar `scripts/validacion/Validar-Rerum.ps1` con las credenciales seguras del mantenedor/operador. Los scripts de privilegios están preparados, no ejecutados. F.3 permanece bloqueada hasta aceptación F.2.

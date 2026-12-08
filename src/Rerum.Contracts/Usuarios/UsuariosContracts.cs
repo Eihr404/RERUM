@@ -66,6 +66,22 @@ public sealed record RestablecerPasswordUsuarioRequest
     public string PasswordTemporal { get; init; } = string.Empty;
 }
 
+public sealed record TransferirPresidenciaRequest
+{
+    public int IdDestinatario { get; init; }
+
+    public string PasswordActual { get; init; } = string.Empty;
+}
+
+public sealed record CambiarRolUsuarioRequest
+{
+    public string Rol { get; init; } = string.Empty;
+
+    public bool SoloLectura { get; init; }
+
+    public string PasswordActual { get; init; } = string.Empty;
+}
+
 public sealed record CambiarPasswordRequest
 {
     public string PasswordActual { get; init; } = string.Empty;

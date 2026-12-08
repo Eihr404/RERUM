@@ -29,7 +29,7 @@ BEGIN
 
     -- Cada fila define lectura de la tabla y las columnas modificables.
     FOR permiso IN SELECT * FROM (VALUES
-        ('administracion', 'cedula,nombres_admin,telefono_admin,cargo,rol_db,username,password_hash,estado_admin,ultimo_acceso,debe_cambiar_password,intentos_fallidos,bloqueado_hasta,es_presidente,solo_lectura', 'cedula,nombres_admin,telefono_admin,cargo,rol_db,username,password_hash,estado_admin,ultimo_acceso,debe_cambiar_password,intentos_fallidos,bloqueado_hasta,solo_lectura', false),
+        ('administracion', 'cedula,nombres_admin,telefono_admin,cargo,rol_db,username,password_hash,estado_admin,ultimo_acceso,debe_cambiar_password,intentos_fallidos,bloqueado_hasta,es_presidente,solo_lectura', 'nombres_admin,telefono_admin,cargo,password_hash,estado_admin,ultimo_acceso,debe_cambiar_password,intentos_fallidos,bloqueado_hasta,es_presidente,solo_lectura,rol_db', false),
         ('sesion_usuario', 'id_sesion,id_admin,token_hash,equipo,direccion_ip,fecha_inicio,ultima_actividad,fecha_fin,estado', 'ultima_actividad,fecha_fin,estado', false),
         ('auditoria', 'id_admin,accion,entidad,id_entidad,datos_antes,datos_despues,fecha_hora,direccion_ip,equipo', NULL, false),
         ('configuracion', NULL, 'valor,id_admin_modifica,fecha_hora', false),
@@ -41,7 +41,7 @@ BEGIN
         ('talla', 'talla_nombre', 'talla_nombre', false),
         ('trabajadores', 'id_area_trab,identificacion,trab_nombres,contacto,trab_estado', 'id_area_trab,identificacion,trab_nombres,contacto,trab_estado', false),
         ('proveedor', 'id_area_prov,codigo_proveedor,prov_nombre,prov_telefono,correo_contacto,descripcion,lead_time_dias', 'id_area_prov,prov_nombre,prov_telefono,correo_contacto,descripcion,lead_time_dias', false),
-        ('producto', 'codigo_barras,id_categoria,prod_nombre,tipo,marca,modelo,serie,cantidad_actual,stock_minimo,estado_operativo,imagen,lead_time_dias,fecha_registro,estado', 'prod_nombre,marca,modelo,serie,cantidad_actual,stock_minimo,estado_operativo,imagen,lead_time_dias,estado', true),
+        ('producto', 'codigo_barras,id_categoria,prod_nombre,tipo,marca,modelo,serie,cantidad_actual,stock_minimo,estado_operativo,imagen,lead_time_dias,fecha_registro,estado', 'id_categoria,prod_nombre,marca,modelo,serie,cantidad_actual,stock_minimo,estado_operativo,imagen,lead_time_dias,estado', true),
         ('produ_cod_prov', 'codigo_barras_prov,codigo_barras', NULL, false),
         ('fecha', 'codigo_barras,adquisicion,fabricacion,caducidad', NULL, false),
         ('medi_d_prod', 'id_unidad,codigo_barras', NULL, false),

@@ -10,6 +10,28 @@ namespace Rerum.IntegrationTests;
 
 public sealed class TrabajadoresPostgresTests
 {
+    [Fact]
+    public void EFDetectaElNombreDeAreaYLaIdentificacionComoCamposEditables()
+    {
+        var opciones = new DbContextOptionsBuilder<RerumDbContext>()
+            .UseNpgsql("Host=localhost;Port=1;Database=sin_conexion;Username=prueba").Options;
+        using var contexto = new RerumDbContext(opciones);
+        var area = new AreaTrabajo { Id = 1, Nombre = "Original" };
+        var trabajador = new Trabajador { Id = 2, IdAreaTrabajo = 1, Identificacion = "AB-123" };
+        contexto.Attach(area);
+        contexto.Attach(trabajador);
+
+        area.Nombre = "Actualizada";
+        trabajador.Identificacion = "AB-456";
+        contexto.ChangeTracker.DetectChanges();
+
+        Assert.Equal(nameof(AreaTrabajo.Nombre),
+            Assert.Single(contexto.Entry(area).Properties, propiedad => propiedad.IsModified).Metadata.Name);
+        Assert.Equal(nameof(Trabajador.Identificacion),
+            Assert.Single(contexto.Entry(trabajador).Properties, propiedad => propiedad.IsModified).Metadata.Name);
+        Assert.Same(area, trabajador.AreaTrabajo);
+    }
+
     [PruebaPostgresFact]
     public async Task CrudDeTrabajadorPersisteYAplicaUnicidadEnPostgres()
     {
@@ -22,7 +44,6 @@ public sealed class TrabajadoresPostgresTests
             Usuario administrador;
             await using (RerumDbContext contexto = fixture.CrearContexto())
             {
-                AreaTrabajo area = new() { Nombre = "Área de prueba trabajadores" };
                 administrador = new Usuario
                 {
                     Cedula = "0102030405",
@@ -36,10 +57,8 @@ public sealed class TrabajadoresPostgresTests
                     DebeCambiarPassword = false,
                     EsPresidente = true
                 };
-                contexto.AreasTrabajo.Add(area);
                 contexto.Usuarios.Add(administrador);
                 await contexto.SaveChangesAsync();
-                idArea = area.Id;
             }
 
             fixture.ContextoAuditoria.IdUsuario = administrador.Id;
@@ -50,6 +69,14 @@ public sealed class TrabajadoresPostgresTests
                 ContextoUsuario identidad = new();
                 identidad.Establecer(actor);
                 TrabajadoresService servicio = new(new UnidadDeTrabajo(contexto), identidad);
+
+                Assert.False(await contexto.Trabajadores.AnyAsync());
+                idArea = (await servicio.CrearAreaAsync("Área de prueba trabajadores")).Id;
+                var renombrada = await servicio.RenombrarAreaAsync(idArea, "Área renombrada de prueba");
+                Assert.Equal("Área renombrada de prueba", renombrada.Nombre);
+                int areaVacia = (await servicio.CrearAreaAsync("Área vacía de prueba")).Id;
+                await servicio.EliminarAreaAsync(areaVacia);
+                Assert.False(await contexto.AreasTrabajo.AnyAsync(area => area.Id == areaVacia));
 
                 creado = await servicio.CrearAsync(new GuardarTrabajador(
                     idArea,
@@ -67,15 +94,17 @@ public sealed class TrabajadoresPostgresTests
 
                 await servicio.ActualizarAsync(creado.Id, new GuardarTrabajador(
                     idArea,
-                    creado.Identificacion,
+                    "ab-456",
                     creado.Nombres,
                     creado.Contacto,
                     false));
+                await Assert.ThrowsAsync<ReglaTrabajadoresException>(() => servicio.EliminarAreaAsync(idArea));
             }
 
             await using RerumDbContext consulta = fixture.CrearContexto();
             Trabajador persistido = await consulta.Trabajadores.SingleAsync(trabajador => trabajador.Id == creado.Id);
-            Assert.Equal("AB-123", persistido.Identificacion);
+            Assert.Equal("AB-456", persistido.Identificacion);
+            Assert.Equal(idArea, persistido.IdAreaTrabajo);
             Assert.False(persistido.Activo);
             Assert.Single(await consulta.Trabajadores.ToListAsync());
         }

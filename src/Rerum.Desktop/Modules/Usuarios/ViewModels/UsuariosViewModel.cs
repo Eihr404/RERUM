@@ -30,6 +30,14 @@ public sealed class UsuariosViewModel
 
     public bool EstaOcupado { get; private set; }
 
+    public bool EsPresidenteActual => _sesion.UsuarioActual is { Activo: true, EsPresidente: true };
+
+    public int? IdUsuarioActual => _sesion.UsuarioActual?.Id;
+
+    public bool PuedeCrearAdministradores => EsPresidenteActual;
+
+    public bool HayPresidenteActivo { get; private set; }
+
     public async Task CargarAsync(CancellationToken cancellationToken = default)
     {
         if (cancellationToken.IsCancellationRequested)
@@ -45,6 +53,9 @@ public sealed class UsuariosViewModel
         {
             IReadOnlyList<UsuarioDto> resultado = await _cliente.ListarAsync(
                 url, token, NombreFiltro, RolFiltro, ActivoFiltro, cancellationToken).ConfigureAwait(true);
+            IReadOnlyList<UsuarioDto> presidencia = await _cliente.ListarAsync(
+                url, token, null, "r_admin", true, cancellationToken).ConfigureAwait(true);
+            HayPresidenteActivo = presidencia.Any(usuario => usuario.Activo && usuario.EsPresidente);
             Usuarios.Clear();
             foreach (UsuarioDto usuario in resultado)
             {
@@ -64,20 +75,22 @@ public sealed class UsuariosViewModel
         }
     }
 
-    public async Task CrearAsync(CrearUsuarioRequest solicitud, CancellationToken cancellationToken = default)
+    public async Task<bool> CrearAsync(CrearUsuarioRequest solicitud, CancellationToken cancellationToken = default)
     {
         if (cancellationToken.IsCancellationRequested)
         {
-            return;
+            return false;
         }
 
         Uri url = _sesion.UrlServidor ?? throw new InvalidOperationException("La sesión no tiene servidor configurado.");
         string token = _sesion.Token ?? throw new InvalidOperationException("La sesión ya no está disponible.");
         EstaOcupado = true;
         MensajeError = null;
+        bool creada = false;
         try
         {
             await _cliente.CrearAsync(url, token, solicitud, cancellationToken).ConfigureAwait(true);
+            creada = true;
             await CargarAsync(cancellationToken).ConfigureAwait(true);
         }
         catch (OperationCanceledException)
@@ -91,6 +104,8 @@ public sealed class UsuariosViewModel
         {
             EstaOcupado = false;
         }
+
+        return creada;
     }
 
     public async Task ActualizarAsync(
@@ -157,5 +172,52 @@ public sealed class UsuariosViewModel
         {
             EstaOcupado = false;
         }
+    }
+
+    public async Task<bool> CambiarRolAsync(UsuarioDto usuario, CambiarRolUsuarioRequest solicitud,
+        CancellationToken cancellationToken = default)
+    {
+        if (!EsPresidenteActual || cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+        Uri url = _sesion.UrlServidor ?? throw new InvalidOperationException("La sesión no tiene servidor configurado.");
+        string token = _sesion.Token ?? throw new InvalidOperationException("La sesión ya no está disponible.");
+        EstaOcupado = true;
+        MensajeError = null;
+        bool cambiado = false;
+        try
+        {
+            await _cliente.CambiarRolAsync(url, token, usuario.Id, solicitud, cancellationToken).ConfigureAwait(true);
+            cambiado = true;
+            await CargarAsync(cancellationToken).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException) { }
+        catch (ApiClienteException ex) { MensajeError = ex.Message; }
+        finally { EstaOcupado = false; }
+        return cambiado;
+    }
+
+    public async Task<bool> TransferirPresidenciaAsync(int idDestinatario, string passwordActual,
+        CancellationToken cancellationToken = default)
+    {
+        if (!EsPresidenteActual || cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+        Uri url = _sesion.UrlServidor ?? throw new InvalidOperationException("La sesión no tiene servidor configurado.");
+        string token = _sesion.Token ?? throw new InvalidOperationException("La sesión ya no está disponible.");
+        EstaOcupado = true;
+        MensajeError = null;
+        try
+        {
+            await _cliente.TransferirPresidenciaAsync(url, token,
+                new TransferirPresidenciaRequest { IdDestinatario = idDestinatario, PasswordActual = passwordActual }, cancellationToken)
+                .ConfigureAwait(true);
+            return true;
+        }
+        catch (OperationCanceledException) { return false; }
+        catch (ApiClienteException ex) { MensajeError = ex.Message; return false; }
+        finally { EstaOcupado = false; }
     }
 }

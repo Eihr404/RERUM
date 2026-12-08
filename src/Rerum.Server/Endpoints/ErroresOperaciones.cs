@@ -20,6 +20,10 @@ internal static class ErroresOperaciones
             "La solicitud de aprobación no existe."),
         AccesoOperacionDenegadoException => Error(StatusCodes.Status403Forbidden, "acceso_denegado", MensajeSeguro("AccesoOperacionDenegadoException")),
         ControlExistenciasCompraException error => Error(StatusCodes.Status409Conflict, error.Codigo, error.Message),
+        ConflictoOperacionException { Codigo: "baja_fisica_no_permitida" } error =>
+            Error(StatusCodes.Status409Conflict, "baja_fisica_no_permitida", error.Message),
+        ConflictoOperacionException { Codigo: "reposicion_movimientos_retirada" } error =>
+            Error(StatusCodes.Status409Conflict, "reposicion_movimientos_retirada", error.Message),
         ConflictoOperacionException => Error(StatusCodes.Status409Conflict, "conflicto", MensajeSeguro("ConflictoOperacionException")),
         ReglaNegocioException => Error(StatusCodes.Status409Conflict, "regla_negocio", MensajeSeguro("ReglaNegocioException")),
         ArgumentException => Error(StatusCodes.Status400BadRequest, "datos_invalidos", MensajeSeguro("ArgumentException")),

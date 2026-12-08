@@ -28,6 +28,90 @@ namespace Rerum.Desktop.Tests;
 
 public sealed class PresentacionAuditoriaTests
 {
+    [Fact]
+    public async Task AltaDeUsuarioConErrorRecuperableConservaDatosOrdinariosYLimpiaLaPassword()
+    {
+        await EntornoWpfSta.EjecutarAsync(() =>
+        {
+            string? usuarioEnviado = null;
+            string? nombreEnviado = null;
+            string? passwordEnviado = null;
+            var dialogo = new UsuarioDialog
+            {
+                CrearEnServidorAsync = solicitud =>
+                {
+                    usuarioEnviado = solicitud.Usuario;
+                    nombreEnviado = solicitud.Nombres;
+                    passwordEnviado = solicitud.PasswordTemporal;
+                    return Task.FromResult<string?>("Ya existe un usuario con esos datos.");
+                }
+            };
+
+            ((TextBox)dialogo.FindName("Cedula")!).Text = "0102030405";
+            ((TextBox)dialogo.FindName("Nombres")!).Text = "Cuenta sintética";
+            ((TextBox)dialogo.FindName("Username")!).Text = "cuenta.sintetica";
+            ((PasswordBox)dialogo.FindName("Password")!).Password = "ClaveTemporal2026!";
+            var guardar = (Button)dialogo.FindName("Guardar")!;
+            guardar.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+            Assert.Equal("cuenta.sintetica", usuarioEnviado);
+            Assert.Equal("Cuenta sintética", nombreEnviado);
+            Assert.Equal("ClaveTemporal2026!", passwordEnviado);
+            Assert.Equal(string.Empty, ((PasswordBox)dialogo.FindName("Password")!).Password);
+            Assert.Equal("Cuenta sintética", ((TextBox)dialogo.FindName("Nombres")!).Text);
+            Assert.Equal("Ya existe un usuario con esos datos.", ((TextBlock)dialogo.FindName("Error")!).Text);
+            Assert.Null(dialogo.Creacion);
+        });
+    }
+
+    [Fact]
+    public Task CambioDeRolConConfirmacionIncorrectaConservaDialogoYLimpiaSoloPassword()
+        => EntornoWpfSta.EjecutarAsync(() =>
+        {
+            UsuarioDto usuario = new()
+            {
+                Id = 7,
+                Cedula = "0102030405",
+                Nombres = "Administrador de prueba",
+                Usuario = "admin.prueba",
+                Rol = "r_admin"
+            };
+            CambiarRolUsuarioDialog dialogo = new(usuario);
+            CambiarRolUsuarioRequest? enviada = null;
+            dialogo.ConfirmarCambioAsync = solicitud =>
+            {
+                enviada = solicitud;
+                return Task.FromResult<string?>("La contraseña de confirmación no es correcta.");
+            };
+
+            var rol = (ComboBox)dialogo.FindName("RolNuevo")!;
+            rol.SelectedIndex = 0;
+            var soloLectura = (CheckBox)dialogo.FindName("SoloLectura")!;
+            soloLectura.IsChecked = true;
+            var password = (PasswordBox)dialogo.FindName("Password")!;
+            password.Password = "incorrecta";
+            dialogo.Show();
+            try
+            {
+                ((Button)dialogo.FindName("Confirmar")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+                Assert.True(dialogo.IsVisible);
+                Assert.Null(dialogo.Solicitud);
+                Assert.Equal("r_asistente", enviada?.Rol);
+                Assert.True(enviada?.SoloLectura);
+                Assert.Equal(string.Empty, password.Password);
+                Assert.Equal(0, rol.SelectedIndex);
+                Assert.True(soloLectura.IsChecked);
+                Assert.Equal("r_admin", usuario.Rol);
+                Assert.Equal("La contraseña de confirmación no es correcta.",
+                    ((TextBlock)dialogo.FindName("Error")!).Text);
+            }
+            finally
+            {
+                dialogo.Close();
+            }
+        });
+
     private static readonly string[] AccionesPrestamos = ["Aprobar", "Rechazar", "Devolver", "Documentos"];
     [Fact]
     public void DiaCompletoDeEcuadorIncluyeElUltimoInstanteSinTomarElDiaSiguiente()

@@ -192,6 +192,10 @@ public sealed partial class ImportacionService : IImportacionService
         HashSet<string> existentes = productos
             .Select(producto => producto.CodigoBarras.ToUpperInvariant())
             .ToHashSet(StringComparer.Ordinal);
+        var alternos = (await _unidad.Productos.ListarCodigosAlternosAsync(cancellationToken).ConfigureAwait(false))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var historicos = (await _unidad.Bajas.ListarAsync(cancellationToken).ConfigureAwait(false))
+            .Select(baja => baja.CodigoBarrasSnapshot).ToHashSet(StringComparer.OrdinalIgnoreCase);
         HashSet<string> clavesCategorias = categorias
             .Select(categoria => ClaveCategoria(categoria.NombreArea, categoria.CodigoPrefijo))
             .ToHashSet(StringComparer.Ordinal);
@@ -226,6 +230,11 @@ public sealed partial class ImportacionService : IImportacionService
                 {
                     erroresFila.Add(new ErrorImportacionResultado(
                         fila.Fila, "F", "El código ya existe en el inventario; la fila se omite.", codigo));
+                }
+                else if (alternos.Contains(codigo) || historicos.Contains(codigo))
+                {
+                    erroresFila.Add(new ErrorImportacionResultado(
+                        fila.Fila, "F", "El código coincide con un código comercial o histórico de baja.", codigo));
                 }
             }
 
@@ -322,7 +331,11 @@ public sealed partial class ImportacionService : IImportacionService
             analisis.FilasConError,
             (analisis.FilasConError == 0 ? EstadoImportacion.Completada : EstadoImportacion.ConErrores).ACodigo(),
             analisis.Errores,
-            analisis.Advertencias);
+            analisis.Advertencias)
+        {
+            FilasValidas = analisis.Validas.Select(fila => new FilaImportable(fila.Fila, fila.Codigo, fila.Descripcion, fila.Area))
+                .ToArray()
+        };
 
     private static List<ErrorImportacionResultado> LeerErrores(string? json)
     {

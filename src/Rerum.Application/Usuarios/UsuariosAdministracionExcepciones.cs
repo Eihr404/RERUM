@@ -8,3 +8,6 @@ public sealed class UsuarioAdministracionDuplicadoException(string campo)
 
 public sealed class ReglaAdministracionUsuariosException(string mensaje)
     : Exception(mensaje);
+
+public sealed class ConfirmacionPresidencialFallidaException()
+    : Exception("No se pudo confirmar la identidad del presidente.");

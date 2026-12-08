@@ -42,6 +42,18 @@ public sealed class ClienteUsuariosApi : IClienteUsuariosApi
         => await _cliente.EnviarAsync<object>(HttpMethod.Post, urlServidor, $"/usuarios/{idUsuario}/restablecer-password",
             token, solicitud, cancellationToken);
 
+    public async Task<UsuarioDto> TransferirPresidenciaAsync(Uri urlServidor, string token,
+        TransferirPresidenciaRequest solicitud, CancellationToken cancellationToken = default)
+        => await _cliente.EnviarAsync<UsuarioDto>(HttpMethod.Post, urlServidor, "/usuarios/transferir-presidencia",
+            token, solicitud, cancellationToken)
+            ?? throw new ApiClienteException(HttpStatusCode.BadGateway, "respuesta_invalida", "El servidor devolvió una respuesta vacía.");
+
+    public async Task<UsuarioDto> CambiarRolAsync(Uri urlServidor, string token, int idUsuario,
+        CambiarRolUsuarioRequest solicitud, CancellationToken cancellationToken = default)
+        => await _cliente.EnviarAsync<UsuarioDto>(HttpMethod.Post, urlServidor, $"/usuarios/{idUsuario}/cambiar-rol",
+            token, solicitud, cancellationToken)
+            ?? throw new ApiClienteException(HttpStatusCode.BadGateway, "respuesta_invalida", "Respuesta vacía del servidor.");
+
     internal async Task RevocarAsync(Uri origen, string token, int id, CancellationToken cancellationToken)
         => await _cliente.EnviarAsync<object>(HttpMethod.Post, origen, $"/auth/usuarios/{id}/revocar", token, null, cancellationToken);
 

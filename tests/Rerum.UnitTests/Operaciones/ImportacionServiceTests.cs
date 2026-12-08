@@ -87,6 +87,23 @@ public sealed class ImportacionServiceTests
         Assert.Contains(resultado.Errores, error => error.Fila == 6 && error.Columna == "F");
         Assert.Contains(resultado.Errores, error => error.Fila == 8 && error.Mensaje.Contains("repetido", StringComparison.Ordinal));
         Assert.Contains(resultado.Errores, error => error.Fila == 9 && error.Columna == "F");
+        Assert.Equal(7, Assert.Single(resultado.FilasValidas).Fila);
+    }
+
+    [Fact]
+    public async Task RechazaCodigosComercialesEHistoricosSinSobrescribir()
+    {
+        Escenario escenario = new(
+            Fila(4, "Silla", "Sala 1", "SL1-ADM", "SL1-ADM-0001"),
+            Fila(5, "Mesa", "Sala 1", "SL1-ADM", "SL1-ADM-0002"));
+        escenario.Unidad.Productos.Adquisiciones.Add(("OTR-ADM-0001", DateOnly.FromDateTime(Ahora.UtcDateTime), "SL1-ADM-0001"));
+        escenario.Unidad.Bajas.Sembrar(new Baja { CodigoBarrasSnapshot = "SL1-ADM-0002" });
+
+        var resultado = await escenario.Servicio().ConfirmarAsync(Stream.Null, "inventario.xlsx");
+
+        Assert.Equal(2, resultado.FilasError);
+        Assert.Empty(resultado.FilasValidas);
+        Assert.Empty(escenario.Unidad.Productos.Elementos);
     }
 
     [Fact]

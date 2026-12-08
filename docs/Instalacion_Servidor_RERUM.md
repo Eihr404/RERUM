@@ -28,6 +28,10 @@ La publicación autocontenida queda en `artifacts/servidor`. Copie esa carpeta a
 6. Para restauración temporal de comprobación, configure otra cadena `RerumMantenimiento` en el instalador, conectada a una base de mantenimiento y con `CREATEDB`. No use esa cuenta como cuenta de operación.
 7. Confirme que hay 369 productos y 21 combinaciones de área/prefijo. La base instalada por SQL no se modifica ni se migra durante la instalación.
 
+### Designación presidencial inicial
+
+El script histórico `database/05_usuarios.sql` crea cuentas genéricas de desarrollo y no se ejecuta con cuentas institucionales. Después de aprovisionar de forma autorizada las cuentas administradoras reales, designe una única cuenta activa mediante `scripts/f2-manual/Designar-PresidenteInicial.sql`, ejecutado manualmente por el responsable autorizado contra la base identificada. El script solicita el nombre exacto de la base, el ID del actor y el ID destinatario; valida ambas cuentas, serializa inicializaciones concurrentes y audita el cambio dentro de la transacción. No lo ejecute desde el instalador ni desde la API. Si no hay presidente activo en una base existente, el mismo procedimiento sirve como recuperación. Sin presidente, las operaciones ordinarias de usuarios siguen disponibles, pero no la hora límite ni otras facultades presidenciales.
+
 Ejemplo de consulta de comprobación, conectado a `Rerum`:
 
 ```sql
@@ -37,6 +41,8 @@ SELECT clave, valor FROM configuracion WHERE clave = 'HORA_LIMITE_PRESTAMO';
 ```
 
 El resultado esperado es 369 productos, 21 áreas/prefijos y hora límite `17:30`.
+
+El presidente activo es quien administra cuentas `r_admin` y cambios de rol. Los administradores ordinarios administran cuentas asistentes. Si no hay presidente activo, un administrador puede continuar el aprovisionamiento de asistentes; no puede crear administradores, cambiar roles, restablecer cuentas administrativas ni cambiar la hora límite. La designación inicial o recuperación se ejecuta únicamente con el script manual anterior. El cambio de rol desde la API requiere agregar `UPDATE (rol_db)` a la lista columnar de `administracion` en el script de privilegios y mantener revocado `UPDATE` de tabla. No aplicar esta modificación sobre una instalación existente sin aprobación explícita.
 
 ## Certificado y conexión de clientes
 
