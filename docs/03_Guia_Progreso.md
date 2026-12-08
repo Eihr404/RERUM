@@ -679,3 +679,11 @@ A.4.1 y A.4.2 tienen aceptación manual del desarrollador. El bloque se publica 
 - La última validación automatizada de Codex registró 421 pruebas aprobadas (304 unitarias, 55 WPF y 62 de integración sin PostgreSQL), sin fallos ni omisiones, y compilación con 0 advertencias y 0 errores. La simulación de teclado verifica Enter. La validación con un lector HID físico sigue pendiente.
 - A.6 queda funcionalmente aceptado y pendiente de integración en develop. Siguen pendientes la ratificación formal de la autoautorización del Asistente, la suite PostgreSQL con privilegios granulares, el lector HID físico, el agotamiento completo de productos por talla, las solicitudes pendientes de salida con talla específica, los respaldos integrales de documentos e imágenes, la restauración integral segura, las mejoras visuales aplazadas y la depuración conjunta de Persona A y Persona B.
 - El siguiente bloque es la integración completa de los desarrollos de Persona A y Persona B. A.7 y A.8 quedan pendientes.
+
+## F.1 — Persistencia y validación PostgreSQL
+
+**F.1 aceptado.** El desarrollador ejecutó la suite con PostgreSQL 17 aislado en `localhost:5433`, con cuentas separadas de mantenimiento y operación. Confirmó compilación satisfactoria, 464 pruebas, 461 aprobadas, 0 fallidas, 3 omitidas, 77,5 segundos de pruebas y 79 segundos en total. Se validaron el fixture, los permisos granulares y los escenarios de persistencia, concurrencia, auditoría y rollback cubiertos por la suite. Las omisiones corresponden a dos restauraciones temporales opcionales y al Excel institucional. [Infraestructura de pruebas PostgreSQL](Infraestructura_Pruebas_PostgreSQL.md).
+
+Validación directa de Codex en `feature/finalizacion-rerum`: compilación sin advertencias ni errores, formato verificado, 304 unitarias y 74 de integración sin PostgreSQL aprobadas. Un caso WPF agotó su tiempo de espera en la ejecución conjunta y la repetición independiente obtuvo 55 de 55. Se omitieron 31 casos de PostgreSQL, restauración opcional y aceptación del Excel institucional.
+
+Siguen pendientes las carreras cruzadas todavía sin prueba, el rollback documental integral, la restauración opcional, la reconciliación del historial EF Core, el agotamiento completo por talla y la ratificación formal de la autoautorización. F.2 queda pendiente de inicio.

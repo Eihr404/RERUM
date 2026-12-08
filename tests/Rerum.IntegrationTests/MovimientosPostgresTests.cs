@@ -123,6 +123,35 @@ public sealed class MovimientosPostgresTests(BaseDatosFixture fixture) : IClassF
         Assert.Equal(4m, (await resultado.Set<Producto>().SingleAsync(item => item.CodigoBarras == Codigo)).CantidadActual);
         Assert.Equal(4m, (await resultado.Set<Producto>().SingleAsync(item => item.CodigoBarras == CodigoTalla)).CantidadActual);
         Assert.Equal(4, (await resultado.TallasProducto.SingleAsync(item => item.CodigoBarras == CodigoTalla)).CantidadTalla);
+
+        async Task<bool> IntentarSalidaAsync(string codigo, bool porTalla)
+        {
+            await using var contexto = fixture.CrearContexto();
+            await using var unidad = new UnidadDeTrabajo(contexto);
+            var servicio = new MovimientosService(unidad, await IdentidadAsync(contexto, adminId),
+                TimeProvider.System, new("", ""), almacen);
+            try
+            {
+                await servicio.RegistrarAsync(trabajadorId, TipoMovimiento.Salida,
+                    [new(codigo, 3, porTalla ? [new(talla, 3)] : [])], null, CancellationToken.None);
+                return true;
+            }
+            catch (CampoCatalogoInvalidoException)
+            {
+                return false;
+            }
+        }
+
+        Assert.Single(await Task.WhenAll(IntentarSalidaAsync(Codigo, false), IntentarSalidaAsync(Codigo, false)),
+            aplicada => aplicada);
+        Assert.Single(await Task.WhenAll(IntentarSalidaAsync(CodigoTalla, true), IntentarSalidaAsync(CodigoTalla, true)),
+            aplicada => aplicada);
+        await using var saldos = fixture.CrearContexto();
+        Assert.Equal(4, await saldos.Set<Movimiento>().CountAsync());
+        Assert.Equal(5, await saldos.Set<DetalleMovimiento>().CountAsync());
+        Assert.Equal(1m, (await saldos.Set<Producto>().SingleAsync(item => item.CodigoBarras == Codigo)).CantidadActual);
+        Assert.Equal(1m, (await saldos.Set<Producto>().SingleAsync(item => item.CodigoBarras == CodigoTalla)).CantidadActual);
+        Assert.Equal(1, (await saldos.TallasProducto.SingleAsync(item => item.CodigoBarras == CodigoTalla)).CantidadTalla);
     }
 
     private static Usuario CrearCuenta(string usuario, string cedula, RolUsuario rol) => new()

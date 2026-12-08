@@ -1,6 +1,6 @@
 # Deuda técnica y validación final
 
-El candidato temporal parte de `origin/develop` en `4f68976` y conserva el merge pendiente de `98d5aa7`. La prioridad es habilitar el desarrollo de Persona A. Las incidencias de Persona B se reservan para la depuración final, salvo que se reproduzcan en un flujo compartido o bloqueen un módulo de A.
+Antecedente de la integración provisional. El candidato temporal parte de `origin/develop` en `4f68976` y conserva el merge pendiente de `98d5aa7`. La prioridad es habilitar el desarrollo de Persona A. Las incidencias de Persona B se reservan para la depuración final, salvo que se reproduzcan en un flujo compartido o bloqueen un módulo de A.
 
 ## Registro de hallazgos
 
@@ -19,7 +19,7 @@ El candidato temporal parte de `origin/develop` en `4f68976` y conserva el merge
 | DT-11 | LAN: descubrimiento y recuperación ante cambios de dirección. | Existen configuración manual y validación HTTPS. Descubrimiento y pruebas entre computadores siguen pendientes. | Media | Identidad HTTPS, instalación y recuperación | A con B | Descubrir servidor en LAN, conservar configuración manual, recuperar tras cambio de IP, verificar identidad antes de enviar credenciales y operar sin Internet. | Requisito pendiente. |
 | DT-12 | EF Core: reconciliación del esquema instalado por SQL. | Existen mapeos, scripts y migraciones versionadas. La correspondencia con el historial y los permisos de cada instalación requiere verificación. | Alta | PostgreSQL, guía de desarrollo, despliegue | A y B | Comparar en solo lectura la estructura y el historial y adaptar las pruebas a un entorno aislado ya aprovisionado. | Pendiente. El esquema y las migraciones se conservan. |
 
-## Infraestructura disponible y orden de Persona A
+## Antecedente del orden de implementación de Persona A
 
 | Orden | Entrega vertical | Reutilización y dependencia |
 |---|---|---|
@@ -59,3 +59,25 @@ La comparación de esquema en esta etapa es estática. Antes de aceptar la prime
 
 - El desarrollador atribuyó el 500 previo a permisos insuficientes y confirmó la corrección manual. Sigue pendiente la regresión automatizada PostgreSQL y la ratificación formal de la autoautorización del Asistente.
 - Incorporar documentos e imágenes al respaldo integral y verificar una restauración aislada con manifiesto. La restauración sobre la base activa permanece bloqueada.
+
+## Consolidación en ea3cce9
+
+| Hallazgo | Estado actual | Cierre verificable |
+| --- | --- | --- |
+| DT-01/04 y errores A.6 de permisos | Vigentes para alta administrativa, trabajadores y módulos finales de B hasta medir ACL. Persona A confirmó cierre manual del 500 de movimientos. En préstamos se corrigió la actualización completa y se aceptó manualmente. | Validar usuarios, trabajadores, bajas, sesiones, importación, respaldos, reportes y operaciones de A.6 con perfil granular. Un solo inventario de permisos y regresiones. |
+| DT-02/03 | Recursos de diálogos corregidos; falta repetir alta de trabajador con error controlado y medir expiración/recuperación tras cierre abrupto. | Evidencia aislada por rol y conformidad temporal de sesión. |
+| DT-05/10 Préstamos y Devoluciones | Registro, navegación, selector, aprobación posterior, rechazo y devolución aceptados manualmente en A.6. Siguen regla de vencimiento tras la hora y prueba PostgreSQL de concurrencia. | Ratificación del límite y regresión granular, revisión de préstamos cerrados por baja en indicadores. |
+| DT-06/07/10 | Bajas e Importación tienen API e historial WPF. Bajas por talla, préstamos múltiples, reimportación y política parcial siguen abiertos. | Completar acciones WPF, confirmar reglas y reproducir con datos/roles reales aislados. |
+| DT-08/09/10 | Dump y comprobación de catálogo, restauración temporal implementada; la vigente permanece bloqueada. Historial WPF sin acciones completas. | Verificar herramientas PostgreSQL en entorno autorizado, flujo WPF y recuperación integral separada. |
+| DT-11/12 | Configuración HTTPS manual y despliegue script del servidor presentes. Descubrimiento LAN, instalador cliente, catálogo vivo, fixture seguro y prueba entre equipos pendientes. | Matriz LAN, revisión SQL de solo lectura y prueba preaprovisionada sin migraciones. |
+| DT-13 Indicadores y presentación | Resumen administrativo y XLSX reales en API; dashboard vacío fijo y opciones Alertas, Aprobaciones y Reportes sin vista conectada. | Conectar reportes, aclarar estado de bajas/préstamos, separar unidades y probar datos reales y temas. |
+| DT-14 Autoautorización | Aceptación funcional de Persona A. Ratificación administrativa pendiente por contradicción con la política original. | Decisión formal y pruebas de permisos por rol y solicitud. |
+| DT-15 Tallas e histórico | Agotamiento completo y salida pendiente con talla específica bloqueados. Bajas pueden desalinear talla y total. Productos históricos sin control no deben mutarse automáticamente. | Resolver criterios compatibles con esquema vigente, mantener bloqueos hasta resolución, validar sumas y trazabilidad. |
+| DT-16 Respaldo integral | Documentos e imágenes quedan fuera del dump. Hay ventana de commit incierto y reconciliación de huérfanos. | Paquete consistente con manifiesto verificable, restauración en otro destino y pruebas de archivos/referencias. |
+| DT-17 Operación del servidor | Tarea LocalSystem y producción protegida por ACL, con configuración y PFX que deben preservarse al actualizar. Validación local no acredita puesta en marcha en sitio. | Ensayar cuenta de privilegio mínimo, arranque y actualización, firewall, certificados, acceso UNC y recuperación fuera del equipo. |
+
+El [plan unificado](Plan_Finalizacion_RERUM.md) concentra los pendientes. Los responsables A/B de la tabla original se conservan como antecedente. La ejecución restante es conjunta sobre una sola línea de trabajo.
+
+## F.1 — Persistencia y validación PostgreSQL
+
+El desarrollador validó el fixture y los permisos por columna para los escenarios de la suite en PostgreSQL 17 aislado en `localhost:5433`, con cuentas separadas. Reportó compilación satisfactoria, 464 pruebas, 461 aprobadas, 0 fallidas y 3 omitidas, 77,5 segundos de pruebas y 79 segundos en total. La aceptación cubre el rollback de base de datos verificado por los casos existentes. Quedan pendientes el rollback documental integral, las carreras cruzadas todavía sin prueba, la restauración opcional, el cotejo de permisos con las instalaciones existentes, la reconciliación del historial EF Core, el agotamiento completo por talla y la ratificación formal de la autoautorización. [Infraestructura de pruebas PostgreSQL](Infraestructura_Pruebas_PostgreSQL.md).

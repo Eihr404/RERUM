@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Rerum.Application.Configuration;
 using Rerum.Infrastructure.Exportacion;
 using Rerum.Infrastructure.Indicadores;
+using Rerum.Infrastructure.Persistence;
 
 namespace Rerum.IntegrationTests;
 
@@ -88,10 +89,16 @@ public sealed class IndicadoresTests : IClassFixture<BaseDatosFixture>
         Assert.Equal(1, resultado.BajasPendientes);
     }
 
+}
+
+public sealed class IndicadoresSinBaseTests
+{
     [Fact]
     public async Task ResumenRechazaUnRangoInvertido()
     {
-        await using var contexto = _fixture.CrearContexto();
+        var opciones = new DbContextOptionsBuilder<RerumDbContext>()
+            .UseNpgsql("Host=127.0.0.1;Port=1;Database=sin_conexion;Username=prueba").Options;
+        await using var contexto = new RerumDbContext(opciones);
         var servicio = new IndicadoresService(contexto, ZonaHorariaRerum.Desde(null), TimeProvider.System);
 
         await Assert.ThrowsAsync<ArgumentException>(() => servicio.ObtenerResumenAsync(

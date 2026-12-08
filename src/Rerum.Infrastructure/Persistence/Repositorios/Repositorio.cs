@@ -35,7 +35,14 @@ public class Repositorio<TEntidad, TClave> : IRepositorio<TEntidad, TClave>
     public virtual async Task AgregarAsync(TEntidad entidad, CancellationToken cancellationToken = default)
         => await _conjunto.AddAsync(entidad, cancellationToken).ConfigureAwait(false);
 
-    public virtual void Actualizar(TEntidad entidad) => _conjunto.Update(entidad);
+    public virtual void Actualizar(TEntidad entidad)
+    {
+        if (Contexto.Entry(entidad).State == EntityState.Detached)
+        {
+            _conjunto.Update(entidad);
+        }
+        // Para entidades rastreadas, EF Core detecta los cambios sin reescribir columnas intactas.
+    }
 
     public virtual void Eliminar(TEntidad entidad) => _conjunto.Remove(entidad);
 

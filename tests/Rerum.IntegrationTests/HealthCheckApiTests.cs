@@ -15,8 +15,16 @@ public sealed class HealthCheckApiTests
     [PruebaPostgresFact]
     public async Task PostgreSqlDisponibleDevuelveOk()
     {
-        string cadena = Environment.GetEnvironmentVariable("RERUM_TEST_CONNECTION")!;
-        await VerificarApiAsync(cadena, HttpStatusCode.OK, "Healthy");
+        var fixture = new BaseDatosFixture();
+        try
+        {
+            await fixture.InitializeAsync();
+            await VerificarApiAsync(fixture.CadenaConexionPrueba, HttpStatusCode.OK, "Healthy");
+        }
+        finally
+        {
+            await fixture.DisposeAsync();
+        }
     }
 
     [Theory]
