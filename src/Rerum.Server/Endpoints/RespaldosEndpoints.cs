@@ -17,7 +17,7 @@ public static class RespaldosEndpoints
         grupo.MapGet("", ListarAsync);
         grupo.MapPost("", GenerarAsync);
         grupo.MapPost("/{id:int}/verificar", VerificarAsync);
-        grupo.MapPost("/{id:int}/restaurar-prueba", RestauracionBloqueada);
+        grupo.MapPost("/{id:int}/restaurar-prueba", RestaurarEnPruebaAsync);
         grupo.MapPost("/{id:int}/restaurar", RestauracionBloqueada);
 
         return rutas;
@@ -79,6 +79,23 @@ public static class RespaldosEndpoints
     private static IResult RestauracionBloqueada()
         => ErroresOperaciones.Error(StatusCodes.Status403Forbidden, "restauracion_deshabilitada",
             "La restauración requiere un procedimiento de mantenimiento autorizado.");
+
+    private static async Task<IResult> RestaurarEnPruebaAsync(
+        int id,
+        IRespaldosService servicio,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            ResultadoRestauracionPrueba resultado = await servicio
+                .RestaurarEnPruebaAsync(id, cancellationToken).ConfigureAwait(false);
+            return resultado.Exitoso ? Results.Ok(resultado) : Results.Conflict(resultado);
+        }
+        catch (Exception ex) when (ErroresOperaciones.Traducir(ex) is { } error)
+        {
+            return error;
+        }
+    }
 
 
     private static RespaldoDto Mapear(RespaldoResultado respaldo) => new()

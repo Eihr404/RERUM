@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using Rerum.Desktop.Modules.Autenticacion.ViewModels;
+using Rerum.Desktop.Modules.Prestamos.Views;
 using Rerum.Desktop.Services;
 using Rerum.Desktop.Services.Conexion;
 using Rerum.Desktop.Views;
@@ -95,11 +96,12 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     public ContextoModulo? ContenidoUsuarios => EnUsuarios ? Modulos : null;
     public ConsultaModulo? ContenidoConsulta => Modulos is { Sesion.EstaAutenticado: true } contexto
         && RutaConsulta is { } ruta ? new(contexto, ruta) : null;
+    public PrestamosModulo? ContenidoPrestamos => Modulos is { Sesion.EstaAutenticado: true } contexto
+        && EnPrestamos ? new(contexto, Ruta?.Titulo ?? "Préstamos") : null;
     public bool EnConsulta => Modulos?.Sesion.EstaAutenticado == true && RutaConsulta is not null;
 
     private string? RutaConsulta => Ruta?.Titulo switch
     {
-        "Préstamos" or "Devoluciones" => "/prestamos",
         "Bajas" when Sesion?.EsAdministrador == true => "/bajas",
         "Importación" when Sesion?.EsAdministrador == true => "/importacion/historial",
         "Respaldos" when Sesion?.EsAdministrador == true => "/respaldos",
@@ -137,6 +139,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
             {
                 Notificar(nameof(EnInicio));
                 Notificar(nameof(EnConfiguracion));
+                Notificar(nameof(EnPrestamos));
                 NotificarAuditoria();
                 NotificarModulos();
             }
@@ -160,6 +163,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     }
 
     public bool EnTrabajadores => Ruta?.Titulo == "Trabajadores" && Modulos?.Sesion.EstaAutenticado == true;
+    public bool EnPrestamos => Ruta?.Titulo is "Préstamos" or "Devoluciones";
     public bool EnUsuarios => Ruta?.Titulo == "Usuarios" && Modulos?.Sesion.UsuarioActual is
     { Activo: true, Rol: "r_admin", SoloLectura: false } && Modulos.Sesion.EstaAutenticado;
 
@@ -175,6 +179,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
         Notificar(nameof(ContenidoUsuarios));
         Notificar(nameof(ContenidoConsulta));
         Notificar(nameof(EnConsulta));
+        Notificar(nameof(ContenidoPrestamos));
     }
 
     public string Busqueda

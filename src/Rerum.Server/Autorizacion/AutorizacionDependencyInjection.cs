@@ -59,7 +59,8 @@ public static class AutorizacionDependencyInjection
             .Get<RespaldosOptions>() ?? new RespaldosOptions());
         servicios.AddSingleton<IHerramientasRespaldo>(proveedor => new HerramientasRespaldoPostgres(
             proveedor.GetRequiredService<IConfiguration>().GetConnectionString("Rerum"),
-            proveedor.GetRequiredService<RespaldosOptions>()));
+            proveedor.GetRequiredService<RespaldosOptions>(),
+            proveedor.GetRequiredService<IConfiguration>().GetConnectionString("RerumMantenimiento")));
         servicios.AddScoped<IRespaldosService, RespaldosService>();
 
         return servicios;

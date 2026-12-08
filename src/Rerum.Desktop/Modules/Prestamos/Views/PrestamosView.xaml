@@ -1,0 +1,54 @@
+<UserControl x:Class="Rerum.Desktop.Modules.Prestamos.Views.PrestamosView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Loaded="OnLoaded" IsVisibleChanged="OnIsVisibleChanged">
+    <Grid x:Name="Contenido">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <DockPanel Grid.Row="0" Margin="0,0,0,14">
+            <StackPanel>
+                <TextBlock x:Name="Titulo" Text="Préstamos y devoluciones" Style="{StaticResource TituloPagina}"/>
+                <TextBlock Text="Registre activos, gestione aprobaciones y documente las devoluciones." Style="{StaticResource TextoAuxiliar}"/>
+            </StackPanel>
+            <Button Content="Actualizar" Click="Actualizar_Click" Style="{StaticResource BotonSecundario}" DockPanel.Dock="Right"/>
+        </DockPanel>
+        <Border Grid.Row="1" Style="{StaticResource BarraFiltros}" Margin="0,0,0,10">
+            <WrapPanel>
+                <StackPanel Margin="0,0,10,4"><TextBlock Text="Estado" Style="{StaticResource TextoAuxiliar}"/><ComboBox x:Name="FiltroEstado" Width="145"><ComboBoxItem Content="Todos"/><ComboBoxItem Content="Abiertos"/><ComboBoxItem Content="Atrasados"/><ComboBoxItem Content="Devueltos"/></ComboBox></StackPanel>
+                <StackPanel Margin="0,0,10,4"><TextBlock Text="ID trabajador" Style="{StaticResource TextoAuxiliar}"/><TextBox x:Name="FiltroTrabajador" Width="110"/></StackPanel>
+                <StackPanel Margin="0,0,10,4"><TextBlock Text="Código" Style="{StaticResource TextoAuxiliar}"/><TextBox x:Name="FiltroCodigo" Width="150"/></StackPanel>
+                <StackPanel Margin="0,0,10,4"><TextBlock Text="Desde (AAAA-MM-DD)" Style="{StaticResource TextoAuxiliar}"/><TextBox x:Name="FiltroDesde" Width="145"/></StackPanel>
+                <StackPanel Margin="0,0,10,4"><TextBlock Text="Hasta (AAAA-MM-DD)" Style="{StaticResource TextoAuxiliar}"/><TextBox x:Name="FiltroHasta" Width="145"/></StackPanel>
+                <StackPanel Margin="0,0,10,4"><TextBlock Text="ID categoría/área" Style="{StaticResource TextoAuxiliar}"/><TextBox x:Name="FiltroCategoria" Width="120"/></StackPanel>
+                <Button Content="Filtrar" Click="Actualizar_Click" Style="{StaticResource BotonSecundario}" VerticalAlignment="Bottom"/>
+            </WrapPanel>
+        </Border>
+        <Border Grid.Row="2" Style="{StaticResource Tarjeta}" Margin="0,0,0,10" x:Name="PanelCrear">
+            <WrapPanel VerticalAlignment="Center">
+                <TextBlock Text="Nuevo préstamo" Style="{StaticResource TituloSeccion}" Margin="0,0,14,0" VerticalAlignment="Center"/>
+                <Button Content="Nuevo préstamo" Click="Crear_Click" Style="{StaticResource BotonPrimario}"/>
+                <TextBlock Text="El asistente puede solicitar préstamos; los activos se escanean en el formulario." Style="{StaticResource TextoAuxiliar}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+            </WrapPanel>
+        </Border>
+        <DataGrid x:Name="Tabla" Grid.Row="3" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionMode="Single" AutomationProperties.Name="Préstamos">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="55"/>
+                <DataGridTextColumn Header="Trabajador" Binding="{Binding Trabajador}" Width="*"/>
+                <DataGridTextColumn Header="Activos" Binding="{Binding Resumen}" Width="2*"/>
+                <DataGridTextColumn Header="Salida" Binding="{Binding FechaHoraSalida, StringFormat={}{0:yyyy-MM-dd HH:mm}}" Width="145"/>
+                <DataGridTextColumn Header="Límite" Binding="{Binding FechaHoraLimite, StringFormat={}{0:yyyy-MM-dd HH:mm}}" Width="145"/>
+                <DataGridTextColumn Header="Estado" Binding="{Binding EstadoPrestamo}" Width="100"/>
+                <DataGridTextColumn Header="Aprobación" Binding="{Binding EstadoAprobacion}" Width="110"/>
+            </DataGrid.Columns>
+        </DataGrid>
+        <DockPanel Grid.Row="4" Margin="0,10,0,0">
+            <TextBlock x:Name="Mensaje" Style="{StaticResource TextoAuxiliar}" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+            <WrapPanel DockPanel.Dock="Right">
+                <Button x:Name="Aprobar" Content="Aprobar" Click="Aprobar_Click" Style="{StaticResource BotonPrimario}" Margin="3"/>
+                <Button x:Name="Rechazar" Content="Rechazar" Click="Rechazar_Click" Style="{StaticResource BotonPeligro}" Margin="3"/>
+                <Button x:Name="Devolver" Content="Devolver" Click="Devolver_Click" Style="{StaticResource BotonSecundario}" Margin="3"/>
+                <Button x:Name="Documentos" Content="Documentos" Click="Documentos_Click" Style="{StaticResource BotonSecundario}" Margin="3"/>
+                <Button x:Name="ConfigurarHora" Content="Cambiar hora límite" Click="CambiarHora_Click" Style="{StaticResource BotonSecundario}" Margin="3"/>
+            </WrapPanel>
+        </DockPanel>
+    </Grid>
+</UserControl>

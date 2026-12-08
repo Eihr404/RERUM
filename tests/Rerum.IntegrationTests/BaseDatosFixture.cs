@@ -18,6 +18,8 @@ public sealed class BaseDatosFixture : IAsyncLifetime
 
     public DbContextOptions<RerumDbContext> Opciones { get; private set; } = null!;
 
+    public string CadenaConexionPrueba { get; private set; } = string.Empty;
+
     public ContextoAuditoria ContextoAuditoria { get; } = new();
 
     public async Task InitializeAsync()
@@ -42,6 +44,7 @@ public sealed class BaseDatosFixture : IAsyncLifetime
         {
             Database = _nombreBase
         };
+        CadenaConexionPrueba = prueba.ConnectionString;
 
         await EjecutarSqlAsync(
             _cadenaMantenimiento,
