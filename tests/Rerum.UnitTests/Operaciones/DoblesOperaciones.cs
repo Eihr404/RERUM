@@ -1,5 +1,7 @@
 using Rerum.Application.Abstractions;
+using Rerum.Application.Compras;
 using Rerum.Application.Operaciones;
+using Rerum.Application.Productos;
 using Rerum.Domain.Entidades;
 using Rerum.Domain.Enums;
 using Rerum.UnitTests.Autenticacion;
@@ -80,6 +82,44 @@ internal sealed class ProductosMemoria : RepositorioMemoria<Producto, string>, I
 
     public Task<bool> ExisteAsync(string codigoBarras, CancellationToken cancellationToken = default)
         => Task.FromResult(Lista.Any(producto => producto.CodigoBarras == codigoBarras));
+
+    public List<(string Codigo, DateOnly Fecha, string? Alternativo)> Adquisiciones { get; } = [];
+
+    public Dictionary<string, Medida> Unidades { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, IReadOnlyList<CantidadPorTalla>> TallasProducto { get; } = new(StringComparer.Ordinal);
+
+    public async Task<DetalleProducto?> ObtenerDetalleAsync(string codigo, CancellationToken ct)
+        => await ObtenerPorIdAsync(codigo, ct) is { } item ? new(item, [],
+            Unidades.TryGetValue(codigo, out var medida) ? [medida] : [],
+            TallasProducto.TryGetValue(codigo, out var tallas) ? tallas.Select(talla => new TallaProducto
+            {
+                IdTalla = talla.IdTalla,
+                CantidadTalla = talla.Cantidad
+            }).ToArray() : [], []) : null;
+
+    public Task AplicarSaldoTallaAsync(string codigo, int idTalla, int cantidad, CancellationToken ct)
+    {
+        var tallas = TallasProducto.GetValueOrDefault(codigo) ?? [];
+        TallasProducto[codigo] = tallas.Where(item => item.IdTalla != idTalla).Append(new(idTalla, cantidad)).ToArray();
+        return Task.CompletedTask;
+    }
+
+    public Task RegistrarDatosAdquisicionAsync(Producto producto, DateOnly fecha, string? codigoAlternativo,
+        int? medida, IReadOnlyList<CantidadPorTalla> tallas, CancellationToken ct)
+    {
+        if (medida is int id)
+        {
+            Unidades[producto.CodigoBarras] = new() { Id = id, Nombre = "Litro" };
+        }
+
+        if (tallas.Count > 0)
+        {
+            TallasProducto[producto.CodigoBarras] = tallas.ToArray();
+        }
+
+        Adquisiciones.Add((producto.CodigoBarras, fecha, codigoAlternativo));
+        return Task.CompletedTask;
+    }
 
     public Task<bool> TieneRelacionesAsync(string codigoBarras, CancellationToken cancellationToken = default)
         => Task.FromResult(ConRelaciones.Contains(codigoBarras));
@@ -214,6 +254,27 @@ internal sealed class EstadosPrestamoMemoria : RepositorioMemoria<EstadoPrestamo
             string.Equals(Rerum.Domain.Comun.EnumDb.ACodigo(estado.Codigo), codigo, StringComparison.Ordinal)));
 }
 
+internal sealed class ProveedoresMemoria() : RepositorioMemoria<Proveedor, int>(
+    item => item.Id, item => item.Id, (item, id) => item.Id = id), IProveedorRepositorio
+{
+    public Task<bool> ExisteCodigoAsync(string codigo, CancellationToken cancellationToken = default)
+        => Task.FromResult(Elementos.Any(item => item.Codigo == codigo));
+}
+
+internal sealed class ComprasMemoria() : RepositorioMemoria<Compra, int>(
+    item => item.Id, item => item.Id, (item, id) => item.Id = id), ICompraRepositorio
+{
+    public Task<Compra?> ObtenerConDetallesAsync(int id, CancellationToken cancellationToken = default)
+        => ObtenerPorIdAsync(id, cancellationToken);
+
+    public Task<IReadOnlyList<Compra>> ListarPendientesAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<Compra>>(Elementos.Where(item => item.Estado == EstadoCompra.Pendiente).ToArray());
+}
+
+internal sealed class MedidasMemoria() : RepositorioMemoria<Medida, int>(item => item.Id), IMedidaRepositorio;
+
+internal sealed class TallasMemoria() : RepositorioMemoria<Talla, int>(item => item.Id), ITallaRepositorio;
+
 internal sealed class UnidadDeTrabajoOperaciones : IUnidadDeTrabajo
 {
     public UsuarioRepositorioFalso Usuarios { get; } = new();
@@ -270,17 +331,25 @@ internal sealed class UnidadDeTrabajoOperaciones : IUnidadDeTrabajo
 
     public ISesionRepositorio Sesiones => throw new NotSupportedException();
 
-    public IProveedorRepositorio Proveedores => throw new NotSupportedException();
+    public ProveedoresMemoria Proveedores { get; } = new();
 
-    public ICompraRepositorio Compras => throw new NotSupportedException();
+    IProveedorRepositorio IUnidadDeTrabajo.Proveedores => Proveedores;
+
+    public ComprasMemoria Compras { get; } = new();
+
+    ICompraRepositorio IUnidadDeTrabajo.Compras => Compras;
 
     public IMovimientoRepositorio Movimientos => throw new NotSupportedException();
 
-    public IAuditoriaRepositorio Auditoria => throw new NotSupportedException();
+    public AuditoriaRepositorioFalso Auditoria { get; } = new();
 
-    public IMedidaRepositorio Medidas => throw new NotSupportedException();
+    IAuditoriaRepositorio IUnidadDeTrabajo.Auditoria => Auditoria;
 
-    public ITallaRepositorio Tallas => throw new NotSupportedException();
+    public MedidasMemoria Medidas { get; } = new();
+    IMedidaRepositorio IUnidadDeTrabajo.Medidas => Medidas;
+
+    public TallasMemoria Tallas { get; } = new();
+    ITallaRepositorio IUnidadDeTrabajo.Tallas => Tallas;
 
     public IAreaProveedorRepositorio AreasProveedor => throw new NotSupportedException();
 

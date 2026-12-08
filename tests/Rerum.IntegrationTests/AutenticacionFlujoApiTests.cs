@@ -139,6 +139,52 @@ public sealed class AutenticacionFlujoApiTests
         Assert.Equal(HttpStatusCode.MethodNotAllowed, alta.StatusCode);
     }
 
+    [Fact]
+    public async Task AdquisicionesRestringenRolesYValidanDatosAntesDePersistir()
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        entorno.SembrarUsuario("admin.adquisiciones", RolUsuario.Admin, PasswordBase);
+        entorno.SembrarUsuario("asistente.adquisiciones", RolUsuario.Asistente, PasswordBase);
+        var admin = await entorno.LoginOkAsync("admin.adquisiciones", PasswordBase);
+        var asistente = await entorno.LoginOkAsync("asistente.adquisiciones", PasswordBase);
+        Assert.NotNull(admin);
+        Assert.NotNull(asistente);
+
+        using var proveedores = await entorno.EnviarConTokenAsync(HttpMethod.Get, "/api/proveedores", asistente.Token);
+        Assert.Equal(HttpStatusCode.Forbidden, proveedores.StatusCode);
+        using var compras = await entorno.EnviarConTokenAsync(HttpMethod.Post, "/api/compras", asistente.Token, new { });
+        Assert.Equal(HttpStatusCode.Forbidden, compras.StatusCode);
+        using var vacia = await entorno.EnviarConTokenAsync(HttpMethod.Post, "/api/compras", admin.Token, new { });
+        Assert.Equal(HttpStatusCode.BadRequest, vacia.StatusCode);
+        using var mezcla = await entorno.EnviarConTokenAsync(HttpMethod.Post, "/api/compras", admin.Token,
+            new
+            {
+                IdProveedor = 1,
+                Fecha = "2026-12-07",
+                ConfirmarAltas = true,
+                Detalles = new[] {
+                new { CodigoBarras = "EXISTENTE", Cantidad = 1, PrecioUnitario = 1, ProductoNuevo = (object?)null },
+                new { CodigoBarras = "", Cantidad = 1, PrecioUnitario = 1, ProductoNuevo = (object?)new { IdCategoria = 1, Nombre = "Alta", Tipo = "Activo" } }
+            }
+            });
+        Assert.Equal(HttpStatusCode.BadRequest, mezcla.StatusCode);
+        Assert.Contains("Detalles", (await mezcla.Content.ReadFromJsonAsync<RespuestaError>())!.Errores.Keys);
+        using var estado = await entorno.EnviarConTokenAsync(HttpMethod.Get, "/api/compras?estado=OTRO", admin.Token);
+        Assert.Equal(HttpStatusCode.BadRequest, estado.StatusCode);
+        using var proveedor = await entorno.EnviarConTokenAsync(HttpMethod.Post, "/api/proveedores", admin.Token, new { });
+        Assert.Equal(HttpStatusCode.BadRequest, proveedor.StatusCode);
+        using var telefono = await entorno.EnviarConTokenAsync(HttpMethod.Post, "/api/proveedores", admin.Token,
+            new { Codigo = "PRUEBA", Nombre = "Prueba", Telefono = "abc" });
+        Assert.Equal(HttpStatusCode.BadRequest, telefono.StatusCode);
+        Assert.Contains("Telefono", (await telefono.Content.ReadFromJsonAsync<RespuestaError>())!.Errores.Keys);
+        using var correo = await entorno.EnviarConTokenAsync(HttpMethod.Post, "/api/proveedores", admin.Token,
+            new { Codigo = "PRUEBA", Nombre = "Prueba", Telefono = "0991234567", CorreoContacto = "invalido" });
+        Assert.Equal(HttpStatusCode.BadRequest, correo.StatusCode);
+        Assert.Contains("CorreoContacto", (await correo.Content.ReadFromJsonAsync<RespuestaError>())!.Errores.Keys);
+        using var borrar = await entorno.EnviarConTokenAsync(HttpMethod.Delete, "/api/proveedores/1", admin.Token);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, borrar.StatusCode);
+    }
+
     private sealed class ConsultaAuditoriaPruebas : IConsultaAuditoria
     {
         public Task<(IReadOnlyList<RegistroAuditoria> Registros, int Total)> ListarAsync(
@@ -767,6 +813,7 @@ public sealed class AutenticacionFlujoApiTests
             app.MapTrabajadoresEndpoints();
             app.MapCatalogosInventarioEndpoints();
             app.MapProductosEndpoints();
+            app.MapAdquisicionesEndpoints();
             app.MapRespaldosEndpoints();
             app.MapGet("/api/protegido", static () => Results.Ok(new { ok = true }))
                 .RequireAuthorization();

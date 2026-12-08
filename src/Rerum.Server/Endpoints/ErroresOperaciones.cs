@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Rerum.Application.Aprobaciones;
+using Rerum.Application.Compras;
 using Rerum.Application.Operaciones;
 using Rerum.Domain.Comun;
 using Rerum.Server.Errores;
@@ -18,6 +19,7 @@ internal static class ErroresOperaciones
             "solicitud_no_encontrada",
             "La solicitud de aprobación no existe."),
         AccesoOperacionDenegadoException => Error(StatusCodes.Status403Forbidden, "acceso_denegado", MensajeSeguro("AccesoOperacionDenegadoException")),
+        ControlExistenciasCompraException error => Error(StatusCodes.Status409Conflict, error.Codigo, error.Message),
         ConflictoOperacionException => Error(StatusCodes.Status409Conflict, "conflicto", MensajeSeguro("ConflictoOperacionException")),
         ReglaNegocioException => Error(StatusCodes.Status409Conflict, "regla_negocio", MensajeSeguro("ReglaNegocioException")),
         ArgumentException => Error(StatusCodes.Status400BadRequest, "datos_invalidos", MensajeSeguro("ArgumentException")),

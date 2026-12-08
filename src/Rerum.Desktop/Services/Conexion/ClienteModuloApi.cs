@@ -42,6 +42,6 @@ internal sealed class ClienteModuloApi(
         }
 
         throw new ApiClienteException(respuesta.CodigoHttp ?? HttpStatusCode.ServiceUnavailable,
-            respuesta.Error?.Codigo ?? respuesta.Estado.ToString(), respuesta.Mensaje);
+            respuesta.Error?.Codigo ?? respuesta.Estado.ToString(), respuesta.Mensaje, errores: respuesta.Error?.Errores);
     }
 }

@@ -17,7 +17,7 @@ El candidato temporal parte de `origin/develop` en `4f68976` y conserva el merge
 | DT-09 | Restauración: procedimiento de recuperación sin habilitar. | Las dos rutas se bloquean en API y tienen prueba HTTP. Leer el catálogo de un dump no verifica que pueda restaurarse. | Alta | DT-08, cuenta de mantenimiento, instalación, documentos y configuración | B con A | Restaurar en una base nueva inequívocamente identificada, verificar datos, archivos y permisos, y documentar recuperación en otro equipo. | Bloqueo vigente. Recuperación integral pendiente. |
 | DT-10 | WPF: flujos funcionales pendientes de Persona B. | Usuarios y trabajadores tienen pantallas integradas. Préstamos, devoluciones, bajas, importación y respaldos tienen consultas. | Media | Selectores de productos, catálogos, contratos, decisiones DT-05 a DT-09 | B | Validar flujos y permisos por rol. Completar las acciones aprobadas con transporte común, cancelación y manejo de errores. | Parcial. Diferido. |
 | DT-11 | LAN: descubrimiento y recuperación ante cambios de dirección. | Existen configuración manual y validación HTTPS. Descubrimiento y pruebas entre computadores siguen pendientes. | Media | Identidad HTTPS, instalación y recuperación | A con B | Descubrir servidor en LAN, conservar configuración manual, recuperar tras cambio de IP, verificar identidad antes de enviar credenciales y operar sin Internet. | Requisito pendiente. |
-| DT-12 | EF Core: reconciliación del esquema instalado por SQL. | Existen mapeos, scripts y migraciones versionadas. La correspondencia con el historial y los permisos de cada instalación requiere verificación. | Alta ante cambios de esquema | PostgreSQL, guía de desarrollo, despliegue | A y B | Comparar metadatos y esquema en instalación aislada, acordar la línea base y validar el procedimiento antes de autorizar cambios. | Pendiente. Bloquea cambios de esquema sin proceso aprobado. |
+| DT-12 | EF Core: reconciliación del esquema instalado por SQL. | Existen mapeos, scripts y migraciones versionadas. La correspondencia con el historial y los permisos de cada instalación requiere verificación. | Alta | PostgreSQL, guía de desarrollo, despliegue | A y B | Comparar en solo lectura la estructura y el historial y adaptar las pruebas a un entorno aislado ya aprovisionado. | Pendiente. El esquema y las migraciones se conservan. |
 
 ## Infraestructura disponible y orden de Persona A
 
@@ -34,3 +34,17 @@ El primer bloque de A debe entregar consultas y mantenimiento de categorías y �
 Para operaciones que alteren disponibilidad, reutilizar `EfectosInventario.BloquearActivosAsync` dentro de la transacción. PostgreSQL usa `pg_advisory_xact_lock` con la clave `INVENTARIO_ACTIVOS` y el identificador 1. Revalidar disponibilidad después del bloqueo y confirmar la escritura y la auditoría juntas. Si la operación también necesita el bloqueo de trabajadores, adquirir inventario primero. La importación tiene un bloqueo propio. Coordinar ese flujo con la administración de códigos y productos para respaldar su unicidad en la misma base.
 
 La comparación de esquema en esta etapa es estática. Antes de aceptar la primera escritura de Persona A verificar permisos efectivos, claves únicas, referencias y auditoría en una base aislada. Mantener el historial de EF Core como actividad separada.
+
+### Compatibilidad de inventario por talla
+
+- **Bajas.** La baja lógica pone a cero la cantidad general. Revisar con Persona B cómo reconciliar el saldo por talla en la misma transacción antes de aceptar bajas de esos consumibles. Las bajas físicas conservan el bloqueo por referencias.
+- **Importación.** Validar en la depuración final la interoperabilidad de los códigos históricos importados con códigos comerciales y bajas. Se mantiene el alta de activos y el orden de bloqueos acordado.
+- **Préstamos y consultas.** Validar que los activos históricos siguen siendo elegibles según la regla vigente, y que las consultas muestran medidas o tallas sin cambiar sus contratos.
+
+## Presentación detectada en A.5
+
+- Unificar el formato de fechas entre la tabla y el detalle de compras.
+- Mostrar en horario local las fechas UTC en los detalles de auditoría.
+- Traducir los nombres técnicos de entidades y propiedades en auditoría.
+- Revisar los identificadores de productos y relaciones que aparecen vacíos.
+- Mostrar etiquetas legibles para los estados que aparecen como números.

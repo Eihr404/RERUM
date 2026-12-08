@@ -20,6 +20,7 @@
 6. **Todo por filtros y accesible.** Las listas nacen con filtros, paginación y tipografía grande.
 7. **Sin secretos en el repositorio.** Contraseñas, cadenas de conexión y tokens van en variables de entorno o user secrets.
 8. **Documentar lo que falta.** Al cerrar un paso, la guía de progreso indica qué se hizo y qué paso sigue.
+9. **Compatibilidad obligatoria con PostgreSQL.** Todos los módulos reutilizan el esquema existente. Quedan excluidos cambios a tablas, columnas, tipos, restricciones, claves, relaciones y secuencias, así como generar o aplicar migraciones. Los permisos mínimos se preparan en scripts separados.
 
 ---
 
@@ -315,10 +316,13 @@ La actividad de planificación establece criterios para el despliegue y la recup
 - [ ] Estado `PENDIENTE/APROBADA/RECHAZADA/ANULADA`.
 - [ ] Aprobación.
 - [ ] Al aprobar, ingresar stock y actualizar costo si corresponde.
+- Mantener dos flujos separados. Las altas confirmadas por el Administrador se aplican al registrar la compra. Las reposiciones de consumibles existentes quedan pendientes hasta la aprobación posterior. Para el control por tallas se registra la cantidad total y el administrador define el desglose durante la aprobación. Las líneas por medida y por talla se aplican en la misma transacción.
 - [ ] Documentos por ruta (abrir, mostrar, verificar, actualizar).
 - [ ] Filtros.
 
 ### Paso 2.6 — Inventario y movimientos
+
+El flujo de aprobación debe conservar su esquema. sal_d_prod almacena la cantidad por producto y carece de desglose por talla. Mantener pendientes los movimientos por talla que requieran aprobación posterior hasta acordar un flujo compatible con las reglas vigentes. Aplicar el control de inventario compartido en las operaciones autorizadas.
 
 **Responsabilidad:** Persona A.
 
@@ -596,7 +600,7 @@ Las actividades sin número propio se mantienen dentro de las fases existentes. 
 | Información | Dashboard e indicadores de compras, consumo e inventario. | Indicadores administrativos, de préstamos y bajas. Infraestructura común para exportar Excel. | Los indicadores consumen datos de operaciones validadas. La exportación de A depende de la interfaz común de B. |
 | Despliegue y recuperación | Descubrimiento automático del servidor e instalador del cliente. | Respaldos y restauración, instalador del servidor y recuperación. | A y B acuerdan HTTPS, identidad del servidor y configuración manual. Prueban juntos instalación sin Internet, cambio de IP y recuperación en otro equipo. |
 
-La coordinación de migraciones, las pruebas de concurrencia y LAN, la integración, la aceptación y la entrega son compartidas. Cada persona mantiene sus pruebas y documenta su avance. Los PR hacia `develop` registran dependencias, cambios compartidos y verificación de los contratos afectados. El descubrimiento automático y la reconciliación del historial de EF Core permanecen pendientes.
+La coordinación de privilegios, las pruebas de concurrencia y LAN, la integración, la aceptación y la entrega son compartidas. Cada persona mantiene sus pruebas y documenta su avance. Los PR hacia `develop` registran dependencias, cambios compartidos y verificación de los contratos afectados. El descubrimiento automático y la verificación en solo lectura del historial de EF Core permanecen pendientes.
 
 ### Riesgos registrados
 

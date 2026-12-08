@@ -3,9 +3,11 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Rerum.Contracts.Catalogos;
+using Rerum.Contracts.Compras;
 using Rerum.Contracts.Comun;
 using Rerum.Contracts.Productos;
 using Rerum.Contracts.Usuarios;
+using Rerum.Desktop.Modules.Adquisiciones;
 using Rerum.Desktop.Modules.Autenticacion.ViewModels;
 using Rerum.Desktop.Modules.Autenticacion.Views;
 using Rerum.Desktop.Modules.Catalogos;
@@ -119,6 +121,10 @@ public sealed class PresentacionAuditoriaTests
                     new ProductoWindow(propietario, producto, [], _ => throw new InvalidOperationException("Cancelar no debe guardar."),
                         _ => throw new InvalidOperationException("Sin imagen no se consulta."), CancellationToken.None),
                     new Window { Owner = propietario, Content = new ProductosView(), Width = 800, Height = 600 },
+                    new Window { Owner = propietario, Content = new ProveedoresView(), Width = 800, Height = 600 },
+                    new Window { Owner = propietario, Content = new ComprasView(), Width = 800, Height = 600 },
+                    ProveedoresView.EditorProveedor(propietario, [], null, new ClienteAdquisiciones(contexto), CancellationToken.None),
+                    FormularioCompra.Crear(propietario, contexto, new ClienteAdquisiciones(contexto), CancellationToken.None),
                     new AreasTrabajoDialog(contexto, areas, CancellationToken.None) { Owner = propietario },
                     new UsuarioDialog { Owner = propietario },
                     new UsuarioDialog(new UsuarioDto { Rol = "r_asistente", Activo = true }) { Owner = propietario },
@@ -133,6 +139,29 @@ public sealed class PresentacionAuditoriaTests
                     AbrirYCancelar(dialogo);
                 }
 
+                var rechazada = new VentanaAdquisiciones(propietario, "Guardar adquisición");
+                rechazada.AgregarAcciones("Guardar", () => Task.FromException<bool>(new ApiClienteException("Conflicto de prueba")));
+                var probarRechazo = rechazada.Dispatcher.InvokeAsync(() =>
+                {
+                    try
+                    {
+                        var guardar = ElementosVisuales(rechazada).OfType<Button>()
+                            .Single(item => Equals(item.Content, "Guardar"));
+                        guardar.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                        Assert.Equal("Conflicto de prueba", rechazada.Mensaje.Text);
+                        Assert.True(rechazada.IsVisible);
+                        Assert.True(propietario.IsVisible);
+                    }
+                    finally
+                    {
+                        rechazada.Close();
+                    }
+                }, DispatcherPriority.ApplicationIdle);
+                Assert.False(rechazada.ShowDialog());
+                probarRechazo.Task.GetAwaiter().GetResult();
+
+                VerificarEdicionDeLinea(propietario);
+                VerificarDistribucion(propietario);
                 bool configuracionVisible = false;
                 var cerrarConfiguracion = propietario.Dispatcher.InvokeAsync(() =>
                 {
@@ -152,6 +181,87 @@ public sealed class PresentacionAuditoriaTests
                 TemaVisual.Aplicar(false);
             }
         });
+
+    private static void VerificarDistribucion(Window propietario)
+    {
+        var linea = new DetalleCompraDto { Id = 17, CodigoBarras = "GUANTES", Cantidad = 5 };
+        var producto = new DetalleProductoDto(new ProductoDto { CodigoBarras = "GUANTES", Nombre = "Guantes" },
+            [], [], [new TallaAsignadaDto(1, "S", 10)], []);
+        var ventana = DistribuirCompraPorTallas.Crear(propietario, [(linea, producto)],
+            [new TallaDto { Id = 1, Nombre = "S" }, new TallaDto { Id = 2, Nombre = "M" }],
+            _ => throw new InvalidOperationException("Cancelar no debe aprobar."));
+        var validar = ventana.Dispatcher.InvokeAsync(() =>
+        {
+            try
+            {
+                var controles = ElementosVisuales(ventana).ToArray();
+                var aprobar = controles.OfType<Button>().Single(item => Equals(item.Content, "Aprobar compra"));
+                Assert.False(aprobar.IsEnabled);
+                var tallas = Assert.Single(controles.OfType<ComboBox>());
+                var cantidad = Assert.Single(controles.OfType<TextBox>());
+                var agregar = controles.OfType<Button>().Single(item => Equals(item.Content, "Añadir talla"));
+                tallas.SelectedIndex = 1;
+                cantidad.Text = "5";
+                agregar.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                Assert.True(aprobar.IsEnabled);
+                Assert.Contains(controles.OfType<TextBlock>(), item => item.Text.Contains("Diferencia: 0", StringComparison.Ordinal));
+            }
+            finally
+            {
+                ventana.Close();
+            }
+        }, DispatcherPriority.ApplicationIdle);
+        Assert.False(ventana.ShowDialog());
+        validar.Task.GetAwaiter().GetResult();
+    }
+
+    private static void VerificarEdicionDeLinea(Window propietario)
+    {
+        var producto = new DetalleProductoDto(new ProductoDto { CodigoBarras = "C-SINT", Nombre = "Consumible", Tipo = "Consumible" },
+            [], [new MedidaDto { Id = 1, Nombre = "Litro" }], [], []);
+        var original = new FormularioCompra.FilaCompra("Consumible", "Consumible",
+            new DetalleCompraRequest { CodigoBarras = "C-SINT", Cantidad = 3, PrecioUnitario = 2 });
+
+        FormularioCompra.FilaCompra? Editar(bool guardar)
+        {
+            var interaccion = propietario.Dispatcher.InvokeAsync(() =>
+            {
+                var ventana = propietario.OwnedWindows.OfType<VentanaAdquisiciones>().Single(item => item.IsVisible);
+                try
+                {
+                    var entradas = ElementosVisuales(ventana).OfType<TextBox>().Where(campo => campo.IsVisible).ToArray();
+                    Assert.Equal("3", entradas[0].Text);
+                    Assert.Equal("2", entradas[1].Text);
+                    entradas[0].Text = "4";
+                    entradas[1].Text = "5";
+                    if (guardar)
+                    {
+                        var boton = ElementosVisuales(ventana).OfType<Button>()
+                            .Single(item => Equals(item.Content, "Actualizar línea"));
+                        boton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                    }
+                }
+                finally
+                {
+                    if (ventana.IsVisible)
+                    {
+                        ventana.Close();
+                    }
+                }
+            }, DispatcherPriority.ApplicationIdle);
+            var resultado = FormularioCompra.EditarLinea(propietario, producto, [], [], [], original);
+            interaccion.Task.GetAwaiter().GetResult();
+            return resultado;
+        }
+
+        Assert.Null(Editar(guardar: false));
+        Assert.Equal(3m, original.Cantidad);
+        Assert.Equal(6m, original.Monto);
+        var editada = Assert.IsType<FormularioCompra.FilaCompra>(Editar(guardar: true));
+        Assert.Equal(4m, editada.Cantidad);
+        Assert.Equal(20m, editada.Monto);
+        Assert.Equal(original.Datos.CodigoBarras, editada.Datos.CodigoBarras);
+    }
 
     private static void AbrirYCancelar(Window ventana)
     {

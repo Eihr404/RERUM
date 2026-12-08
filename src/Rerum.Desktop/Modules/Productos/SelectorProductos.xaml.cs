@@ -13,6 +13,7 @@ internal sealed partial class SelectorProductos : UserControl, IDisposable
     private CancellationTokenSource? _vigencia;
     private CancellationTokenSource? _consulta;
     private int _pagina = 1;
+    internal bool ExigirCodigoInequivoco { get; set; }
     internal string? TipoRequerido { get; set; }
     internal string? EstadoRequerido { get; set; }
     internal ProductoDto? Seleccion => (Tabla.SelectedItem as FilaProducto)?.Producto;
@@ -107,7 +108,10 @@ internal sealed partial class SelectorProductos : UserControl, IDisposable
                     return;
                 }
 
-                var producto = (await cliente.DetalleAsync(texto, consulta.Token)).Producto;
+                var detalle = ExigirCodigoInequivoco
+                    ? await cliente.SeleccionarPorCodigoAsync(texto, consulta.Token)
+                    : await cliente.DetalleAsync(texto, consulta.Token);
+                var producto = detalle.Producto;
                 consulta.Token.ThrowIfCancellationRequested();
                 bool coincide = (tipo is null || producto.Tipo == tipo) && (estado is null || producto.Estado == estado)
                     && (categoria is null || producto.IdCategoria == categoria)

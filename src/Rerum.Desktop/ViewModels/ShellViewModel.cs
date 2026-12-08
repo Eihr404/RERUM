@@ -92,6 +92,13 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     public bool EnProductos => Ruta?.Titulo == "Productos" && Modulos?.Sesion.EstaAutenticado == true;
     public ContextoModulo? ContenidoProductos => EnProductos ? Modulos : null;
 
+    public bool EnProveedores => Ruta?.Titulo == "Proveedores" && Modulos is
+    { Sesion.EstaAutenticado: true, Sesion.UsuarioActual.Rol: "r_admin" };
+    public bool EnCompras => Ruta?.Titulo == "Compras" && Modulos is
+    { Sesion.EstaAutenticado: true, Sesion.UsuarioActual.Rol: "r_admin" };
+    public ContextoModulo? ContenidoProveedores => EnProveedores ? Modulos : null;
+    public ContextoModulo? ContenidoCompras => EnCompras ? Modulos : null;
+
     public ContextoModulo? ContenidoTrabajadores => EnTrabajadores ? Modulos : null;
     public ContextoModulo? ContenidoUsuarios => EnUsuarios ? Modulos : null;
     public ConsultaModulo? ContenidoConsulta => Modulos is { Sesion.EstaAutenticado: true } contexto
@@ -169,6 +176,10 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
 
     private void NotificarModulos()
     {
+        Notificar(nameof(EnProveedores));
+        Notificar(nameof(EnCompras));
+        Notificar(nameof(ContenidoProveedores));
+        Notificar(nameof(ContenidoCompras));
         Notificar(nameof(EnProductos));
         Notificar(nameof(ContenidoProductos));
         Notificar(nameof(EnCatalogos));

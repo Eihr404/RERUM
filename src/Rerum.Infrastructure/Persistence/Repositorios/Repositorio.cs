@@ -19,6 +19,8 @@ public class Repositorio<TEntidad, TClave> : IRepositorio<TEntidad, TClave>
 
     protected RerumDbContext Contexto { get; }
 
+    protected virtual IQueryable<TEntidad> ConsultaPaginada => _conjunto.AsNoTracking();
+
     public virtual async Task<TEntidad?> ObtenerPorIdAsync(
         TClave id,
         CancellationToken cancellationToken = default)
@@ -46,7 +48,7 @@ public class Repositorio<TEntidad, TClave> : IRepositorio<TEntidad, TClave>
         Func<IQueryable<TEntidad>, IOrderedQueryable<TEntidad>> ordenar, int pagina, int tamano,
         CancellationToken cancellationToken)
     {
-        var consulta = _conjunto.AsNoTracking().Where(filtro);
+        var consulta = ConsultaPaginada.Where(filtro);
         int total = await consulta.CountAsync(cancellationToken).ConfigureAwait(false);
         var elementos = await ordenar(consulta).Skip((pagina - 1) * tamano).Take(tamano)
             .ToListAsync(cancellationToken).ConfigureAwait(false);

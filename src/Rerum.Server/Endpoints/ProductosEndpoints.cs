@@ -71,8 +71,10 @@ public static class ProductosEndpoints
             });
         });
 
-    private static Task<IResult> DetalleAsync(string codigo, ProductosService servicio, CancellationToken ct)
-        => EjecutarAsync(async () => Results.Ok(Convertir(await servicio.DetalleAsync(codigo, ct).ConfigureAwait(false))));
+    private static Task<IResult> DetalleAsync(string codigo, bool? seleccion, ProductosService servicio, CancellationToken ct)
+        => EjecutarAsync(async () => Results.Ok(Convertir(seleccion == true
+            ? await servicio.SeleccionarPorCodigoAsync(codigo, ct).ConfigureAwait(false)
+            : await servicio.DetalleAsync(codigo, ct).ConfigureAwait(false))));
 
     private static Task<IResult> EditarAsync(string codigo, EditarDatosProductoRequest datos, ProductosService servicio, CancellationToken ct)
         => EjecutarAsync(async () => Results.Ok(Convertir(await servicio.EditarAsync(codigo,

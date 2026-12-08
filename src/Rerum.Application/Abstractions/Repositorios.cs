@@ -1,3 +1,4 @@
+using Rerum.Application.Compras;
 using Rerum.Application.Productos;
 using Rerum.Domain.Entidades;
 using Rerum.Domain.Enums;
@@ -51,6 +52,14 @@ public interface IProductoRepositorio : IRepositorio<Producto, string>
     Task<bool> ExisteAsync(string codigoBarras, CancellationToken cancellationToken = default);
 
     Task<bool> TieneRelacionesAsync(string codigoBarras, CancellationToken cancellationToken = default);
+
+    Task AplicarSaldoTallaAsync(string codigo, int idTalla, int cantidad, CancellationToken ct)
+        => throw new NotSupportedException();
+
+    Task RegistrarDatosAdquisicionAsync(Producto producto, DateOnly fecha, string? codigoAlternativo,
+        int? medida, IReadOnlyList<CantidadPorTalla> tallas, CancellationToken ct) => throw new NotSupportedException();
+
+    Task<bool> CodigoEsAmbiguoAsync(string codigo, CancellationToken ct) => Task.FromResult(false);
 
     Task<DetalleProducto?> ObtenerDetalleAsync(string codigo, CancellationToken ct)
         => throw new NotSupportedException();

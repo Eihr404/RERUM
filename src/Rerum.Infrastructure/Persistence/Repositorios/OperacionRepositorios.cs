@@ -13,11 +13,15 @@ public sealed class CompraRepositorio : Repositorio<Compra, int>, ICompraReposit
     {
     }
 
+    protected override IQueryable<Compra> ConsultaPaginada
+        => Consultar().AsNoTracking().Include(item => item.Proveedor);
+
     public async Task<Compra?> ObtenerConDetallesAsync(
         int id,
         CancellationToken cancellationToken = default)
         => await Consultar()
-            .Include(compra => compra.Detalles)
+            .Include(compra => compra.Proveedor)
+            .Include(compra => compra.Detalles).ThenInclude(detalle => detalle.Producto)
             .FirstOrDefaultAsync(compra => compra.Id == id, cancellationToken)
             .ConfigureAwait(false);
 
