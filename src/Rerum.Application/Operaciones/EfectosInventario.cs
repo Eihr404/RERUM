@@ -42,7 +42,7 @@ internal static class EfectosInventario
             }
 
             producto.MarcarPrestado();
-            unidad.Productos.Actualizar(producto);
+            unidad.Productos.ActualizarEstado(producto);
         }
     }
 
@@ -59,7 +59,7 @@ internal static class EfectosInventario
             if (producto is { Estado: EstadoProducto.Prestado })
             {
                 producto.MarcarDisponible();
-                unidad.Productos.Actualizar(producto);
+                unidad.Productos.ActualizarEstado(producto);
             }
         }
     }

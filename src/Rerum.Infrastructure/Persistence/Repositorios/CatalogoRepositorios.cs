@@ -76,9 +76,22 @@ public sealed class ProductoRepositorio : Repositorio<Producto, string>, IProduc
         return (elementos, total);
     }
 
+    public void ActualizarEstado(Producto producto)
+        => Contexto.Entry(producto).Property(item => item.Estado).IsModified = true;
+
     public async Task AplicarSaldoTallaAsync(string codigo, int idTalla, int cantidad, CancellationToken ct)
     {
         var vigente = await Contexto.TallasProducto.FindAsync([idTalla, codigo], ct).ConfigureAwait(false);
+        if (cantidad == 0)
+        {
+            if (vigente is not null)
+            {
+                Contexto.TallasProducto.Remove(vigente);
+            }
+
+            return;
+        }
+
         if (vigente is null)
         {
             await Contexto.TallasProducto.AddAsync(new()

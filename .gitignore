@@ -58,3 +58,5 @@ $RECYCLE.BIN/
 installer/Output/
 installer/*.msi
 installer/*.exe
+
+/storage/

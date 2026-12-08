@@ -289,12 +289,85 @@ public sealed class PrestamosServiceTests
             () => escenario.Servicio(presidente).CambiarHoraLimiteAsync("5 pm"));
     }
 
+    [Fact]
+    public async Task AsistenteAutoautorizaPrestamoConActorDeSesionYAuditoria()
+    {
+        Escenario escenario = new();
+        var solicitud = Solicitud("SL1-ADM-0001") with { AutorizarAhora = true };
+        var resultado = await escenario.Servicio(escenario.Asistente).CrearAsync(solicitud);
+        Assert.Equal("APROBADA", resultado.EstadoAprobacion);
+        Assert.Equal(escenario.Asistente.Id, resultado.IdAdmin);
+        Assert.Equal(escenario.Asistente.Id, resultado.IdAutoriza);
+        Assert.Equal(EstadoProducto.Prestado, Assert.Single(escenario.Unidad.Productos.Elementos).Estado);
+        Assert.Equal("PRESTAMO_AUTOAUTORIZADO", Assert.Single(escenario.Unidad.Auditoria.Elementos).Accion);
+    }
+
+    [Fact]
+    public async Task AsistenteNoPuedeAutoautorizarConSoloLectura()
+    {
+        Escenario escenario = new();
+        escenario.Asistente.SoloLectura = true;
+        var solicitud = Solicitud("SL1-ADM-0001") with { AutorizarAhora = true };
+        await Assert.ThrowsAsync<AccesoOperacionDenegadoException>(() => escenario.Servicio(escenario.Asistente).CrearAsync(solicitud));
+        Assert.Empty(escenario.Unidad.Prestamos.Elementos);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AprobacionConservaCabeceraYPersisteSoloLaDecision(bool administradorHistorico)
+    {
+        Escenario escenario = new();
+        var creado = await escenario.Servicio(escenario.Asistente).CrearAsync(Solicitud("SL1-ADM-0001"));
+        var pendiente = Assert.Single(escenario.Unidad.Prestamos.Elementos);
+        if (administradorHistorico)
+        {
+            pendiente.IdAdmin = escenario.Administrador.Id;
+        }
+
+        int solicitante = pendiente.IdAdmin;
+        await escenario.Aprobaciones().ResolverAsync(TipoSolicitudAprobacion.Prestamo, pendiente.Id, true);
+        Assert.Equal(EstadoAprobacion.Aprobada, pendiente.EstadoAprobacion);
+        Assert.Equal(solicitante, pendiente.IdAdmin);
+        Assert.Equal(creado.FechaHoraSalida, pendiente.FechaHoraSalida);
+        Assert.Equal(creado.FechaHoraLimite, pendiente.FechaHoraLimite);
+        Assert.Equal(escenario.Administrador.Id, pendiente.IdAutoriza);
+        Assert.Equal(EstadoProducto.Prestado, Assert.Single(escenario.Unidad.Productos.Elementos).Estado);
+        Assert.Equal(0, escenario.Unidad.Prestamos.Actualizaciones);
+        await Assert.ThrowsAsync<ReglaNegocioException>(() =>
+            escenario.Aprobaciones().ResolverAsync(TipoSolicitudAprobacion.Prestamo, pendiente.Id, true));
+    }
+
+    [Fact]
+    public async Task AdministradorNoPuedeRegistrarPendienteConUnaSolicitudManipulada()
+    {
+        Escenario escenario = new();
+        var resultado = await escenario.Servicio().CrearAsync(Solicitud("SL1-ADM-0001") with { AutorizarAhora = false });
+        Assert.Equal("APROBADA", resultado.EstadoAprobacion);
+        Assert.Equal(escenario.Administrador.Id, resultado.IdAutoriza);
+    }
+
+    [Fact]
+    public async Task FallaDePersistenciaDeLaDecisionSolicitaRollbackSinConfirmar()
+    {
+        Escenario escenario = new();
+        var pendiente = await escenario.Servicio(escenario.Asistente).CrearAsync(Solicitud("SL1-ADM-0001"));
+        int confirmaciones = escenario.Unidad.Confirmaciones;
+        escenario.Unidad.FalloEnGuardado = escenario.Unidad.Guardados + 1;
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            escenario.Aprobaciones().ResolverAsync(TipoSolicitudAprobacion.Prestamo, pendiente.Id, true));
+        Assert.Equal(1, escenario.Unidad.Reversiones);
+        Assert.Equal(confirmaciones, escenario.Unidad.Confirmaciones);
+    }
+
     private static SolicitudPrestamo Solicitud(string codigo) => new(1, null, [codigo]);
 
     private sealed class Escenario
     {
         public Escenario()
         {
+            Administrador.DebeCambiarPassword = false;
+            Asistente.DebeCambiarPassword = false;
             Unidad.Usuarios.Sembrar(Administrador);
             Unidad.Usuarios.Sembrar(Asistente);
             Unidad.Trabajadores.Sembrar(DatosOperaciones.NuevoTrabajador(1));

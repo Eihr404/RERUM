@@ -28,6 +28,7 @@ public static class PrestamosEndpoints
             .RequireAuthorization(PoliticaLectura)
             .WithName("ObtenerPrestamo");
         grupo.MapPost("", CrearAsync)
+            .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(15 * 1024 * 1024))
             .RequireAuthorization(PoliticasRerum.PuedeSolicitarOperacion);
         grupo.MapPost("/{id:int}/aprobar", AprobarAsync)
             .RequireAuthorization(PoliticasRerum.PuedeAprobar);
@@ -101,13 +102,24 @@ public static class PrestamosEndpoints
     {
         try
         {
+            if (solicitud.Detalles is null || solicitud.Detalles.Any(item => item is null))
+            {
+                throw new ArgumentException("Seleccione activos válidos.");
+            }
+
             PrestamoResultado creado = await servicio.CrearAsync(
                 new SolicitudPrestamo(
                     solicitud.IdTrabajador,
                     solicitud.FechaHoraLimite,
-                    solicitud.Detalles.Select(detalle => detalle.CodigoBarras).ToArray()),
+                    solicitud.Detalles.Select(detalle => detalle.CodigoBarras).ToArray(), solicitud.AutorizarAhora,
+                    solicitud.Archivo is { } archivo ? new Rerum.Application.Operaciones.ArchivoDocumental(archivo.Nombre, archivo.Contenido, archivo.IdCarga) : null),
                 cancellationToken).ConfigureAwait(false);
             return Results.CreatedAtRoute("ObtenerPrestamo", new { id = creado.Id }, Mapear(creado));
+        }
+        catch (Rerum.Application.Catalogos.CampoCatalogoInvalidoException error)
+        {
+            return Rerum.Server.Errores.ErrorApi.Resultado(StatusCodes.Status400BadRequest, "datos_invalidos", error.Message,
+                new Dictionary<string, string[]> { [error.Campo] = [error.Message] });
         }
         catch (Exception ex) when (ErroresOperaciones.Traducir(ex) is { } error)
         {

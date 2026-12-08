@@ -94,6 +94,10 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
 
     public bool EnProveedores => Ruta?.Titulo == "Proveedores" && Modulos is
     { Sesion.EstaAutenticado: true, Sesion.UsuarioActual.Rol: "r_admin" };
+    public bool EnMovimientos => Ruta?.Titulo == "Movimientos" && Modulos?.Sesion.EstaAutenticado == true;
+
+    public ContextoModulo? ContenidoMovimientos => EnMovimientos ? Modulos : null;
+
     public bool EnCompras => Ruta?.Titulo == "Compras" && Modulos is
     { Sesion.EstaAutenticado: true, Sesion.UsuarioActual.Rol: "r_admin" };
     public ContextoModulo? ContenidoProveedores => EnProveedores ? Modulos : null;
@@ -104,7 +108,10 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     public ConsultaModulo? ContenidoConsulta => Modulos is { Sesion.EstaAutenticado: true } contexto
         && RutaConsulta is { } ruta ? new(contexto, ruta) : null;
     public PrestamosModulo? ContenidoPrestamos => Modulos is { Sesion.EstaAutenticado: true } contexto
-        && EnPrestamos ? new(contexto, Ruta?.Titulo ?? "Préstamos") : null;
+        && Ruta?.Titulo == "Préstamos" ? new(contexto, "Préstamos") : null;
+
+    public PrestamosModulo? ContenidoDevoluciones => Modulos is { Sesion.EstaAutenticado: true } contexto
+        && Ruta?.Titulo == "Devoluciones" ? new(contexto, "Devoluciones") : null;
     public bool EnConsulta => Modulos?.Sesion.EstaAutenticado == true && RutaConsulta is not null;
 
     private string? RutaConsulta => Ruta?.Titulo switch
@@ -170,6 +177,8 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     }
 
     public bool EnTrabajadores => Ruta?.Titulo == "Trabajadores" && Modulos?.Sesion.EstaAutenticado == true;
+    public bool EnRutaPrestamos => ContenidoPrestamos is not null;
+    public bool EnRutaDevoluciones => ContenidoDevoluciones is not null;
     public bool EnPrestamos => Ruta?.Titulo is "Préstamos" or "Devoluciones";
     public bool EnUsuarios => Ruta?.Titulo == "Usuarios" && Modulos?.Sesion.UsuarioActual is
     { Activo: true, Rol: "r_admin", SoloLectura: false } && Modulos.Sesion.EstaAutenticado;
@@ -177,6 +186,8 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     private void NotificarModulos()
     {
         Notificar(nameof(EnProveedores));
+        Notificar(nameof(EnMovimientos));
+        Notificar(nameof(ContenidoMovimientos));
         Notificar(nameof(EnCompras));
         Notificar(nameof(ContenidoProveedores));
         Notificar(nameof(ContenidoCompras));
@@ -191,6 +202,9 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
         Notificar(nameof(ContenidoConsulta));
         Notificar(nameof(EnConsulta));
         Notificar(nameof(ContenidoPrestamos));
+        Notificar(nameof(ContenidoDevoluciones));
+        Notificar(nameof(EnRutaPrestamos));
+        Notificar(nameof(EnRutaDevoluciones));
     }
 
     public string Busqueda

@@ -146,6 +146,8 @@ public partial class Program
         app.MapCatalogosInventarioEndpoints();
         app.MapProductosEndpoints();
         app.MapAdquisicionesEndpoints();
+        app.MapMovimientosEndpoints();
+        app.MapDocumentosOperacionesEndpoints();
         app.MapPrestamosEndpoints();
         app.MapBajasEndpoints();
         app.MapImportacionEndpoints();

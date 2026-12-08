@@ -40,7 +40,7 @@ public sealed record RutaDocumento
 
         foreach (string segmento in segmentos)
         {
-            if (segmento == "..")
+            if (segmento is "." or ".." || segmento.EndsWith('.') || segmento.Contains(':'))
             {
                 throw new ReglaNegocioException("La ruta del documento no puede salir de la carpeta compartida.");
             }

@@ -23,15 +23,15 @@ internal sealed class EditorTallasCompra : StackPanel
         => _filas.Select(item => new CantidadPorTallaRequest(item.Id, item.Cantidad)).ToArray();
 
     internal EditorTallasCompra(IReadOnlyList<TallaDto> catalogo, IReadOnlyList<CantidadPorTallaRequest> inicial,
-        VentanaAdquisiciones ventana, IReadOnlyList<TallaAsignadaDto>? saldos = null)
+        VentanaAdquisiciones ventana, IReadOnlyList<TallaAsignadaDto>? saldos = null, bool descuento = false)
     {
         var vigentes = saldos?.ToDictionary(item => item.Id, item => item.Cantidad) ?? [];
         _tabla = saldos is null ? Tabla(("Talla", "Nombre"), ("Cantidad", "Cantidad"))
-           : Tabla(("Talla", "Nombre"), ("Existencias", "Anterior"), ("Ingreso", "Cantidad"), ("Resultado estimado", "Posterior"));
+           : Tabla(("Talla", "Nombre"), ("Existencias", "Anterior"), (descuento ? "Salida" : "Ingreso", "Cantidad"), ("Resultado estimado", "Posterior"));
         foreach (var item in inicial)
         {
             var talla = catalogo.FirstOrDefault(opcion => opcion.Id == item.IdTalla);
-            _filas.Add(new(item.IdTalla, talla?.Nombre ?? item.IdTalla.ToString(CultureInfo.CurrentCulture), item.Cantidad, vigentes.GetValueOrDefault(item.IdTalla)));
+            _filas.Add(new(item.IdTalla, talla?.Nombre ?? item.IdTalla.ToString(CultureInfo.CurrentCulture), item.Cantidad, vigentes.GetValueOrDefault(item.IdTalla), descuento));
         }
 
         var controles = new WrapPanel();
@@ -59,7 +59,14 @@ internal sealed class EditorTallasCompra : StackPanel
                 return;
             }
 
-            _filas.Add(new(talla.Id, talla.Nombre, unidades.Value, vigentes.GetValueOrDefault(talla.Id)));
+            int anterior = vigentes.GetValueOrDefault(talla.Id);
+            if (descuento && unidades.Value > anterior)
+            {
+                ventana.MostrarError("Tallas", "La cantidad supera las existencias de esta talla.");
+                return;
+            }
+
+            _filas.Add(new(talla.Id, talla.Nombre, unidades.Value, anterior, descuento));
             _cantidadCapturada.Clear();
             Actualizar();
         }));
@@ -93,8 +100,8 @@ internal sealed class EditorTallasCompra : StackPanel
         Cambio?.Invoke(this, EventArgs.Empty);
     }
 
-    private sealed record FilaTalla(int Id, string Nombre, int Cantidad, int Anterior)
+    private sealed record FilaTalla(int Id, string Nombre, int Cantidad, int Anterior, bool Descuento)
     {
-        public long Posterior => (long)Anterior + Cantidad;
+        public long Posterior => (long)Anterior + (Descuento ? -Cantidad : Cantidad);
     }
 }

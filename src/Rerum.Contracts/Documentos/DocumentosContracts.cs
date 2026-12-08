@@ -44,3 +44,5 @@ public sealed record ActualizarRutaDocumentoRequest
 
     public string Ruta { get; init; } = string.Empty;
 }
+
+public sealed record ArchivoDocumentoDto(string Nombre, byte[] Contenido, Guid? IdCarga = null);

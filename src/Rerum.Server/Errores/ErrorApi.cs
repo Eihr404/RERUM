@@ -52,7 +52,7 @@ internal static class ErrorApi
     }
 }
 
-internal sealed class ManejadorErrorApi : IExceptionHandler
+internal sealed partial class ManejadorErrorApi(ILogger<ManejadorErrorApi> logger) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
@@ -63,7 +63,19 @@ internal sealed class ManejadorErrorApi : IExceptionHandler
             Microsoft.EntityFrameworkCore.DbUpdateException { InnerException: NpgsqlException { IsTransient: true } } => 503,
             _ => 500
         };
+        if (estado >= 500)
+        {
+            var postgres = exception as PostgresException ?? exception.InnerException as PostgresException;
+            RegistrarFallo(logger, httpContext.TraceIdentifier, exception.GetType().Name,
+                postgres?.SqlState, postgres?.TableName, postgres?.ConstraintName);
+        }
+
         await ErrorApi.Estado(estado).ExecuteAsync(httpContext).ConfigureAwait(false);
         return true;
     }
+
+    [LoggerMessage(EventId = 5101, Level = LogLevel.Error,
+        Message = "Fallo de API. Correlacion={Correlacion} Tipo={Tipo} SqlState={SqlState} Tabla={Tabla} Restriccion={Restriccion}")]
+    private static partial void RegistrarFallo(ILogger logger, string correlacion, string tipo, string? sqlState,
+        string? tabla, string? restriccion);
 }

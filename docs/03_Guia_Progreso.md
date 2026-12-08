@@ -642,3 +642,40 @@ A.4.1 y A.4.2 tienen aceptación manual del desarrollador. El bloque se publica 
 - El desarrollador confirmó la aceptación funcional de A.5, incluidas las nueve comprobaciones finales de reposición por talla. Verificó la creación y edición de proveedores, el registro de compras, la generación de códigos internos, el alta con múltiples tallas, la exclusividad entre talla y medida, la edición de detalles antes del registro y la reposición por medida.
 - En la reposición por talla confirmó que el stock se mantuvo mientras la compra estuvo pendiente, la aprobación aplicó el incremento una sola vez, el rechazo dejó las existencias intactas y las operaciones quedaron auditadas. Guantes industriales terminó con 80 unidades (S 10, M 25, L 25 y XL 20). El esquema y las migraciones permanecen intactos.
 - A.5 queda validado localmente y pendiente de integración en develop. Siguen pendientes las pruebas automatizadas PostgreSQL en un entorno autorizado compatible, la aplicación del permiso granular en instalaciones existentes, las mejoras de presentación y las limitaciones documentadas. A.6 sigue pendiente de autorización.
+
+### A.6 — Movimientos de inventario
+
+- La rama feature/movimientos-inventario parte de origin/develop fe5ea86, que incluye A.5 mediante el PR #13.
+- Se implementaron salidas directas del administrador, solicitudes de salida y reposición por medida, historial filtrado, trabajadores, referencias documentales y aprobación o rechazo con infraestructura compartida. La reposición registra un ajuste independiente de Compras. Las salidas directas por talla actualizan los saldos y conservan el detalle aplicado en auditoría.
+- Codex compiló la solución con 0 advertencias y 0 errores. Pasaron 394 pruebas de las selecciones ejecutadas (288 unitarias, 51 WPF y 55 HTTP/HTTPS y otras integraciones sin PostgreSQL), sin fallos ni omisiones.
+- Se documentaron el bloqueo de solicitudes por talla, el agotamiento de todas las tallas y la decisión pendiente para el trabajador de reposiciones sin destinatario. Se preparó el script de permisos para rerum_pruebas_manual. Quedan pendientes su aplicación, la aceptación funcional, las pruebas PostgreSQL con el fixture adecuado y el siguiente bloque. [Guía de movimientos](Movimientos_Inventario.md)
+
+#### A.6 — Correcciones de aceptación
+
+- Se integró Préstamos con las rutas del cliente HTTPS común y se ajustaron el encabezado, los filtros y las acciones según la selección. Movimientos muestra las modalidades y el desglose por talla por producto.
+- Se agregó selección local y almacenamiento administrado de evidencias para Movimientos y Préstamos, con descarga autorizada y compatibilidad de lectura histórica. El respaldo integral de archivos permanece pendiente.
+- La causa del 500 de la salida mixta queda pendiente de correlacionar con los registros del entorno manual. La API registra SQLSTATE y el cliente muestra la referencia. El procedimiento de diagnóstico, compensación de archivos y aceptación está en la [guía de correcciones](A6_Correcciones_Y_Documentos.md).
+- Codex recompiló con 0 advertencias y 0 errores. Pasaron 407 pruebas de las selecciones ejecutadas, con 294 unitarias, 51 WPF y 62 de integración sin PostgreSQL. La aceptación manual y la regresión PostgreSQL de salida mixta siguen pendientes.
+
+#### A.6 — Autorización del Asistente y navegación
+
+- Persona A confirmó que el 500 previo era de permisos PostgreSQL insuficientes. Tras aplicar los privilegios de A.6, validó la salida, los saldos, los documentos y la corrección de HTTPS en Préstamos.
+- Se añadió autorización inmediata opcional al registrar movimientos y préstamos propios. El servidor conserva el actor real y la resolución administrativa de pendientes. Se habilitó distribuir una reposición pendiente por talla al aprobar. La salida pendiente que debe conservar la talla solicitada permanece bloqueada.
+- La ruta compartida de Préstamos y Devoluciones retenía la primera vista y su ruta capturada. Se separaron sus contenedores y se cancela la consulta al salir de la vista. Nuevo préstamo ahora reutiliza la selección de trabajadores, activos y evidencia, con la hora límite configurada.
+- La autoautorización contradice el requisito anterior de aprobación obligatoria y queda pendiente de ratificación formal. Quedan pendientes la aceptación de esta revisión, la prueba automatizada PostgreSQL y verificar el script ampliado en el ambiente aislado. [Matriz y aceptación](A6_Autorizacion_Y_Prestamos.md)
+- Codex compiló con 0 advertencias y 0 errores y verificó 413 pruebas en las selecciones ejecutadas: 299 unitarias, 52 WPF y 62 de integración sin PostgreSQL. Pasaron sin fallos ni omisiones.
+
+#### A.6 — Aprobación granular y lector HID
+
+- El desarrollador observó SQLSTATE 42501 al aprobar préstamos. Se confirmó en el código una actualización de toda la cabecera mediante DbSet.Update. Se retiró esa llamada y se conservaron las concesiones por columna.
+- El Administrador registra directamente en Movimientos y Préstamos. El Asistente con escritura conserva ambas modalidades. La ratificación formal sigue pendiente.
+- El selector compartido activa el foco para escaneo, procesa el Enter del campo y selecciona un resultado válido sin registrarlo. La tabla de Préstamos separa disponibilidad de condición operativa.
+- La regresión PostgreSQL con el rol granular y el lector físico quedan pendientes de ejecución. [Diagnóstico y aceptación](A6_Aprobacion_Prestamos_Y_HID.md)
+- Codex compiló con 0 advertencias y 0 errores. Pasaron 421 pruebas: 304 unitarias, 55 WPF y 62 de integración sin PostgreSQL. También pasaron la verificación de formato y las comprobaciones de Git.
+
+#### A.6 — Aceptación funcional y publicación
+
+- Persona A confirmó el 08/12/2026 las diez comprobaciones manuales finales. Quedaron aceptados los movimientos y reposiciones por medida y talla, la autorización directa del Administrador y la autoautorización del Asistente, las solicitudes y su resolución, los préstamos y devoluciones, y el cambio directo entre ambas vistas. También se aceptaron el selector compartido, la búsqueda por nombre y código, el modo Escanear con Enter, la evidencia documental administrada, la auditoría y la actualización de existencias y disponibilidad. La aceptación incluyó la aprobación posterior de préstamos con la corrección para que EF Core actualice solo las propiedades modificadas.
+- La última validación automatizada de Codex registró 421 pruebas aprobadas (304 unitarias, 55 WPF y 62 de integración sin PostgreSQL), sin fallos ni omisiones, y compilación con 0 advertencias y 0 errores. La simulación de teclado verifica Enter. La validación con un lector HID físico sigue pendiente.
+- A.6 queda funcionalmente aceptado y pendiente de integración en develop. Siguen pendientes la ratificación formal de la autoautorización del Asistente, la suite PostgreSQL con privilegios granulares, el lector HID físico, el agotamiento completo de productos por talla, las solicitudes pendientes de salida con talla específica, los respaldos integrales de documentos e imágenes, la restauración integral segura, las mejoras visuales aplazadas y la depuración conjunta de Persona A y Persona B.
+- El siguiente bloque es la integración completa de los desarrollos de Persona A y Persona B. A.7 y A.8 quedan pendientes.

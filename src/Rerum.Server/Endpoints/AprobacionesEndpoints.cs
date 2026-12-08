@@ -5,6 +5,7 @@ using Rerum.Application.Compras;
 using Rerum.Contracts.Aprobaciones;
 using Rerum.Contracts.Compras;
 using Rerum.Contracts.Comun;
+using Rerum.Contracts.Movimientos;
 using Rerum.Domain.Comun;
 using Rerum.Server.Autorizacion;
 using Rerum.Server.Errores;
@@ -39,6 +40,7 @@ public static class AprobacionesEndpoints
 
         grupo.MapPost("/compras/{id:int:min(1)}/aprobar", AprobarCompraAsync);
         MapearRutas(grupo, "compras", TipoSolicitudAprobacion.Compra);
+        grupo.MapPost("/movimientos/{id:int:min(1)}/aprobar", AprobarMovimientoAsync);
         MapearRutas(grupo, "movimientos", TipoSolicitudAprobacion.Movimiento);
         MapearRutas(grupo, "prestamos", TipoSolicitudAprobacion.Prestamo);
         MapearRutas(grupo, "bajas", TipoSolicitudAprobacion.Baja);
@@ -51,7 +53,7 @@ public static class AprobacionesEndpoints
         string modulo,
         TipoSolicitudAprobacion tipo)
     {
-        if (tipo != TipoSolicitudAprobacion.Compra)
+        if (tipo is not (TipoSolicitudAprobacion.Compra or TipoSolicitudAprobacion.Movimiento))
         {
             grupo.MapPost($"/{modulo}/{{id:int}}/aprobar", (
                 int id,
@@ -76,6 +78,41 @@ public static class AprobacionesEndpoints
                 aprobar: false,
                 motivo: solicitud?.Motivo,
                 cancellationToken: cancellationToken));
+    }
+
+    private static async Task<IResult> AprobarMovimientoAsync(int id, AprobarMovimientoRequest? solicitud,
+        IAprobacionesService aprobaciones, CancellationToken ct)
+    {
+        try
+        {
+            if (solicitud is null)
+            {
+                return await ResolverAsync(aprobaciones, TipoSolicitudAprobacion.Movimiento, id, true, null, ct).ConfigureAwait(false);
+            }
+
+            var resultado = new Dictionary<string, IReadOnlyList<CantidadPorTalla>>(StringComparer.Ordinal);
+            foreach (var linea in solicitud.Distribuciones ?? [])
+            {
+                if (linea is null || string.IsNullOrWhiteSpace(linea.CodigoBarras) || linea.Tallas is null
+                    || linea.Tallas.Any(talla => talla is null)
+                    || !resultado.TryAdd(linea.CodigoBarras, linea.Tallas.Select(talla => new CantidadPorTalla(talla.IdTalla, talla.Cantidad)).ToArray()))
+                {
+                    throw new CampoCatalogoInvalidoException("Tallas", "Ingrese una distribución por producto sin duplicados.");
+                }
+            }
+
+            await aprobaciones.AprobarMovimientoAsync(id, resultado, ct).ConfigureAwait(false);
+            return Results.NoContent();
+        }
+        catch (CampoCatalogoInvalidoException error)
+        {
+            return ErrorApi.Resultado(StatusCodes.Status409Conflict, "detalle_movimiento_invalido", error.Message,
+                new Dictionary<string, string[]> { [error.Campo] = [error.Message] });
+        }
+        catch (Exception error) when (ErroresOperaciones.Traducir(error) is { } respuesta)
+        {
+            return respuesta;
+        }
     }
 
     private static async Task<IResult> AprobarCompraAsync(int id, AprobarCompraRequest? solicitud,
@@ -131,7 +168,7 @@ public static class AprobacionesEndpoints
         {
             return Error(StatusCodes.Status409Conflict, "solicitud_no_pendiente", ex.Message);
         }
-        catch (Exception error) when (tipo == TipoSolicitudAprobacion.Compra
+        catch (Exception error) when ((tipo is TipoSolicitudAprobacion.Compra or TipoSolicitudAprobacion.Movimiento)
             && error is not ArgumentException && ErroresOperaciones.Traducir(error) is not null)
         {
             return ErroresOperaciones.Traducir(error)!;
@@ -139,6 +176,11 @@ public static class AprobacionesEndpoints
         catch (Rerum.Application.Catalogos.CampoCatalogoInvalidoException) when (tipo == TipoSolicitudAprobacion.Compra)
         {
             return Error(StatusCodes.Status409Conflict, "detalle_compra_invalido", "Revise las cantidades de la compra y las existencias.");
+        }
+        catch (CampoCatalogoInvalidoException error) when (tipo == TipoSolicitudAprobacion.Movimiento)
+        {
+            return ErrorApi.Resultado(StatusCodes.Status409Conflict, "detalle_movimiento_invalido", error.Message,
+                new Dictionary<string, string[]> { [error.Campo] = [error.Message] });
         }
         catch (ArgumentException ex) when (ex.ParamName == "motivo")
         {
