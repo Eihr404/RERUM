@@ -95,11 +95,16 @@ public sealed partial class TrabajadoresView : UserControl, IDisposable
 
     private async void Crear_Click(object sender, RoutedEventArgs e)
     {
-        TrabajadoresViewModel viewModel = ObtenerViewModel();
-        TrabajadorDialog dialogo = new(viewModel.Areas) { Owner = Window.GetWindow(this) };
-        if (dialogo.ShowDialog() == true && dialogo.Solicitud is not null)
+        if (_viewModel is not { PuedeEscribir: true } modelo || Window.GetWindow(this) is not { } propietario)
         {
-            await viewModel.CrearAsync(dialogo.Solicitud, Vigencia);
+            return;
+        }
+
+        CancellationToken vigencia = Vigencia;
+        TrabajadorDialog dialogo = new(modelo.Areas) { Owner = propietario };
+        if (dialogo.ShowDialog() == true && dialogo.Solicitud is not null && !vigencia.IsCancellationRequested)
+        {
+            await modelo.CrearAsync(dialogo.Solicitud, vigencia);
             MostrarEstado();
         }
     }
@@ -113,10 +118,16 @@ public sealed partial class TrabajadoresView : UserControl, IDisposable
             return;
         }
 
-        TrabajadorDialog dialogo = new(viewModel.Areas, trabajador) { Owner = Window.GetWindow(this) };
-        if (dialogo.ShowDialog() == true && dialogo.Solicitud is not null)
+        if (!viewModel.PuedeEscribir || Window.GetWindow(this) is not { } propietario)
         {
-            await viewModel.ActualizarAsync(trabajador.Id, dialogo.Solicitud, Vigencia);
+            return;
+        }
+
+        CancellationToken vigencia = Vigencia;
+        TrabajadorDialog dialogo = new(viewModel.Areas, trabajador) { Owner = propietario };
+        if (dialogo.ShowDialog() == true && dialogo.Solicitud is not null && !vigencia.IsCancellationRequested)
+        {
+            await viewModel.ActualizarAsync(trabajador.Id, dialogo.Solicitud, vigencia);
             MostrarEstado();
         }
     }

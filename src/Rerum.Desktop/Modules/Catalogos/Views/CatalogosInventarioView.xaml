@@ -1,0 +1,34 @@
+<UserControl x:Class="Rerum.Desktop.Modules.Catalogos.Views.CatalogosInventarioView" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Loaded="Cargar" Unloaded="Descargar">
+    <DockPanel>
+        <HeaderedContentControl Header="Categorías y áreas" Style="{StaticResource EncabezadoPagina}" DockPanel.Dock="Top" />
+        <TabControl x:Name="Catalogos" SelectionChanged="CambiarCatalogo" DockPanel.Dock="Top" Margin="0,0,0,12">
+            <TabItem Header="Categorías y áreas" />
+            <TabItem Header="Unidades de medida" />
+            <TabItem Header="Tallas" />
+        </TabControl>
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <TextBox x:Name="Filtro" Width="220" MaxLength="100" AutomationProperties.Name="Buscar en catálogo" Margin="0,0,8,0" />
+            <Button Content="Buscar" Click="Buscar" Style="{StaticResource BotonSecundario}" Margin="0,0,8,0" />
+            <Button x:Name="Nuevo" Content="Nuevo" Click="Crear" Style="{StaticResource BotonPrimario}" Margin="0,0,8,0" />
+            <Button x:Name="EditarRegistro" Content="Editar" Click="Editar" Style="{StaticResource BotonSecundario}" />
+        </WrapPanel>
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <TextBlock x:Name="Estado" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            <WrapPanel Margin="0,8,0,0">
+                <Button x:Name="PaginaAnterior" Content="Anterior" Click="Anterior" Style="{StaticResource BotonSecundario}" Margin="0,0,8,0" />
+                <TextBlock x:Name="Pagina" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <Button x:Name="PaginaSiguiente" Content="Siguiente" Click="Siguiente" Style="{StaticResource BotonSecundario}" />
+            </WrapPanel>
+        </StackPanel>
+        <DataGrid x:Name="Registros" IsReadOnly="True" AutoGenerateColumns="False" SelectionMode="Single"
+                  SelectionChanged="CambiarSeleccion" AutomationProperties.Name="Registros del catálogo">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Nombre" Binding="{Binding Nombre}" Width="*" />
+                <DataGridTextColumn x:Name="ColumnaPrefijo" Header="Prefijo" Binding="{Binding Prefijo}" Width="160" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>

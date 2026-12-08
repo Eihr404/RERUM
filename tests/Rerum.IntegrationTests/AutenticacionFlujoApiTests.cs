@@ -12,12 +12,15 @@ using Rerum.Application.Seguridad;
 using Rerum.Contracts.Aprobaciones;
 using Rerum.Contracts.Catalogos;
 using Rerum.Contracts.Comun;
+using Rerum.Contracts.Productos;
 using Rerum.Contracts.Usuarios;
 using Rerum.Domain.Entidades;
 using Rerum.Domain.Enums;
 using Rerum.Infrastructure.Autenticacion;
+using Rerum.Infrastructure.Persistence;
 using Rerum.Server.Autenticacion;
 using Rerum.Server.Autorizacion;
+using Rerum.Server.Configuration;
 using Rerum.Server.Endpoints;
 
 namespace Rerum.IntegrationTests;
@@ -40,6 +43,101 @@ public sealed class AutenticacionFlujoApiTests
         Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
         var error = await respuesta.Content.ReadFromJsonAsync<RespuestaError>();
         Assert.Equal("restauracion_deshabilitada", error?.Codigo);
+    }
+
+
+    [Fact]
+    public async Task CatalogosExigenAdministradorYPermitenCrearBuscarEditarYRechazarDuplicados()
+    {
+        const string ruta = "/api/catalogos/medidas";
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        entorno.SembrarUsuario("admin.catalogo", RolUsuario.Admin, PasswordBase);
+        entorno.SembrarUsuario("asistente.catalogo", RolUsuario.Asistente, PasswordBase);
+        var admin = await entorno.LoginOkAsync("admin.catalogo", PasswordBase);
+        var asistente = await entorno.LoginOkAsync("asistente.catalogo", PasswordBase);
+        Assert.NotNull(admin);
+        Assert.NotNull(asistente);
+
+        using var prohibido = await entorno.EnviarConTokenAsync(HttpMethod.Get, ruta, asistente.Token);
+        Assert.Equal(HttpStatusCode.Forbidden, prohibido.StatusCode);
+        var datos = new GuardarCatalogoSimpleRequest { Nombre = " Litro " };
+        using var escrituraProhibida = await entorno.EnviarConTokenAsync(HttpMethod.Post, ruta, asistente.Token, datos);
+        Assert.Equal(HttpStatusCode.Forbidden, escrituraProhibida.StatusCode);
+        using var alta = await entorno.EnviarConTokenAsync(HttpMethod.Post, ruta, admin.Token, datos);
+        Assert.Equal(HttpStatusCode.Created, alta.StatusCode);
+        var medida = await alta.Content.ReadFromJsonAsync<MedidaDto>();
+        Assert.NotNull(medida);
+        Assert.Equal("Litro", medida.Nombre);
+
+        using var duplicado = await entorno.EnviarConTokenAsync(HttpMethod.Post, ruta, admin.Token, datos);
+        Assert.Equal(HttpStatusCode.Conflict, duplicado.StatusCode);
+        var conflicto = await duplicado.Content.ReadFromJsonAsync<RespuestaError>();
+        Assert.Equal("catalogo_duplicado", conflicto?.Codigo);
+
+        using var invalidos = await entorno.EnviarConTokenAsync(HttpMethod.Post, ruta, admin.Token,
+            new GuardarCatalogoSimpleRequest());
+        Assert.Equal(HttpStatusCode.BadRequest, invalidos.StatusCode);
+        var error = await invalidos.Content.ReadFromJsonAsync<RespuestaError>();
+        Assert.Contains("Nombre", error!.Errores.Keys);
+
+        using var edicion = await entorno.EnviarConTokenAsync(HttpMethod.Put, ruta + "/1", admin.Token,
+            new GuardarCatalogoSimpleRequest { Nombre = "Kilogramo" });
+        Assert.Equal(HttpStatusCode.OK, edicion.StatusCode);
+        using var consulta = await entorno.EnviarConTokenAsync(HttpMethod.Get, ruta + "?buscar=gramo", admin.Token);
+        var pagina = await consulta.Content.ReadFromJsonAsync<RespuestaPaginada<MedidaDto>>();
+        Assert.Equal("Kilogramo", Assert.Single(pagina!.Elementos).Nombre);
+        using var borrar = await entorno.EnviarConTokenAsync(HttpMethod.Delete, ruta + "/1", admin.Token);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, borrar.StatusCode);
+    }
+
+    private sealed class MedidasMemoria : IMedidaRepositorio
+    {
+        private readonly List<Medida> _datos = [];
+
+        public IQueryable<Medida> Consultar() => _datos.AsQueryable();
+        public Task<IReadOnlyList<Medida>> ListarAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<Medida>>(_datos);
+        public Task<Medida?> ObtenerPorIdAsync(int id, CancellationToken cancellationToken = default)
+            => Task.FromResult(_datos.SingleOrDefault(item => item.Id == id));
+
+        public Task AgregarAsync(Medida entidad, CancellationToken cancellationToken = default)
+        {
+            entidad.Id = _datos.Count + 1;
+            _datos.Add(entidad);
+            return Task.CompletedTask;
+        }
+
+        public Task<int> EditarCatalogoAsync(int id, string nombre, CancellationToken ct)
+        {
+            _datos.Single(item => item.Id == id).Nombre = nombre;
+            return Task.FromResult(1);
+        }
+
+        public void Actualizar(Medida entidad) => throw new NotSupportedException();
+        public void Eliminar(Medida entidad) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task ProductosBloqueanEscrituraDeAsistenteYCamposDeStock()
+    {
+        const string ruta = "/api/productos/detalle?codigo=CANONICO";
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        entorno.SembrarUsuario("admin.producto", RolUsuario.Admin, PasswordBase);
+        entorno.SembrarUsuario("asistente.producto", RolUsuario.Asistente, PasswordBase);
+        var admin = await entorno.LoginOkAsync("admin.producto", PasswordBase);
+        var asistente = await entorno.LoginOkAsync("asistente.producto", PasswordBase);
+        Assert.NotNull(admin);
+        Assert.NotNull(asistente);
+        using var prohibido = await entorno.EnviarConTokenAsync(HttpMethod.Put, ruta, asistente.Token,
+            new EditarDatosProductoRequest(1, "Válido", null, null, null, 0, null));
+        Assert.Equal(HttpStatusCode.Forbidden, prohibido.StatusCode);
+        using var stock = await entorno.EnviarConTokenAsync(HttpMethod.Put, ruta, admin.Token,
+            new { IdCategoria = 1, Nombre = "Válido", StockMinimo = 0, CantidadActual = 5 });
+        Assert.Equal(HttpStatusCode.BadRequest, stock.StatusCode);
+        using var filtro = await entorno.EnviarConTokenAsync(HttpMethod.Get, "/api/productos?tipo=OTRO", asistente.Token);
+        Assert.Equal(HttpStatusCode.BadRequest, filtro.StatusCode);
+        using var alta = await entorno.EnviarConTokenAsync(HttpMethod.Post, "/api/productos", admin.Token);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, alta.StatusCode);
     }
 
     private sealed class ConsultaAuditoriaPruebas : IConsultaAuditoria
@@ -649,11 +747,14 @@ public sealed class AutenticacionFlujoApiTests
             builder.Services.AgregarAutenticacion(authOpciones);
             builder.Services.AddSingleton<TimeProvider>(reloj);
             builder.Services.AddSingleton<IUnidadDeTrabajo>(unidad);
+            builder.Services.AddScoped<IContextoAuditoria>(proveedor => proveedor.GetRequiredService<ContextoAuditoria>());
+            builder.Services.AddScoped<ContextoAuditoria>();
             builder.Services.AddScoped<Rerum.Application.Respaldos.IRespaldosService>(
                 _ => throw new InvalidOperationException("La ruta de restauración no debe resolver el servicio."));
             builder.Services.AddSingleton<IConsultaAuditoria, ConsultaAuditoriaPruebas>();
             builder.Services.AgregarAutenticacionWeb();
             builder.Services.AgregarAutorizacionRerum();
+            builder.Services.AddSingleton(new RutasAlmacenamiento(Path.GetTempPath(), Path.GetTempPath(), Path.GetTempPath()));
 
             WebApplication app = builder.Build();
             app.UseAuthentication();
@@ -665,6 +766,8 @@ public sealed class AutenticacionFlujoApiTests
             app.MapAuditoriaEndpoints();
             app.MapUsuariosEndpoints();
             app.MapTrabajadoresEndpoints();
+            app.MapCatalogosInventarioEndpoints();
+            app.MapProductosEndpoints();
             app.MapRespaldosEndpoints();
             app.MapGet("/api/protegido", static () => Results.Ok(new { ok = true }))
                 .RequireAuthorization();
@@ -808,7 +911,7 @@ public sealed class AutenticacionFlujoApiTests
 
         public IImportacionRepositorio Importaciones => throw new NotSupportedException();
 
-        public IMedidaRepositorio Medidas => throw new NotSupportedException();
+        public IMedidaRepositorio Medidas { get; } = new MedidasMemoria();
 
         public ITallaRepositorio Tallas => throw new NotSupportedException();
 

@@ -1,3 +1,4 @@
+using Rerum.Application.Productos;
 using Rerum.Domain.Entidades;
 using Rerum.Domain.Enums;
 
@@ -44,15 +45,21 @@ public interface IProductoRepositorio : IRepositorio<Producto, string>
         EstadoProducto? estado,
         int pagina,
         int tamanoPagina,
+        EstadoOperativoProducto? estadoOperativo = null,
         CancellationToken cancellationToken = default);
 
     Task<bool> ExisteAsync(string codigoBarras, CancellationToken cancellationToken = default);
 
     Task<bool> TieneRelacionesAsync(string codigoBarras, CancellationToken cancellationToken = default);
+
+    Task<DetalleProducto?> ObtenerDetalleAsync(string codigo, CancellationToken ct)
+        => throw new NotSupportedException();
 }
 
 public interface ICategoriaAreaRepositorio : IRepositorio<CategoriaArea, int>
 {
+    Task<int> EditarCatalogoAsync(int id, string nombre, string prefijo, CancellationToken ct) => throw new NotSupportedException();
+
     Task<bool> ExisteAsync(string nombreArea, string codigoPrefijo, CancellationToken cancellationToken = default);
 }
 
@@ -128,10 +135,14 @@ public interface IImportacionRepositorio : IRepositorio<Importacion, int>
 
 public interface IMedidaRepositorio : IRepositorio<Medida, int>
 {
+    Task<int> EditarCatalogoAsync(int id, string nombre, CancellationToken ct) => throw new NotSupportedException();
+
 }
 
 public interface ITallaRepositorio : IRepositorio<Talla, int>
 {
+    Task<int> EditarCatalogoAsync(int id, string nombre, CancellationToken ct) => throw new NotSupportedException();
+
 }
 
 public interface IEstadoPrestamoRepositorio : IRepositorio<EstadoPrestamo, int>
