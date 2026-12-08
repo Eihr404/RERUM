@@ -185,6 +185,36 @@ public sealed class AutenticacionFlujoApiTests
         Assert.Equal(HttpStatusCode.MethodNotAllowed, borrar.StatusCode);
     }
 
+    [Fact]
+    public async Task MovimientosValidanContratoYReservanLaAprobacionAlAdministrador()
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        entorno.SembrarUsuario("asistente.movimientos", RolUsuario.Asistente, PasswordBase);
+        var asistente = await entorno.LoginOkAsync("asistente.movimientos", PasswordBase);
+        Assert.NotNull(asistente);
+        using var filtro = await entorno.EnviarConTokenAsync(HttpMethod.Get, "/api/movimientos?tipo=NO_VALIDO", asistente.Token);
+        Assert.Equal(HttpStatusCode.BadRequest, filtro.StatusCode);
+        using var registro = await entorno.EnviarConTokenAsync(HttpMethod.Post, "/api/movimientos", asistente.Token,
+            new { Tipo = "SALIDA", IdTrabajador = 1, Detalles = new object?[] { null } });
+        Assert.Equal(HttpStatusCode.BadRequest, registro.StatusCode);
+        using var aprobar = await entorno.EnviarConTokenAsync(HttpMethod.Post, "/aprobaciones/movimientos/1/aprobar", asistente.Token);
+        Assert.Equal(HttpStatusCode.Forbidden, aprobar.StatusCode);
+    }
+
+    [Fact]
+    public async Task DocumentosExigenSesionYPermisoDeEscritura()
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        entorno.SembrarUsuario("asistente.documentos", RolUsuario.Asistente, PasswordBase, soloLectura: true);
+        var sesion = await entorno.LoginOkAsync("asistente.documentos", PasswordBase);
+        Assert.NotNull(sesion);
+        using var descarga = await entorno.EnviarConTokenAsync(HttpMethod.Get, "/prestamos/1/documentos/1/contenido", "token-invalido");
+        Assert.Equal(HttpStatusCode.Unauthorized, descarga.StatusCode);
+        using var carga = await entorno.EnviarConTokenAsync(HttpMethod.Post, "/prestamos/1/documentos/adjuntar", sesion.Token,
+            new { Nombre = "acta.pdf", Contenido = "%PDF-"u8.ToArray() });
+        Assert.Equal(HttpStatusCode.Forbidden, carga.StatusCode);
+    }
+
     private sealed class ConsultaAuditoriaPruebas : IConsultaAuditoria
     {
         public Task<(IReadOnlyList<RegistroAuditoria> Registros, int Total)> ListarAsync(
@@ -814,6 +844,8 @@ public sealed class AutenticacionFlujoApiTests
             app.MapCatalogosInventarioEndpoints();
             app.MapProductosEndpoints();
             app.MapAdquisicionesEndpoints();
+            app.MapMovimientosEndpoints();
+            app.MapDocumentosOperacionesEndpoints();
             app.MapRespaldosEndpoints();
             app.MapGet("/api/protegido", static () => Results.Ok(new { ok = true }))
                 .RequireAuthorization();

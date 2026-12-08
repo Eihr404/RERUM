@@ -1,16 +1,18 @@
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using Microsoft.Win32;
 using Rerum.Contracts.Catalogos;
 using Rerum.Contracts.Documentos;
 using Rerum.Contracts.Prestamos;
+using Rerum.Contracts.Productos;
+using Rerum.Desktop.Modules.Adquisiciones;
+using Rerum.Desktop.Modules.Movimientos;
 using Rerum.Desktop.Modules.Prestamos.Services;
+using Rerum.Desktop.Modules.Productos;
 using Rerum.Desktop.Modules.Trabajadores.Services;
 using Rerum.Desktop.Services;
 using Rerum.Desktop.Services.Conexion;
@@ -20,15 +22,15 @@ namespace Rerum.Desktop.Modules.Prestamos.Views;
 
 internal sealed record PrestamosModulo(ContextoModulo Contexto, string Ruta);
 
-public partial class PrestamosView : UserControl
+public partial class PrestamosView : UserControl, IDisposable
 {
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(20) };
+    private static readonly string[] ModalidadesRegistro = ["Autorizar y registrar", "Enviar al administrador"];
+    private CancellationTokenSource? _activacion;
     private readonly ObservableCollection<FilaPrestamo> _prestamos = [];
     private ClientePrestamosApi? _cliente;
     private IAlmacenSesion? _sesion;
     private ContextoModulo? _contexto;
     private string _rutaModulo = "Préstamos";
-    private string? _raizDocumentos;
     private bool _trabajadoresCargados;
     private IReadOnlyList<TrabajadorDto> _trabajadores = [];
     private bool _cargando;
@@ -37,6 +39,15 @@ public partial class PrestamosView : UserControl
     {
         InitializeComponent();
         Tabla.ItemsSource = _prestamos;
+        Unloaded += (_, _) => Dispose();
+    }
+
+    public void Dispose()
+    {
+        _activacion?.Cancel();
+        _activacion?.Dispose();
+        _activacion = null;
+        GC.SuppressFinalize(this);
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -64,7 +75,7 @@ public partial class PrestamosView : UserControl
 
         if (_cliente is null && DataContext is PrestamosModulo modulo)
         {
-            _cliente = new ClientePrestamosApi(Http, modulo.Contexto.Cliente);
+            _cliente = new ClientePrestamosApi(modulo.Contexto.Cliente);
             _contexto = modulo.Contexto;
             _sesion = modulo.Contexto.Sesion;
             _rutaModulo = modulo.Ruta;
@@ -73,8 +84,15 @@ public partial class PrestamosView : UserControl
             bool soloLectura = _sesion.UsuarioActual?.SoloLectura == true;
             bool esAdmin = _sesion.UsuarioActual?.Rol == "r_admin";
             PanelCrear.IsEnabled = !soloLectura;
-            Aprobar.Visibility = Rechazar.Visibility = esAdmin && !soloLectura ? Visibility.Visible : Visibility.Collapsed;
-            Devolver.IsEnabled = Documentos.IsEnabled = !soloLectura;
+            bool esDevoluciones = _rutaModulo == "Devoluciones";
+            PanelCrear.Visibility = esDevoluciones ? Visibility.Collapsed : Visibility.Visible;
+            Titulo.Text = esDevoluciones ? "Devoluciones" : "Préstamos";
+            DescripcionModulo.Text = esDevoluciones ? "Registre devoluciones y consulte su historial."
+                : "Registre activos, gestione aprobaciones y consulte el historial.";
+            Aprobar.Visibility = Rechazar.Visibility = esAdmin && !soloLectura && !esDevoluciones
+                ? Visibility.Visible : Visibility.Collapsed;
+            Devolver.Visibility = esDevoluciones ? Visibility.Visible : Visibility.Collapsed;
+            ActualizarAcciones();
         }
 
         if (_cliente is null || _sesion is null)
@@ -83,27 +101,37 @@ public partial class PrestamosView : UserControl
             return;
         }
 
+        _activacion ??= new CancellationTokenSource();
+        CancellationToken ct = _activacion.Token;
         _cargando = true;
+        Mensaje.Text = "Consultando préstamos…";
+        ActualizarAcciones();
         try
         {
             if (!_trabajadoresCargados)
             {
                 _trabajadores = await new ClienteTrabajadoresApi(_contexto!.Cliente)
-                    .ListarAsync(ObtenerUrl(), ObtenerToken(), null, null, true);
+                    .ListarAsync(ObtenerUrl(), ObtenerToken(), null, null, true, ct);
+                ct.ThrowIfCancellationRequested();
+                FiltroTrabajador.ItemsSource = new[] { new TrabajadorDto { Nombres = "Todos" } }.Concat(_trabajadores);
+                FiltroTrabajador.SelectedIndex = 0;
+                var categorias = await new ClienteProductosApi(_contexto).CategoriasAsync(ct);
+                ct.ThrowIfCancellationRequested();
+                FiltroCategoria.ItemsSource = new[] { new CategoriaAreaDto { NombreArea = "Todas" } }.Concat(categorias);
+                FiltroCategoria.SelectedIndex = 0;
                 _trabajadoresCargados = true;
             }
 
             bool esDevoluciones = _rutaModulo == "Devoluciones";
-            PanelCrear.Visibility = esDevoluciones ? Visibility.Collapsed : Visibility.Visible;
-            Titulo.Text = esDevoluciones ? "Devoluciones" : "Préstamos";
             bool atrasado = FiltroEstado.SelectedIndex == 2;
             string? estado = atrasado ? "atrasado" : FiltroEstado.SelectedIndex == 3 ? "finalizado" : null;
-            DateOnly? desde = DateOnly.TryParseExact(FiltroDesde.Text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly d) ? d : null;
-            DateOnly? hasta = DateOnly.TryParseExact(FiltroHasta.Text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly h) ? h : null;
-            int? trabajador = int.TryParse(FiltroTrabajador.Text, out int idTrabajador) ? idTrabajador : null;
-            int? categoria = int.TryParse(FiltroCategoria.Text, out int idCategoria) ? idCategoria : null;
+            DateOnly? desde = FiltroDesde.SelectedDate is { } inicio ? DateOnly.FromDateTime(inicio) : null;
+            DateOnly? hasta = FiltroHasta.SelectedDate is { } fin ? DateOnly.FromDateTime(fin) : null;
+            int? trabajador = FiltroTrabajador.SelectedValue is int idTrabajador && idTrabajador > 0 ? idTrabajador : null;
+            int? categoria = FiltroCategoria.SelectedValue is int idCategoria && idCategoria > 0 ? idCategoria : null;
             IReadOnlyList<PrestamoDto> datos = await _cliente.ListarAsync(
-                ObtenerUrl(), ObtenerToken(), estado, trabajador, FiltroCodigo.Text, desde, hasta, categoria);
+                ObtenerUrl(), ObtenerToken(), estado, trabajador, FiltroCodigo.Text, desde, hasta, categoria, ct);
+            ct.ThrowIfCancellationRequested();
             _prestamos.Clear();
             foreach (PrestamoDto prestamo in datos.Where(p => !atrasado || p.EstaAtrasado))
             {
@@ -117,7 +145,8 @@ public partial class PrestamosView : UserControl
                     continue;
                 }
 
-                if (esDevoluciones && prestamo.FechaHoraDevolucion is not null)
+                if (esDevoluciones && (prestamo.EstadoAprobacion != "APROBADA"
+                    || (FiltroEstado.SelectedIndex != 3 && (prestamo.FechaHoraDevolucion is not null || prestamo.EstadoPrestamo == "FINALIZADO"))))
                 {
                     continue;
                 }
@@ -125,84 +154,169 @@ public partial class PrestamosView : UserControl
                 _prestamos.Add(new FilaPrestamo(prestamo));
             }
 
-            Mensaje.Text = $"{_prestamos.Count} préstamo(s). Los filtros de fecha usan AAAA-MM-DD.";
+            Mensaje.Text = _prestamos.Count == 0
+                ? (esDevoluciones ? "No hay préstamos para devolver o consultar con estos filtros." : "No se encontraron préstamos.")
+                : $"{_prestamos.Count} préstamo(s).";
         }
         catch (Exception ex) when (ex is ApiClienteException or OperationCanceledException or HttpRequestException or InvalidOperationException or FormatException or System.Text.Json.JsonException)
         {
             Mensaje.Text = ex.Message;
         }
-        finally { _cargando = false; }
+        finally
+        {
+            _cargando = false;
+            ActualizarAcciones();
+        }
     }
 
     private async void Actualizar_Click(object sender, RoutedEventArgs e) => await InicializarAsync();
 
     private async void Crear_Click(object sender, RoutedEventArgs e)
     {
-        if (_trabajadores.Count == 0)
-        {
-            Mensaje.Text = "No hay trabajadores activos disponibles para registrar un préstamo.";
-            return;
-        }
-
-        Window dialogo = new()
-        {
-            Title = "Registrar préstamo",
-            Width = 520,
-            Height = 400,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Owner = Window.GetWindow(this),
-            ResizeMode = ResizeMode.NoResize
-        };
-        StackPanel formulario = new() { Margin = new Thickness(18) };
-        formulario.Children.Add(new TextBlock { Text = "Trabajador activo", Margin = new Thickness(0, 0, 0, 5) });
-        ComboBox trabajador = new() { ItemsSource = _trabajadores, DisplayMemberPath = "Nombres", SelectedValuePath = "Id", SelectedIndex = 0, Margin = new Thickness(0, 0, 0, 12) };
-        formulario.Children.Add(trabajador);
-        formulario.Children.Add(new TextBlock { Text = "Códigos de barras (un código por línea; el lector puede escanearlos)", Margin = new Thickness(0, 0, 0, 5) });
-        TextBox codigos = new() { AcceptsReturn = true, MinHeight = 90, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-        AutomationProperties.SetName(codigos, "Códigos de activos del préstamo");
-        formulario.Children.Add(codigos);
-        formulario.Children.Add(new TextBlock { Text = "Límite alternativo ISO 8601 (opcional). Si se deja vacío, aplica la hora configurada.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 5) });
-        TextBox limiteTexto = new() { ToolTip = "Ejemplo: 2026-12-08T17:30:00-05:00" };
-        formulario.Children.Add(limiteTexto);
-        Button registrar = new() { Content = "Registrar solicitud", IsDefault = true, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0), Padding = new Thickness(16, 6, 16, 6), Style = (Style)FindResource("BotonPrimario") };
-        registrar.Click += (_, _) => dialogo.DialogResult = true;
-        formulario.Children.Add(registrar);
-        dialogo.Content = formulario;
-        if (dialogo.ShowDialog() != true)
+        if (_rutaModulo == "Devoluciones" || _contexto is not { } contexto || Window.GetWindow(this) is not { } owner)
         {
             return;
         }
 
-        string[] codigosLista = codigos.Text.Split(["\r\n", "\n"], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (trabajador.SelectedValue is not int id || codigosLista.Length == 0)
+        CancellationToken ct = _activacion?.Token ?? new(true);
+        var dialogo = CrearFormulario(owner, contexto, Cliente(), ct);
+        if (dialogo.ShowDialog() == true)
         {
-            Mensaje.Text = "Seleccione un trabajador e ingrese al menos un código de activo.";
-            return;
-        }
-
-        DateTimeOffset? limite = null;
-        if (!string.IsNullOrWhiteSpace(limiteTexto.Text))
-        {
-            if (!DateTimeOffset.TryParse(limiteTexto.Text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out DateTimeOffset fecha))
-            {
-                Mensaje.Text = "La fecha límite debe ser una fecha ISO 8601 válida.";
-                return;
-            }
-            limite = fecha;
-        }
-
-        try
-        {
-            await Cliente().CrearAsync(ObtenerUrl(), ObtenerToken(), new CrearPrestamoRequest
-            {
-                IdTrabajador = id,
-                FechaHoraLimite = limite,
-                Detalles = codigosLista.Select(codigo => new DetallePrestamoRequest { CodigoBarras = codigo }).ToArray()
-            });
-            Mensaje.Text = "Préstamo registrado.";
             await InicializarAsync();
         }
-        catch (Exception ex) when (ex is ApiClienteException or OperationCanceledException or HttpRequestException or InvalidOperationException or System.Text.Json.JsonException) { Mensaje.Text = ex.Message; }
+    }
+
+    internal static VentanaAdquisiciones CrearFormulario(Window owner, ContextoModulo contexto, ClientePrestamosApi cliente, CancellationToken ct)
+    {
+        var ventana = new VentanaAdquisiciones(owner, "Nuevo préstamo");
+        var formulario = ventana.Cuerpo;
+        var trabajadores = new SelectorTrabajadores(contexto, ct);
+        formulario.Children.Add(trabajadores);
+        var selector = new SelectorProductos
+        {
+            DataContext = contexto,
+            TipoRequerido = "Activo",
+            EstadoRequerido = "DISPONIBLE",
+            ExigirCodigoInequivoco = true,
+            MaxHeight = 320
+        };
+        formulario.Children.Add(selector);
+        var activos = new List<ProductoDto>();
+        var tabla = ControlesAdquisiciones.Tabla(("Código", "CodigoBarras"), ("Activo", "Nombre"), ("Disponibilidad", "Estado"), ("Condición operativa", "EstadoOperativo"));
+        tabla.Columns[0].MinWidth = 155;
+        var cantidad = new TextBlock { Text = "Activos seleccionados: 0" };
+        var acciones = new WrapPanel();
+        acciones.Children.Add(ControlesAdquisiciones.Boton("Añadir activo", (_, _) =>
+        {
+            if (selector.Seleccion is not { EsActivo: true, Estado: "DISPONIBLE", CantidadActual: >= 1 } activo
+                || activo.EstadoOperativo == "FUERA_DE_SERVICIO")
+            {
+                ventana.MostrarError("Detalles", "Seleccione un activo disponible.");
+            }
+            else if (activos.Any(item => string.Equals(item.CodigoBarras, activo.CodigoBarras, StringComparison.Ordinal)))
+            {
+                ventana.MostrarError("Detalles", "El activo ya está seleccionado.");
+            }
+            else
+            {
+                activos.Add(activo);
+                ActualizarTabla();
+                selector.PrepararEscaneo();
+            }
+        }));
+        acciones.Children.Add(ControlesAdquisiciones.Boton("Retirar activo", (_, _) =>
+        {
+            if (tabla.SelectedItem is ProductoDto activo)
+            {
+                activos.Remove(activo);
+                ActualizarTabla();
+            }
+        }));
+        formulario.Children.Add(acciones);
+        formulario.Children.Add(tabla);
+        formulario.Children.Add(cantidad);
+
+        var limite = new TextBlock { Text = "Consultando hora límite configurada…" };
+        formulario.Children.Add(limite);
+        var campos = new WrapPanel();
+        formulario.Children.Add(campos);
+        var fecha = ControlesAdquisiciones.Campo(campos, "Fecha alternativa (opcional)", new DatePicker());
+        var hora = ControlesAdquisiciones.Campo(campos, "Hora (HH:mm)", ControlesAdquisiciones.Texto(5));
+        hora.MinWidth = 70;
+        bool admin = contexto.Sesion.UsuarioActual?.Rol == "r_admin";
+        var modalidad = admin ? null : ControlesAdquisiciones.Campo(formulario, "Autorización",
+            new ComboBox { ItemsSource = ModalidadesRegistro, SelectedIndex = 1 });
+        var documento = new SelectorDocumento(ventana);
+        formulario.Children.Add(documento);
+        ventana.Loaded += async (_, _) =>
+        {
+            if (contexto.Sesion is not { UrlServidor: { } url, Token: { } token } || ct.IsCancellationRequested)
+            {
+                return;
+            }
+
+            try
+            {
+                var actual = await cliente.HoraAsync(url, token, ct);
+                if (TimeOnly.TryParseExact(actual.Hora, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var configurada))
+                {
+                    var local = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(-5));
+                    var fechaConfigurada = local.Date + configurada.ToTimeSpan();
+                    if (fechaConfigurada <= local.DateTime)
+                    {
+                        fechaConfigurada = fechaConfigurada.AddDays(1);
+                    }
+
+                    limite.Text = string.Create(CultureInfo.InvariantCulture, $"Límite predeterminado: {fechaConfigurada:dd/MM/yyyy HH:mm} (Ecuador).");
+                }
+            }
+            catch (Exception ex) when (ex is ApiClienteException or OperationCanceledException or HttpRequestException)
+            {
+                limite.Text = "Se aplicará la configuración del servidor al registrar.";
+            }
+        };
+
+        ventana.AgregarAcciones("Registrar", async () =>
+        {
+            if (trabajadores.Seleccion is not { } trabajador || activos.Count == 0)
+            {
+                return ventana.MostrarError("Detalles", "Seleccione un trabajador y al menos un activo.");
+            }
+
+            DateTimeOffset? fechaLimite = null;
+            if (fecha.SelectedDate is not null || !string.IsNullOrWhiteSpace(hora.Text))
+            {
+                if (fecha.SelectedDate is not { } dia || !TimeOnly.TryParseExact(hora.Text.Trim(), "HH:mm",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out var solicitada))
+                {
+                    return ventana.MostrarError("FechaHoraLimite", "Indique una fecha y una hora válida en formato HH:mm.");
+                }
+
+                fechaLimite = new DateTimeOffset(dia.Date + solicitada.ToTimeSpan(), TimeSpan.FromHours(-5));
+            }
+
+            if (contexto.Sesion is not { UrlServidor: { } url, Token: { } token })
+            {
+                throw new OperationCanceledException("La sesión ha terminado.");
+            }
+
+            await cliente.CrearAsync(url, token, new CrearPrestamoRequest
+            {
+                IdTrabajador = trabajador.Id,
+                FechaHoraLimite = fechaLimite,
+                AutorizarAhora = admin || modalidad?.SelectedIndex == 0,
+                Archivo = await documento.LeerAsync(ct),
+                Detalles = activos.Select(item => new DetallePrestamoRequest { CodigoBarras = item.CodigoBarras }).ToArray()
+            }, ct);
+            return true;
+        });
+        return ventana;
+
+        void ActualizarTabla()
+        {
+            tabla.ItemsSource = activos.ToArray();
+            cantidad.Text = $"Activos seleccionados: {activos.Count}";
+        }
     }
 
     private async void Aprobar_Click(object sender, RoutedEventArgs e) => await EjecutarSeleccionadoAsync("aprobar");
@@ -294,107 +408,80 @@ public partial class PrestamosView : UserControl
 
     private async void Documentos_Click(object sender, RoutedEventArgs e)
     {
-        if (Tabla.SelectedItem is not FilaPrestamo fila) { Mensaje.Text = "Seleccione un préstamo."; return; }
+        if (Tabla.SelectedItem is not FilaPrestamo fila || Window.GetWindow(this) is not { } owner)
+        {
+            return;
+        }
+
         try
         {
-            IReadOnlyList<DocumentoDto> docs = await Cliente().DocumentosAsync(ObtenerUrl(), ObtenerToken(), fila.Dto.Id, false);
-            if (docs.Count == 0)
+            var documentos = await Cliente().DocumentosAsync(ObtenerUrl(), ObtenerToken(), fila.Dto.Id, false);
+            var ventana = new VentanaAdquisiciones(owner, "Documentos del préstamo");
+            var tabla = ControlesAdquisiciones.Tabla(("Nombre", "NombreArchivo"), ("Estado", "Estado"));
+            tabla.ItemsSource = documentos;
+            ventana.Cuerpo.Children.Add(tabla);
+            ventana.Cuerpo.Children.Add(ControlesAdquisiciones.Boton("Abrir archivo", async (_, _) =>
             {
-                if (!SolicitarRaizDocumentos())
+                if (tabla.SelectedItem is not DocumentoDto documento)
                 {
+                    ventana.Mensaje.Text = "Seleccione un documento.";
                     return;
                 }
 
-                OpenFileDialog selector = new() { Title = "Seleccione el documento (solo se guardará su ruta)", CheckFileExists = true, InitialDirectory = _raizDocumentos };
-                if (selector.ShowDialog(Window.GetWindow(this)) != true)
+                try
                 {
-                    return;
+                    var archivo = await Cliente().DescargarAsync(ObtenerUrl(), ObtenerToken(), fila.Dto.Id, documento.Id);
+                    await SelectorDocumento.AbrirAsync(ventana, archivo, CancellationToken.None);
                 }
-
-                string rutaRelativa = ObtenerRutaRelativa(selector.FileName);
-                await Cliente().GuardarDocumentoAsync(ObtenerUrl(), ObtenerToken(), fila.Dto.Id,
-                    new CrearDocumentoRequest { IdPrestamo = fila.Dto.Id, NombreArchivo = Path.GetFileName(selector.FileName), Ruta = rutaRelativa });
-                Mensaje.Text = "Ruta de documento registrada; el archivo no se copió al servidor.";
-                return;
-            }
-
-            IReadOnlyList<DocumentoDto> verificados = await Cliente().DocumentosAsync(ObtenerUrl(), ObtenerToken(), fila.Dto.Id, true);
-            DocumentoDto documento = verificados[0];
-            MessageBox.Show(Window.GetWindow(this), $"{documento.NombreArchivo}\nEstado: {documento.Estado}\nRuta: {documento.Ruta}", "Documento del préstamo", MessageBoxButton.OK, MessageBoxImage.Information);
-            if (SolicitarRaizDocumentos() && documento.Estado == "DISPONIBLE")
+                catch (Exception ex) when (ex is ApiClienteException or IOException or UnauthorizedAccessException
+                    or InvalidOperationException or HttpRequestException or OperationCanceledException or System.ComponentModel.Win32Exception)
+                {
+                    ventana.Mensaje.Text = ex is ApiClienteException ? ex.Message : "No se pudo abrir la evidencia.";
+                }
+            }));
+            if (_sesion?.UsuarioActual is { SoloLectura: false })
             {
-                string rutaCompleta = ResolverRutaSegura(documento.Ruta);
-                if (File.Exists(rutaCompleta) && ExtensionPermitida(rutaCompleta))
+                var selector = new SelectorDocumento(ventana);
+                ventana.Cuerpo.Children.Add(selector);
+                ventana.AgregarAcciones("Adjuntar", async () =>
                 {
-                    Process.Start(new ProcessStartInfo(rutaCompleta) { UseShellExecute = true });
-                    Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{rutaCompleta}\"") { UseShellExecute = true });
-                }
-                else
-                {
-                    Mensaje.Text = "El documento no existe en la carpeta compartida seleccionada o su extensión no está permitida.";
-                }
-            }
+                    var archivo = await selector.LeerAsync(CancellationToken.None);
+                    if (archivo is null)
+                    {
+                        return ventana.MostrarError("Documento", "Seleccione un archivo.");
+                    }
 
-            if (MessageBox.Show(Window.GetWindow(this), "¿Desea actualizar la ruta registrada?", "Actualizar documento", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+                    await Cliente().AdjuntarAsync(ObtenerUrl(), ObtenerToken(), fila.Dto.Id, archivo);
+                    return true;
+                });
+            }
+            else
             {
-                OpenFileDialog selector = new() { Title = "Seleccione la nueva ubicación", CheckFileExists = true };
-                if (selector.ShowDialog(Window.GetWindow(this)) == true)
-                {
-                    string rutaRelativa = ObtenerRutaRelativa(selector.FileName);
-                    await Cliente().ActualizarDocumentoAsync(ObtenerUrl(), ObtenerToken(), fila.Dto.Id, documento.Id,
-                        new ActualizarRutaDocumentoRequest { NombreArchivo = Path.GetFileName(selector.FileName), Ruta = rutaRelativa });
-                    Mensaje.Text = "Ruta actualizada.";
-                }
+                ventana.AgregarAcciones("");
             }
+
+            ventana.ShowDialog();
         }
-        catch (Exception ex) when (ex is ApiClienteException or OperationCanceledException or HttpRequestException or InvalidOperationException or System.ComponentModel.Win32Exception or System.Text.Json.JsonException) { Mensaje.Text = ex.Message; }
+        catch (Exception ex) when (ex is ApiClienteException or InvalidOperationException or HttpRequestException or OperationCanceledException)
+        {
+            Mensaje.Text = ex.Message;
+        }
     }
 
-    private bool SolicitarRaizDocumentos()
+    private void Seleccion_Cambio(object sender, SelectionChangedEventArgs e) => ActualizarAcciones();
+
+    private void ActualizarAcciones()
     {
-        if (!string.IsNullOrWhiteSpace(_raizDocumentos) && Directory.Exists(_raizDocumentos))
-        {
-            return true;
-        }
-
-        string raiz = PedirTexto("Carpeta compartida de documentos", "Ingrese la ruta UNC configurada en Archivos:Documentos del servidor:");
-        if (string.IsNullOrWhiteSpace(raiz) || !raiz.StartsWith("\\\\", StringComparison.Ordinal) || !Directory.Exists(raiz))
-        {
-            Mensaje.Text = "La carpeta compartida debe ser una ruta UNC accesible, igual a la configurada en el servidor.";
-            return false;
-        }
-
-        _raizDocumentos = Path.GetFullPath(raiz);
-        return true;
+        var prestamo = (Tabla.SelectedItem as FilaPrestamo)?.Dto;
+        bool puedeEscribir = !_cargando && _sesion?.UsuarioActual is { Activo: true, SoloLectura: false };
+        bool pendiente = prestamo?.EstadoAprobacion == "PENDIENTE";
+        Aprobar.IsEnabled = Rechazar.IsEnabled = _rutaModulo == "Préstamos" && puedeEscribir && _sesion?.UsuarioActual?.Rol == "r_admin" && pendiente;
+        Devolver.IsEnabled = _rutaModulo == "Devoluciones" && puedeEscribir && prestamo is { EstadoAprobacion: "APROBADA", FechaHoraDevolucion: null }
+            && prestamo.EstadoPrestamo is "PENDIENTE" or "ATRASADO";
+        var actor = _sesion?.UsuarioActual;
+        Documentos.IsEnabled = !_cargando && prestamo is not null && actor is { Activo: true }
+            && (actor.Rol == "r_admin" || actor.Id == prestamo.IdAdmin);
     }
-
-    private string ObtenerRutaRelativa(string ruta)
-    {
-        string completa = Path.GetFullPath(ruta);
-        string raiz = Path.TrimEndingDirectorySeparator(Path.GetFullPath(_raizDocumentos!));
-        if (!completa.StartsWith(raiz + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidOperationException("El archivo seleccionado debe estar dentro de la carpeta compartida configurada.");
-        }
-
-        return Path.GetRelativePath(raiz, completa).Replace('\\', '/');
-    }
-
-    private string ResolverRutaSegura(string rutaRelativa)
-    {
-        string raiz = Path.TrimEndingDirectorySeparator(Path.GetFullPath(_raizDocumentos!));
-        string completa = Path.GetFullPath(Path.Combine(raiz, rutaRelativa.Replace('/', Path.DirectorySeparatorChar)));
-        if (!completa.StartsWith(raiz + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidOperationException("La ruta queda fuera de la carpeta compartida.");
-        }
-
-        return completa;
-    }
-
-    private static bool ExtensionPermitida(string ruta)
-        => new[] { ".pdf", ".png", ".jpg", ".jpeg", ".webp", ".doc", ".docx", ".xls", ".xlsx" }
-            .Contains(Path.GetExtension(ruta), StringComparer.OrdinalIgnoreCase);
 
     private static string PedirTexto(string titulo, string indicacion)
     {
@@ -416,8 +503,8 @@ public partial class PrestamosView : UserControl
         public int Id => Dto.Id;
         public string Trabajador => Dto.Trabajador;
         public string Resumen => string.Join(", ", Dto.Detalles.Select(d => $"{d.Producto} ({d.CodigoBarras})"));
-        public DateTimeOffset FechaHoraSalida => Dto.FechaHoraSalida;
-        public DateTimeOffset FechaHoraLimite => Dto.FechaHoraLimite;
+        public DateTimeOffset FechaHoraSalida => Dto.FechaHoraSalida.ToOffset(TimeSpan.FromHours(-5));
+        public DateTimeOffset FechaHoraLimite => Dto.FechaHoraLimite.ToOffset(TimeSpan.FromHours(-5));
         public string EstadoPrestamo => Dto.EstaAtrasado ? "ATRASADO" : Dto.EstadoPrestamo;
         public string EstadoAprobacion => Dto.EstadoAprobacion;
     }

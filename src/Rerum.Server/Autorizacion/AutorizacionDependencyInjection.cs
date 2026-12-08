@@ -9,6 +9,7 @@ using Rerum.Application.Configuration;
 using Rerum.Application.Exportacion;
 using Rerum.Application.Importaciones;
 using Rerum.Application.Indicadores;
+using Rerum.Application.Movimientos;
 using Rerum.Application.Operaciones;
 using Rerum.Application.Prestamos;
 using Rerum.Application.Productos;
@@ -36,6 +37,15 @@ public static class AutorizacionDependencyInjection
         servicios.AddScoped<IAprobacionesService, AprobacionesService>();
         servicios.AddScoped<IUsuariosAdministracionService, UsuariosAdministracionService>();
         servicios.AddScoped<ITrabajadoresService, TrabajadoresService>();
+        servicios.AddScoped<MovimientosService>();
+        servicios.AddScoped<DocumentosOperacionesService>();
+        servicios.AddScoped<IAlmacenDocumental>(proveedor =>
+        {
+            int limite = proveedor.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>()
+                .GetValue("Archivos:MaximoDocumentoBytes", 5 * 1024 * 1024);
+            return new Rerum.Infrastructure.Archivos.AlmacenDocumental(proveedor.GetRequiredService<RutasServidor>(),
+                proveedor.GetRequiredService<IComprobadorArchivos>(), Math.Clamp(limite, 1, Rerum.Infrastructure.Archivos.AlmacenDocumental.MaximoAbsolutoBytes));
+        });
         servicios.AddScoped<CatalogosInventarioService>();
         servicios.AddScoped<ProductosService>();
         servicios.AddScoped<ProveedoresService>();

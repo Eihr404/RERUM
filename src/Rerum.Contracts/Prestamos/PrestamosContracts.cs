@@ -1,3 +1,5 @@
+using Rerum.Contracts.Documentos;
+
 namespace Rerum.Contracts.Prestamos;
 
 public sealed record DetallePrestamoDto
@@ -55,6 +57,10 @@ public sealed record DetallePrestamoRequest
 
 public sealed record CrearPrestamoRequest
 {
+    public bool? AutorizarAhora { get; init; }
+
+    public ArchivoDocumentoDto? Archivo { get; init; }
+
     public int IdTrabajador { get; init; }
 
     /// <summary>Fecha y hora de devolución distinta a la de 17:30. Opcional.</summary>

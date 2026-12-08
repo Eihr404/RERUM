@@ -48,3 +48,14 @@ La comparación de esquema en esta etapa es estática. Antes de aceptar la prime
 - Traducir los nombres técnicos de entidades y propiedades en auditoría.
 - Revisar los identificadores de productos y relaciones que aparecen vacíos.
 - Mostrar etiquetas legibles para los estados que aparecen como números.
+
+## Decisiones pendientes de movimientos
+
+- Acordar la conservación o confirmación de las tallas en solicitudes y la modalidad de control al agotar todas las tallas, dentro del esquema vigente.
+- Confirmar quién figura como trabajador responsable en un ajuste sin destinatario y qué validación operativa evita registrar como ajuste una entrada ya aplicada por Compras.
+- Verificar permisos efectivos y concurrencia en el entorno PostgreSQL aislado compatible durante la aceptación.
+
+## Cierre de aceptación de A.6
+
+- El desarrollador atribuyó el 500 previo a permisos insuficientes y confirmó la corrección manual. Sigue pendiente la regresión automatizada PostgreSQL y la ratificación formal de la autoautorización del Asistente.
+- Incorporar documentos e imágenes al respaldo integral y verificar una restauración aislada con manifiesto. La restauración sobre la base activa permanece bloqueada.

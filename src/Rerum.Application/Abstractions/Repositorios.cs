@@ -1,4 +1,5 @@
 using Rerum.Application.Compras;
+using Rerum.Application.Movimientos;
 using Rerum.Application.Productos;
 using Rerum.Domain.Entidades;
 using Rerum.Domain.Enums;
@@ -53,6 +54,8 @@ public interface IProductoRepositorio : IRepositorio<Producto, string>
 
     Task<bool> TieneRelacionesAsync(string codigoBarras, CancellationToken cancellationToken = default);
 
+    void ActualizarEstado(Producto producto) => Actualizar(producto);
+
     Task AplicarSaldoTallaAsync(string codigo, int idTalla, int cantidad, CancellationToken ct)
         => throw new NotSupportedException();
 
@@ -91,6 +94,9 @@ public interface ICompraRepositorio : IRepositorio<Compra, int>
 
 public interface IMovimientoRepositorio : IRepositorio<Movimiento, int>
 {
+    Task<(IReadOnlyList<Movimiento> Elementos, int Total)> BuscarAsync(FiltroMovimiento filtro, CancellationToken ct)
+        => throw new NotSupportedException();
+
     Task<Movimiento?> ObtenerConDetallesAsync(int id, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<Movimiento>> ListarPendientesAsync(CancellationToken cancellationToken = default);

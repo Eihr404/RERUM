@@ -100,7 +100,7 @@ internal sealed class ProductosMemoria : RepositorioMemoria<Producto, string>, I
     public Task AplicarSaldoTallaAsync(string codigo, int idTalla, int cantidad, CancellationToken ct)
     {
         var tallas = TallasProducto.GetValueOrDefault(codigo) ?? [];
-        TallasProducto[codigo] = tallas.Where(item => item.IdTalla != idTalla).Append(new(idTalla, cantidad)).ToArray();
+        TallasProducto[codigo] = tallas.Where(item => item.IdTalla != idTalla).Concat(cantidad == 0 ? [] : [new(idTalla, cantidad)]).ToArray();
         return Task.CompletedTask;
     }
 
@@ -271,6 +271,16 @@ internal sealed class ComprasMemoria() : RepositorioMemoria<Compra, int>(
         => Task.FromResult<IReadOnlyList<Compra>>(Elementos.Where(item => item.Estado == EstadoCompra.Pendiente).ToArray());
 }
 
+internal sealed class MovimientosMemoria() : RepositorioMemoria<Movimiento, int>(item => item.Id,
+    item => item.Id, (item, id) => item.Id = id), IMovimientoRepositorio
+{
+    public Task<Movimiento?> ObtenerConDetallesAsync(int id, CancellationToken cancellationToken = default)
+        => ObtenerPorIdAsync(id, cancellationToken);
+
+    public Task<IReadOnlyList<Movimiento>> ListarPendientesAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<Movimiento>>(Elementos.Where(item => item.EstadoAprobacion == EstadoAprobacion.Pendiente).ToArray());
+}
+
 internal sealed class MedidasMemoria() : RepositorioMemoria<Medida, int>(item => item.Id), IMedidaRepositorio;
 
 internal sealed class TallasMemoria() : RepositorioMemoria<Talla, int>(item => item.Id), ITallaRepositorio;
@@ -300,6 +310,8 @@ internal sealed class UnidadDeTrabajoOperaciones : IUnidadDeTrabajo
     public EstadosPrestamoMemoria EstadosPrestamo { get; } = new();
 
     public int Guardados { get; private set; }
+
+    public int? FalloEnGuardado { get; set; }
 
     public int Confirmaciones { get; private set; }
 
@@ -339,7 +351,8 @@ internal sealed class UnidadDeTrabajoOperaciones : IUnidadDeTrabajo
 
     ICompraRepositorio IUnidadDeTrabajo.Compras => Compras;
 
-    public IMovimientoRepositorio Movimientos => throw new NotSupportedException();
+    public MovimientosMemoria Movimientos { get; } = new();
+    IMovimientoRepositorio IUnidadDeTrabajo.Movimientos => Movimientos;
 
     public AuditoriaRepositorioFalso Auditoria { get; } = new();
 
@@ -358,6 +371,11 @@ internal sealed class UnidadDeTrabajoOperaciones : IUnidadDeTrabajo
     public Task<int> GuardarCambiosAsync(CancellationToken cancellationToken = default)
     {
         Guardados++;
+        if (FalloEnGuardado == Guardados)
+        {
+            throw new InvalidOperationException("Fallo simulado de persistencia.");
+        }
+
         return Task.FromResult(0);
     }
 

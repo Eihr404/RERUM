@@ -16,7 +16,7 @@ public static class ProteccionAuditoria
 
     private static readonly HashSet<string> CamposNumericosTalla = new(StringComparer.OrdinalIgnoreCase)
     {
-        "idDetalle", "idTalla", "cantidadTalla", "cantidadAdquirida"
+        "idDetalle", "idTrabajador", "idTalla", "cantidadTalla", "cantidadAdquirida"
     };
 
     private static readonly HashSet<string> CamposFecha = new(StringComparer.OrdinalIgnoreCase)

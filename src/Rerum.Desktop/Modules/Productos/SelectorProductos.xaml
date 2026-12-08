@@ -20,8 +20,9 @@
                 <ComboBoxItem Content="Regular" Tag="REGULAR"/><ComboBoxItem Content="Malo" Tag="MALO"/>
                 <ComboBoxItem Content="Fuera de servicio" Tag="FUERA_DE_SERVICIO"/>
             </ComboBox>
-            <Button Content="Buscar" Click="Buscar" Style="{StaticResource BotonSecundario}" Margin="0,0,8,0"/>
-            <Button Content="Código exacto" Click="CodigoExacto" Style="{StaticResource BotonSecundario}"/>
+            <Button x:Name="BuscarProductos" Content="Buscar" Click="Buscar" Style="{StaticResource BotonSecundario}" Margin="0,0,8,0"/>
+            <Button Content="Código exacto" Click="CodigoExacto" Style="{StaticResource BotonSecundario}" Margin="0,0,8,0"/>
+            <Button Content="Escanear" Click="Escanear" Style="{StaticResource BotonSecundario}"/>
         </WrapPanel>
         <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
             <TextBlock x:Name="Mensaje" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
@@ -34,7 +35,7 @@
         <DataGrid x:Name="Tabla" IsReadOnly="True" AutoGenerateColumns="False" SelectionMode="Single"
                   MaxHeight="500" AutomationProperties.Name="Productos" MouseDoubleClick="AbrirSeleccion">
             <DataGrid.Columns>
-                <DataGridTextColumn Header="Código" Binding="{Binding Producto.CodigoBarras}" Width="125"/>
+                <DataGridTextColumn Header="Código" Binding="{Binding Producto.CodigoBarras}" Width="SizeToCells" MinWidth="155"/>
                 <DataGridTextColumn Header="Nombre" Binding="{Binding Producto.Nombre}" Width="*"/>
                 <DataGridTextColumn Header="Categoría y área" Binding="{Binding Producto.CategoriaArea}" Width="155"/>
                 <DataGridTextColumn Header="Tipo" Binding="{Binding Producto.Tipo}" Width="105"/>

@@ -1,3 +1,5 @@
+using System.IO;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -12,6 +14,8 @@ using Rerum.Desktop.Modules.Autenticacion.ViewModels;
 using Rerum.Desktop.Modules.Autenticacion.Views;
 using Rerum.Desktop.Modules.Catalogos;
 using Rerum.Desktop.Modules.Catalogos.Views;
+using Rerum.Desktop.Modules.Movimientos;
+using Rerum.Desktop.Modules.Prestamos.Views;
 using Rerum.Desktop.Modules.Productos;
 using Rerum.Desktop.Modules.Trabajadores.Views;
 using Rerum.Desktop.Modules.Usuarios.Views;
@@ -24,6 +28,7 @@ namespace Rerum.Desktop.Tests;
 
 public sealed class PresentacionAuditoriaTests
 {
+    private static readonly string[] AccionesPrestamos = ["Aprobar", "Rechazar", "Devolver", "Documentos"];
     [Fact]
     public void DiaCompletoDeEcuadorIncluyeElUltimoInstanteSinTomarElDiaSiguiente()
     {
@@ -114,6 +119,28 @@ public sealed class PresentacionAuditoriaTests
                 Assert.NotNull(PresentacionCodigoBarras.Crear(producto.Producto.CodigoBarras));
                 Assert.NotNull(PresentacionCodigoBarras.Crear(producto.Producto.CodigoBarras, historico: true));
                 Assert.Null(PresentacionCodigoBarras.Crear("*INVALIDO*"));
+                var prestamos = new PrestamosView();
+                foreach (string accion in AccionesPrestamos)
+                {
+                    Assert.False(Assert.IsType<Button>(prestamos.FindName(accion)).IsEnabled);
+                }
+
+                AbrirYCancelar(new Window { Owner = propietario, Content = prestamos, Width = 800, Height = 600 });
+                var documento = new SelectorDocumento(propietario);
+                string temporal = Path.GetTempFileName();
+                try
+                {
+                    File.WriteAllText(temporal, "Sintético");
+                    documento.Elegir(temporal);
+                    Assert.Equal(Path.GetFileName(temporal), documento.Nombre);
+                    documento.Retirar();
+                    Assert.Null(documento.Nombre);
+                }
+                finally
+                {
+                    File.Delete(temporal);
+                }
+
                 Window[] dialogos =
                 [
                     new EditarCatalogoWindow(propietario, CatalogoInventario.Tallas, new FilaCatalogo(1, "M", ""),
@@ -125,6 +152,9 @@ public sealed class PresentacionAuditoriaTests
                     new Window { Owner = propietario, Content = new ComprasView(), Width = 800, Height = 600 },
                     ProveedoresView.EditorProveedor(propietario, [], null, new ClienteAdquisiciones(contexto), CancellationToken.None),
                     FormularioCompra.Crear(propietario, contexto, new ClienteAdquisiciones(contexto), CancellationToken.None),
+                    MovimientosView.CrearFormulario(propietario, contexto, admin: true, CancellationToken.None),
+                    PrestamosView.CrearFormulario(propietario, contexto,
+                        new Rerum.Desktop.Modules.Prestamos.Services.ClientePrestamosApi(contexto.Cliente), CancellationToken.None),
                     new AreasTrabajoDialog(contexto, areas, CancellationToken.None) { Owner = propietario },
                     new UsuarioDialog { Owner = propietario },
                     new UsuarioDialog(new UsuarioDto { Rol = "r_asistente", Activo = true }) { Owner = propietario },
@@ -325,6 +355,48 @@ public sealed class PresentacionAuditoriaTests
             throw new InvalidOperationException("La prueba no escribe preferencias.");
     }
 
+    [Fact]
+    public Task CambiarVistaDePrestamosCancelaLaConsultaAnterior()
+        => EntornoWpfSta.EjecutarAsync(() =>
+        {
+            var transporte = new TransportePrestamosPendiente();
+            using var cliente = new ClienteApi(transporte, TimeSpan.FromMinutes(1));
+            var sesion = new AlmacenSesionEnMemoria();
+            sesion.Establecer("token-sintetico", new UsuarioDto { Activo = true, Rol = "r_admin" }, new Uri("https://rerum.local"));
+            var contexto = new ContextoModulo(new ClienteModuloApi(cliente), sesion);
+            var prestamo = new PrestamosView { DataContext = new PrestamosModulo(contexto, "Préstamos") };
+            var devolucion = new PrestamosView { DataContext = new PrestamosModulo(contexto, "Devoluciones") };
+            var host = new ContentControl { Content = prestamo };
+            var ventana = new Window { Content = host, Width = 800, Height = 600, ShowActivated = false, ShowInTaskbar = false };
+            try
+            {
+                ventana.Show();
+                Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                var anterior = Assert.Single(transporte.Consultas);
+                host.Content = devolucion;
+                Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                Assert.True(anterior.IsCancellationRequested);
+                Assert.Equal("Devoluciones", Assert.IsType<TextBlock>(devolucion.FindName("Titulo")).Text);
+                Assert.Equal(Visibility.Collapsed, Assert.IsType<Border>(devolucion.FindName("PanelCrear")).Visibility);
+            }
+            finally
+            {
+                ventana.Close();
+            }
+        });
+
+    private sealed class TransportePrestamosPendiente : HttpMessageHandler
+    {
+        public List<CancellationToken> Consultas { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Consultas.Add(cancellationToken);
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
+            throw new InvalidOperationException("La prueba debe cancelar la consulta.");
+        }
+    }
+
     private static void VerificarNavegacion()
     {
         using var cliente = new ClienteApi();
@@ -336,10 +408,23 @@ public sealed class PresentacionAuditoriaTests
         var gestor = new GestorSesionCliente(new ClienteAutenticacionApi(cliente), almacen);
         using var sesion = new MainWindowViewModel(almacen, gestor);
         using var auditoria = new AuditoriaViewModel(cliente, almacen, gestor);
-        var ventana = new MainWindow(conexion, sesion, auditoria);
+        var ventana = new MainWindow(conexion, sesion, auditoria, new ContextoModulo(new ClienteModuloApi(cliente), almacen));
         ventana.Measure(new Size(1000, 700));
         var shell = Assert.IsType<ShellViewModel>(ventana.DataContext);
         var modulo = Assert.IsType<ContentControl>(ventana.FindName("ModuloAuditoria"));
+        var prestamos = Assert.IsType<ContentControl>(ventana.FindName("ModuloPrestamos"));
+        var devoluciones = Assert.IsType<ContentControl>(ventana.FindName("ModuloDevoluciones"));
+        var rutaPrestamos = Assert.Single(shell.Rutas, item => item.Titulo == "Préstamos");
+        var rutaDevoluciones = Assert.Single(shell.Rutas, item => item.Titulo == "Devoluciones");
+        for (int i = 0; i < 3; i++)
+        {
+            shell.Ruta = rutaPrestamos;
+            Assert.Equal("Préstamos", Assert.IsType<PrestamosModulo>(prestamos.Content).Ruta);
+            Assert.Null(devoluciones.Content);
+            shell.Ruta = rutaDevoluciones;
+            Assert.Equal("Devoluciones", Assert.IsType<PrestamosModulo>(devoluciones.Content).Ruta);
+            Assert.Null(prestamos.Content);
+        }
         var rutaAuditoria = Assert.Single(shell.Rutas, r => r.Titulo == "Historial y auditoría");
         foreach (string ruta in new[] { "Inicio", "Compras", "Reportes", "Productos", "Configuración" })
         {

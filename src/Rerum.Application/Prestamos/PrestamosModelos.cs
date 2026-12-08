@@ -1,3 +1,5 @@
+using Rerum.Application.Operaciones;
+
 namespace Rerum.Application.Prestamos;
 
 public sealed record FiltroPrestamos(
@@ -12,7 +14,7 @@ public sealed record FiltroPrestamos(
 public sealed record SolicitudPrestamo(
     int IdTrabajador,
     DateTimeOffset? FechaHoraLimite,
-    IReadOnlyList<string> Codigos);
+    IReadOnlyList<string> Codigos, bool? AutorizarAhora = null, ArchivoDocumental? Archivo = null);
 
 public sealed record DetallePrestamoResultado(string CodigoBarras, string Producto, decimal Cantidad);
 

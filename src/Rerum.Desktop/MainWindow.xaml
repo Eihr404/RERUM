@@ -2,6 +2,7 @@
         x:Name="VentanaShell"
         xmlns:views="clr-namespace:Rerum.Desktop.Views"
         xmlns:modelos="clr-namespace:Rerum.Desktop.ViewModels"
+        xmlns:movimientos="clr-namespace:Rerum.Desktop.Modules.Movimientos"
         xmlns:trabajadores="clr-namespace:Rerum.Desktop.Modules.Trabajadores.Views"
         xmlns:catalogos="clr-namespace:Rerum.Desktop.Modules.Catalogos.Views"
         xmlns:productos="clr-namespace:Rerum.Desktop.Modules.Productos"
@@ -223,6 +224,13 @@
                             <DataTemplate DataType="{x:Type conexion:ContextoModulo}"><adquisiciones:ProveedoresView /></DataTemplate>
                         </ContentControl.Resources>
                     </ContentControl>
+                    <ContentControl Content="{Binding DataContext.ContenidoMovimientos, ElementName=VentanaShell}"
+                                    Visibility="{Binding DataContext.EnMovimientos, ElementName=VentanaShell, Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
+                        <ContentControl.ContentTemplate>
+                            <DataTemplate DataType="{x:Type conexion:ContextoModulo}"><movimientos:MovimientosView /></DataTemplate>
+                        </ContentControl.ContentTemplate>
+                    </ContentControl>
+
                     <ContentControl Content="{Binding DataContext.ContenidoCompras, ElementName=VentanaShell}"
                                     Visibility="{Binding DataContext.EnCompras, ElementName=VentanaShell, Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
                         <ContentControl.Resources>
@@ -253,6 +261,18 @@
                             <DataTemplate DataType="{x:Type conexion:ContextoModulo}"><usuarios:UsuariosView /></DataTemplate>
                         </ContentControl.Resources>
                     </ContentControl>
+                    <ContentControl x:Name="ModuloPrestamos" Content="{Binding DataContext.ContenidoPrestamos, ElementName=VentanaShell}"
+                                    Visibility="{Binding DataContext.EnRutaPrestamos, ElementName=VentanaShell, Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
+                        <ContentControl.Resources>
+                            <DataTemplate DataType="{x:Type prestamos:PrestamosModulo}"><prestamos:PrestamosView /></DataTemplate>
+                        </ContentControl.Resources>
+                    </ContentControl>
+                    <ContentControl x:Name="ModuloDevoluciones" Content="{Binding DataContext.ContenidoDevoluciones, ElementName=VentanaShell}"
+                                    Visibility="{Binding DataContext.EnRutaDevoluciones, ElementName=VentanaShell, Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
+                        <ContentControl.Resources>
+                            <DataTemplate DataType="{x:Type prestamos:PrestamosModulo}"><prestamos:PrestamosView /></DataTemplate>
+                        </ContentControl.Resources>
+                    </ContentControl>
                     <StackPanel>
                         <StackPanel.Style>
                             <Style TargetType="StackPanel">
@@ -261,6 +281,12 @@
                                         <Setter Property="Visibility" Value="Collapsed" />
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding EnProveedores}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding EnPrestamos}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding EnMovimientos}" Value="True">
                                         <Setter Property="Visibility" Value="Collapsed" />
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding EnCompras}" Value="True">
@@ -327,12 +353,7 @@
                                         <DataTemplate DataType="{x:Type views:ConsultaModulo}"><views:ConsultaOperacionesView /></DataTemplate>
                                     </ContentControl.Resources>
                                 </ContentControl>
-                                <ContentControl Content="{Binding DataContext.ContenidoPrestamos, ElementName=VentanaShell}"
-                                                Visibility="{Binding DataContext.EnPrestamos, ElementName=VentanaShell, Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
-                                    <ContentControl.Resources>
-                                        <DataTemplate DataType="{x:Type prestamos:PrestamosModulo}"><prestamos:PrestamosView /></DataTemplate>
-                                    </ContentControl.Resources>
-                                </ContentControl>
+
                             </Grid>
                         </Border>
                     </StackPanel>

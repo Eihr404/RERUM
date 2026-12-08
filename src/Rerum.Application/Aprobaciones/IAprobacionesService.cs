@@ -1,9 +1,14 @@
+using Rerum.Application.Compras;
+
 namespace Rerum.Application.Aprobaciones;
 
 /// <summary>Consulta y resolución de solicitudes que requieren aprobación.</summary>
 public interface IAprobacionesService
 {
     Task<BandejaAprobacionesResultado> ListarPendientesAsync(CancellationToken cancellationToken = default);
+
+    Task AprobarMovimientoAsync(int id, IReadOnlyDictionary<string, IReadOnlyList<CantidadPorTalla>> distribuciones,
+        CancellationToken ct = default) => throw new NotSupportedException();
 
     Task ResolverAsync(
         TipoSolicitudAprobacion tipo,

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -16,6 +17,7 @@ internal sealed partial class SelectorProductos : UserControl, IDisposable
     internal bool ExigirCodigoInequivoco { get; set; }
     internal string? TipoRequerido { get; set; }
     internal string? EstadoRequerido { get; set; }
+    internal Func<ProductoDto, bool>? EsElegible { get; set; }
     internal ProductoDto? Seleccion => (Tabla.SelectedItem as FilaProducto)?.Producto;
     internal CancellationToken Vigencia => _vigencia?.Token ?? new(true);
     internal event EventHandler? ProductoSeleccionado;
@@ -48,7 +50,30 @@ internal sealed partial class SelectorProductos : UserControl, IDisposable
     internal Task ActualizarAsync() => ConsultarAsync(_pagina);
 
     private async void Buscar(object sender, RoutedEventArgs e) => await ConsultarAsync(1);
-    private async void CodigoExacto(object sender, RoutedEventArgs e) => await ConsultarAsync(1, exacto: true);
+    private async void CodigoExacto(object sender, RoutedEventArgs e) => await BuscarCodigoAsync();
+    private void Escanear(object sender, RoutedEventArgs e) => PrepararEscaneo();
+
+    internal void PrepararEscaneo()
+    {
+        Texto.Focus();
+        Texto.SelectAll();
+        Mensaje.Text = "Escanee el código. Si el lector no envía Enter, pulse Enter o Código exacto.";
+    }
+
+    internal async Task BuscarCodigoAsync()
+    {
+        if (string.IsNullOrWhiteSpace(Texto.Text))
+        {
+            PrepararEscaneo();
+            return;
+        }
+
+        await ConsultarAsync(1, exacto: true);
+        if (!Vigencia.IsCancellationRequested && Texto.IsKeyboardFocused)
+        {
+            Texto.SelectAll();
+        }
+    }
     private async void Anterior(object sender, RoutedEventArgs e) => await ConsultarAsync(_pagina - 1);
     private async void Siguiente(object sender, RoutedEventArgs e) => await ConsultarAsync(_pagina + 1);
 
@@ -57,7 +82,7 @@ internal sealed partial class SelectorProductos : UserControl, IDisposable
         if (e.Key == Key.Enter)
         {
             e.Handled = true;
-            await ConsultarAsync(1, exacto: true);
+            await BuscarCodigoAsync();
         }
     }
 
@@ -102,12 +127,6 @@ internal sealed partial class SelectorProductos : UserControl, IDisposable
 
             if (exacto)
             {
-                if (texto.Length == 0)
-                {
-                    Mensaje.Text = "Ingrese o escanee un código.";
-                    return;
-                }
-
                 var detalle = ExigirCodigoInequivoco
                     ? await cliente.SeleccionarPorCodigoAsync(texto, consulta.Token)
                     : await cliente.DetalleAsync(texto, consulta.Token);
@@ -115,9 +134,12 @@ internal sealed partial class SelectorProductos : UserControl, IDisposable
                 consulta.Token.ThrowIfCancellationRequested();
                 bool coincide = (tipo is null || producto.Tipo == tipo) && (estado is null || producto.Estado == estado)
                     && (categoria is null || producto.IdCategoria == categoria)
-                    && (condicion is null || producto.EstadoOperativo == condicion);
+                    && (condicion is null || producto.EstadoOperativo == condicion)
+                    && EsElegible?.Invoke(producto) != false;
                 Tabla.ItemsSource = coincide ? new[] { new FilaProducto(producto) } : [];
-                Mensaje.Text = coincide ? "" : "El producto encontrado no coincide con los filtros.";
+                Tabla.SelectedIndex = coincide ? 0 : -1;
+                Mensaje.Text = coincide ? "Producto seleccionado. Confirme su incorporación en el formulario."
+                    : "El producto encontrado no es elegible con los filtros de esta operación.";
                 return;
             }
 
@@ -135,7 +157,8 @@ internal sealed partial class SelectorProductos : UserControl, IDisposable
         {
             if (!consulta.IsCancellationRequested)
             {
-                Mensaje.Text = error.Message;
+                Mensaje.Text = exacto && error.EstadoHttp == HttpStatusCode.NotFound
+                    ? "No se encontró un producto con ese código." : error.Message;
             }
         }
         catch (OperationCanceledException)

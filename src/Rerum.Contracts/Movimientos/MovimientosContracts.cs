@@ -1,3 +1,6 @@
+using Rerum.Contracts.Compras;
+using Rerum.Contracts.Documentos;
+
 namespace Rerum.Contracts.Movimientos;
 
 public sealed record DetalleMovimientoDto
@@ -47,6 +50,8 @@ public sealed record DetalleMovimientoRequest
     public string CodigoBarras { get; init; } = string.Empty;
 
     public decimal Cantidad { get; init; }
+
+    public IReadOnlyList<CantidadPorTallaRequest> Tallas { get; init; } = [];
 }
 
 public sealed record CrearMovimientoRequest
@@ -55,5 +60,14 @@ public sealed record CrearMovimientoRequest
 
     public string Tipo { get; init; } = string.Empty;
 
+    public string? RutaDocumento { get; init; }
+
+    public bool? AutorizarAhora { get; init; }
+
+    public ArchivoDocumentoDto? Archivo { get; init; }
+
     public IReadOnlyList<DetalleMovimientoRequest> Detalles { get; init; } = [];
 }
+
+public sealed record DistribucionMovimientoRequest(string CodigoBarras, IReadOnlyList<CantidadPorTallaRequest> Tallas);
+public sealed record AprobarMovimientoRequest(IReadOnlyList<DistribucionMovimientoRequest> Distribuciones);

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Rerum.Application.Abstractions;
 using Rerum.Application.Compras;
+using Rerum.Application.Movimientos;
 using Rerum.Application.Operaciones;
 using Rerum.Domain.Comun;
 using Rerum.Domain.Entidades;
@@ -87,12 +88,20 @@ public sealed class AprobacionesService : IAprobacionesService
         };
     }
 
-    public async Task ResolverAsync(
+    public Task AprobarMovimientoAsync(int id, IReadOnlyDictionary<string, IReadOnlyList<CantidadPorTalla>> distribuciones,
+        CancellationToken ct = default) => ResolverInternoAsync(TipoSolicitudAprobacion.Movimiento, id, true, null, ct, distribuciones);
+
+    public Task ResolverAsync(TipoSolicitudAprobacion tipo, int idSolicitud, bool aprobar, string? motivoRechazo = null,
+        CancellationToken cancellationToken = default)
+        => ResolverInternoAsync(tipo, idSolicitud, aprobar, motivoRechazo, cancellationToken);
+
+    private async Task ResolverInternoAsync(
         TipoSolicitudAprobacion tipo,
         int idSolicitud,
         bool aprobar,
-        string? motivoRechazo = null,
-        CancellationToken cancellationToken = default)
+        string? motivoRechazo,
+        CancellationToken cancellationToken,
+        IReadOnlyDictionary<string, IReadOnlyList<CantidadPorTalla>>? distribuciones = null)
     {
         Usuario aprobador = ValidarAprobador();
 
@@ -111,6 +120,14 @@ public sealed class AprobacionesService : IAprobacionesService
                 aprobador = await OperadorCompras.ValidarAsync(_unidadDeTrabajo, _contextoUsuario, cancellationToken).ConfigureAwait(false);
             }
 
+            if (tipo == TipoSolicitudAprobacion.Movimiento)
+            {
+                await _unidadDeTrabajo.BloquearGestionUsuariosAsync(cancellationToken).ConfigureAwait(false);
+                aprobador = await MovimientosService.ValidarEscrituraAsync(_unidadDeTrabajo, _contextoUsuario, cancellationToken)
+                    .ConfigureAwait(false);
+                ReglasAprobacion.ValidarAprobador(aprobador);
+            }
+
             await _unidadDeTrabajo.BloquearOperacionAsync(clave, idSolicitud, cancellationToken)
                 .ConfigureAwait(false);
 
@@ -121,7 +138,7 @@ public sealed class AprobacionesService : IAprobacionesService
                         .ConfigureAwait(false);
                     break;
                 case TipoSolicitudAprobacion.Movimiento:
-                    await ResolverMovimientoAsync(idSolicitud, aprobador.Id, aprobar, motivo, ahora, cancellationToken)
+                    await ResolverMovimientoAsync(idSolicitud, aprobador.Id, aprobar, motivo, ahora, distribuciones, cancellationToken)
                         .ConfigureAwait(false);
                     break;
                 case TipoSolicitudAprobacion.Prestamo:
@@ -181,7 +198,7 @@ public sealed class AprobacionesService : IAprobacionesService
         bool aprobar,
         string? motivo,
         DateTimeOffset fecha,
-        CancellationToken cancellationToken)
+        IReadOnlyDictionary<string, IReadOnlyList<CantidadPorTalla>>? distribuciones, CancellationToken cancellationToken)
     {
         Movimiento entidad = await _unidadDeTrabajo.Movimientos
             .ObtenerConDetallesAsync(id, cancellationToken)
@@ -190,7 +207,8 @@ public sealed class AprobacionesService : IAprobacionesService
 
         if (aprobar)
         {
-            entidad.Aprobar(idAprobador, fecha);
+            await MovimientosService.AprobarPendienteAsync(_unidadDeTrabajo, entidad, idAprobador, fecha, cancellationToken, distribuciones)
+                .ConfigureAwait(false);
         }
         else
         {
@@ -206,12 +224,11 @@ public sealed class AprobacionesService : IAprobacionesService
         DateTimeOffset fecha,
         CancellationToken cancellationToken)
     {
+        await EfectosInventario.BloquearActivosAsync(_unidadDeTrabajo, cancellationToken).ConfigureAwait(false);
         Prestamo entidad = await _unidadDeTrabajo.Prestamos
             .ObtenerConDetallesAsync(id, cancellationToken)
             .ConfigureAwait(false)
             ?? throw new SolicitudAprobacionNoEncontradaException();
-
-        await EfectosInventario.BloquearActivosAsync(_unidadDeTrabajo, cancellationToken).ConfigureAwait(false);
 
         if (aprobar)
         {
@@ -227,8 +244,6 @@ public sealed class AprobacionesService : IAprobacionesService
                 .ConfigureAwait(false);
             entidad.IdEstado = finalizado.Id;
         }
-
-        _unidadDeTrabajo.Prestamos.Actualizar(entidad);
     }
 
     private async Task ResolverBajaAsync(
