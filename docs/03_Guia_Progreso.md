@@ -22,8 +22,8 @@
 | API | Configuración base lista | Logging JSON, `ProblemDetails`, health check y carpetas; los módulos empiezan en el Paso 1. |
 | Cliente WPF | A.1 y A.2 implementados y validados localmente | Configuración manual y pruebas de salud antes del login. Pendientes acceso real, descubrimiento y módulos operativos. |
 | Pruebas | Dominio y persistencia cubiertos | 29 pruebas unitarias y 6 de integración con PostgreSQL; pasan. |
-| Módulos funcionales | Persona B parcialmente implementada | 2.1 y trabajadores de 2.2 están integrados; 2.7 está en PR #10; 2.8 y 2.9 tienen backend validado por HTTP y lectura del Excel real; 2.11 genera/verifica respaldos y restaura en una base temporal. Falta integración/aceptación WPF de A y el trabajo de indicadores, exportación e instalador/recuperación de B. |
-| Integración | En validación | `feature/usuarios-permisos` incluye localmente `origin/develop` hasta `e3b763e` (PR #11 de catálogos/productos), mediante el merge `9eab134`; falta publicar y actualizar PR #10 hacia `develop`. |
+| Módulos funcionales | Persona B parcialmente implementada | 2.1, trabajadores de 2.2 y el paso 2.7 están integrados en `develop`; 2.8 y 2.9 tienen backend validado por HTTP y lectura del Excel real; 2.11 genera/verifica respaldos y restaura en una base temporal. Falta integración/aceptación WPF de A y el trabajo de indicadores, exportación e instalador/recuperación de B. |
+| Integración | PR #10 integrado | PR #10 se fusionó en `develop` como `c3cf7f2`; `feature/usuarios-permisos` quedó sincronizada mediante fast-forward y apunta a ese mismo commit. |
 
 
 ---
@@ -624,7 +624,7 @@ A.4.1 y A.4.2 tienen aceptación manual del desarrollador. El bloque se publica 
 
 #### 2026-12-07 — Validación e implementación del paso 2.11
 
-- **Actualización de integración:** se actualizó `origin/develop` hasta `e3b763e`, que incluye el PR #11 de catálogos y productos. Se incorporó a `feature/usuarios-permisos` en el merge local `9eab134`; el PR #10 todavía necesita publicarse/actualizarse y revisión hacia `develop`.
+- **Actualización de integración:** se incorporó `origin/develop` hasta `e3b763e` (PR #11 de Persona A) a `feature/usuarios-permisos`; después, el PR #10 con los cambios B y el paso 2.11 se fusionó en `develop` como `c3cf7f2`. La rama local se sincronizó por fast-forward al mismo commit.
 - **Restauración temporal:** `/respaldos/{id}/restaurar-prueba` genera un nombre aleatorio `rerum_restore_test_*`, crea la base usando `ConnectionStrings:RerumMantenimiento`, restaura el dump con `pg_restore`, cuenta las tablas y elimina la base temporal incluso si falla la restauración. La conexión de mantenimiento está separada de la cuenta normal `ConnectionStrings:Rerum`. `/respaldos/{id}/restaurar` sobre la base vigente continúa bloqueado.
 - **Configuración local:** `RERUM_TEST_CONNECTION` se configuró solo durante las ejecuciones, derivado de User Secrets y apuntando a `postgres`, para que el fixture cree y elimine bases aleatorias `rerum_test_*`. Se guardó `ConnectionStrings:RerumMantenimiento` en User Secrets locales. En producción debe configurarse una cuenta de mantenimiento dedicada con privilegio `CREATEDB`; no se debe conceder ese privilegio a la cuenta normal de la API.
 - **Pruebas reales:** generación con `pg_dump`, verificación con `pg_restore --list`, restauración temporal de un respaldo PostgreSQL, confirmación de tablas y limpieza de la base restaurada; también se comprobó que un dump inválido falla y no deja una base temporal. La consulta posterior confirmó cero bases `rerum_test_*`/`rerum_restore_test_*` y cero roles temporales restantes. La base `Rerum` no fue modificada y no se ejecutaron migraciones contra ella.
