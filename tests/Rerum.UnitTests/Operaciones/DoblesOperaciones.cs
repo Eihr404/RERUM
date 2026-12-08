@@ -74,6 +74,7 @@ internal sealed class ProductosMemoria : RepositorioMemoria<Producto, string>, I
         EstadoProducto? estado,
         int pagina,
         int tamanoPagina,
+        EstadoOperativoProducto? estadoOperativo = null,
         CancellationToken cancellationToken = default)
         => Task.FromResult<(IReadOnlyList<Producto>, int)>((Lista.ToArray(), Lista.Count));
 

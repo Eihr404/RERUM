@@ -70,6 +70,7 @@ public partial class AreasTrabajoDialog : Window
         }
         catch (OperationCanceledException)
         {
+            Mensaje.Text = "La operación se canceló. Vuelva a consultar antes de reintentar.";
         }
         finally
         {

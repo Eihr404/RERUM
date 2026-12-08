@@ -580,3 +580,34 @@ A.3 está integrado en `origin/develop` mediante el PR #8. Las 256 pruebas corre
 - Codex volvió a compilar con 0 advertencias y 0 errores y verificó el formato. Pasaron 338 pruebas seleccionadas, distribuidas en 258 unitarias, 47 WPF y 33 de HTTP/HTTPS y lector Excel. La suite PostgreSQL quedó pendiente por falta de una conexión de pruebas autorizada.
 - La validación manual de Persona A reportó el alta de usuario sin persistencia, el cierre de WPF al crear un trabajador y la sesión activa después del cierre. Confirmó permisos insuficientes en la base aislada. La causa del cierre sigue pendiente.
 - La depuración integral de Persona B queda diferida. La primera entrega de Persona A será catálogos y áreas de inventario del paso 2.2, después de autorizar el cierre del merge temporal. A.4 sigue sin iniciarse. [Deuda técnica y validación final](Deuda_Tecnica_Y_Validacion_Final.md)
+
+### A.4.1 — Catálogos y áreas de inventario
+
+- Implementación en `feature/catalogos-productos`, desde `507627c`. API y WPF incorporan consulta paginada, búsqueda, alta y edición de categorías/áreas, medidas y tallas, con autorización y auditoría. Los identificadores, códigos de productos y relaciones se conservan al editar.
+- Codex verificó compilación con 0 advertencias y 0 errores, formato y 340 pruebas seleccionadas aprobadas (259 unitarias, 47 WPF y 34 de HTTP/HTTPS y lector Excel). Falta la suite PostgreSQL autorizada y la aceptación manual contra el entorno aislado.
+- El permiso de escritura local queda documentado para `rerum_pruebas_manual`. El esquema y las migraciones se conservan. A.4.2 queda pendiente. [Catálogos de inventario](Catalogos_Inventario.md)
+
+### A.4.1 — Corrección transversal de recursos de diálogos WPF
+
+- La traza del desarrollador confirmó que `EditarCatalogoWindow` fallaba en la carga XAML antes de guardar, porque `EtiquetaCampo` carecía de definición. `TrabajadorDialog` usaba la misma clave. Ambos formularios reutilizan ahora `Label` y el pincel dinámico `Fondo`. Trabajadores reutiliza `TituloPagina`.
+- Las pruebas STA abren y cancelan los formularios con los diccionarios reales de App.xaml en ambos temas. También cubren usuarios, áreas de trabajo, confirmación, autenticación, configuración y auditoría. La comprobación de los formularios verifica etiquetas vinculadas a sus campos y colores efectivos del tema.
+- Codex verificó compilación sin advertencias ni errores, formato y git diff --check. Pasaron 259 pruebas unitarias y 49 WPF, sin fallos ni omisiones.
+- La escritura real con el rol PostgreSQL aislado y la aceptación manual de los flujos siguen pendientes. A.4.2 continúa sin iniciar.
+
+- Cierre A.4.1: Persona A confirmó la aceptación manual satisfactoria, incluida la escritura WPF contra la base aislada. La suite automatizada PostgreSQL sigue pendiente.
+
+### A.4.2 — Productos y códigos de barras
+
+- Implementación local en `feature/catalogos-productos` sobre el cierre de A.4.1 (`88cf000`). El módulo incorpora filtros, paginación, consulta exacta y detalle para activos y consumibles, con edición administrativa de datos permitidos y consulta segura de imágenes.
+- WPF incorpora el selector compartido, captura HID con Enter, vistas de Code 128 y Code 39 y una imagen de sustitución. Se preservan códigos existentes, cantidades, estados y relaciones. La creación de identificadores queda disponible para la futura transacción de compras. La asignación de sufijos queda por definir.
+- Codex verificó una compilación sin advertencias ni errores y 362 pruebas aprobadas: 259 unitarias, 49 WPF y 54 de las selecciones de integración sin conexión a PostgreSQL. La comprobación de recursos cubrió 25 archivos XAML.
+- El desarrollador confirmó la aceptación manual de A.4.2 con 10 comprobaciones satisfactorias. Quedan pendientes la suite automatizada PostgreSQL, la validación manual con consumibles y la comprobación con lector físico. [Productos de inventario](Productos_Inventario.md)
+
+### A.4.2 — Aprovisionamiento validado del inventario manual
+
+- Preparé la exportación selectiva y la importación transaccional de los 369 productos hacia la base aislada. Se concilian catálogos por claves naturales y se verifica la conservación de cuentas, sesiones y auditoría sin exportarlas.
+- Codex verificó la sintaxis de PowerShell y simuló el flujo del lanzador con un sustituto de psql. Persona A ejecutó la carga en `rerum_pruebas_manual` y confirmó 369 productos, 369 códigos únicos, 369 activos individuales, 0 diferencias de datos y relaciones y 0 relaciones huérfanas. Confirmó también la conservación de cuentas, sesiones y auditoría y las siete columnas autorizadas para edición. [Procedimiento de aprovisionamiento](Aprovisionamiento_Inventario_Manual.md)
+
+### Cierre de A.4
+
+A.4.1 y A.4.2 tienen aceptación manual del desarrollador. El bloque se publica en eature/catalogos-productos para revisión hacia develop. Se mantienen los pendientes de validación indicados y la deuda técnica registrada.

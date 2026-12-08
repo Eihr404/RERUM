@@ -73,6 +73,7 @@ public sealed partial class ImportacionService : IImportacionService
         try
         {
             await _unidad.BloquearOperacionAsync(ClaveBloqueo, 1, cancellationToken).ConfigureAwait(false);
+            await _unidad.BloquearOperacionAsync(Rerum.Application.Catalogos.CatalogosInventarioService.ClaveBloqueo, 1, cancellationToken).ConfigureAwait(false);
             analisis = await AnalizarAsync(filas, cancellationToken).ConfigureAwait(false);
 
             Dictionary<string, CategoriaArea> categorias = new(StringComparer.Ordinal);

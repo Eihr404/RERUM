@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Rerum.Contracts.Comun;
 
 namespace Rerum.Contracts.Productos;
@@ -98,3 +99,23 @@ public sealed record ProductoFiltro : SolicitudPaginacion
 
     public string? Estado { get; init; }
 }
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record EditarDatosProductoRequest(
+    [property: JsonRequired] int IdCategoria,
+    [property: JsonRequired] string Nombre,
+    string? Marca,
+    string? Modelo,
+    string? Serie,
+    [property: JsonRequired] decimal StockMinimo,
+    int? LeadTimeDias);
+
+public sealed record TallaAsignadaDto(int Id, string Nombre, int Cantidad);
+
+public sealed record FechasProductoDto(DateOnly Adquisicion, DateOnly? Fabricacion, DateOnly? Caducidad);
+
+public sealed record DetalleProductoDto(ProductoDto Producto, IReadOnlyList<string> CodigosProveedor,
+    IReadOnlyList<Rerum.Contracts.Catalogos.MedidaDto> Medidas, IReadOnlyList<TallaAsignadaDto> Tallas,
+    IReadOnlyList<FechasProductoDto> Fechas);
+
+public sealed record ImagenProductoDto(byte[] Contenido);
