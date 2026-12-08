@@ -8,6 +8,7 @@
         xmlns:adquisiciones="clr-namespace:Rerum.Desktop.Modules.Adquisiciones"
         xmlns:usuarios="clr-namespace:Rerum.Desktop.Modules.Usuarios.Views"
         xmlns:conexion="clr-namespace:Rerum.Desktop.Services.Conexion"
+        xmlns:prestamos="clr-namespace:Rerum.Desktop.Modules.Prestamos.Views"
         Title="RERUM" Width="1320" Height="760" MinWidth="820" MinHeight="480"
         WindowStartupLocation="CenterScreen" Background="{DynamicResource Fondo}"
         FontFamily="{StaticResource FuenteRerum}" FontSize="14" Foreground="{DynamicResource Texto}">
@@ -324,6 +325,12 @@
                                                 Visibility="{Binding DataContext.EnConsulta, ElementName=VentanaShell, Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
                                     <ContentControl.Resources>
                                         <DataTemplate DataType="{x:Type views:ConsultaModulo}"><views:ConsultaOperacionesView /></DataTemplate>
+                                    </ContentControl.Resources>
+                                </ContentControl>
+                                <ContentControl Content="{Binding DataContext.ContenidoPrestamos, ElementName=VentanaShell}"
+                                                Visibility="{Binding DataContext.EnPrestamos, ElementName=VentanaShell, Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
+                                    <ContentControl.Resources>
+                                        <DataTemplate DataType="{x:Type prestamos:PrestamosModulo}"><prestamos:PrestamosView /></DataTemplate>
                                     </ContentControl.Resources>
                                 </ContentControl>
                             </Grid>

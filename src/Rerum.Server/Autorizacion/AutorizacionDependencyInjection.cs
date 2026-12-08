@@ -6,7 +6,9 @@ using Rerum.Application.Bajas;
 using Rerum.Application.Catalogos;
 using Rerum.Application.Compras;
 using Rerum.Application.Configuration;
+using Rerum.Application.Exportacion;
 using Rerum.Application.Importaciones;
+using Rerum.Application.Indicadores;
 using Rerum.Application.Operaciones;
 using Rerum.Application.Prestamos;
 using Rerum.Application.Productos;
@@ -15,7 +17,9 @@ using Rerum.Application.Respaldos;
 using Rerum.Application.Trabajadores;
 using Rerum.Application.Usuarios;
 using Rerum.Infrastructure.Archivos;
+using Rerum.Infrastructure.Exportacion;
 using Rerum.Infrastructure.Importaciones;
+using Rerum.Infrastructure.Indicadores;
 using Rerum.Infrastructure.Respaldos;
 using Rerum.Server.Configuration;
 
@@ -63,8 +67,11 @@ public static class AutorizacionDependencyInjection
             .Get<RespaldosOptions>() ?? new RespaldosOptions());
         servicios.AddSingleton<IHerramientasRespaldo>(proveedor => new HerramientasRespaldoPostgres(
             proveedor.GetRequiredService<IConfiguration>().GetConnectionString("Rerum"),
-            proveedor.GetRequiredService<RespaldosOptions>()));
+            proveedor.GetRequiredService<RespaldosOptions>(),
+            proveedor.GetRequiredService<IConfiguration>().GetConnectionString("RerumMantenimiento")));
         servicios.AddScoped<IRespaldosService, RespaldosService>();
+        servicios.AddScoped<IIndicadoresService, IndicadoresService>();
+        servicios.AddSingleton<IExportadorExcel, ExportadorExcelClosedXml>();
 
         return servicios;
     }

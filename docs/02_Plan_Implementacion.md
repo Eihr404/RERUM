@@ -340,20 +340,23 @@ El flujo de aprobación debe conservar su esquema. sal_d_prod almacena la cantid
 
 **Objetivo:** registrar préstamos de activos, aprobarlos y devolverlos.
 
-- [ ] Backend: crear préstamo con `ID_TRABAJADOR`, `ID_ADMIN`, fechas y detalles.
-- [ ] Validar que el producto sea activo, esté `DISPONIBLE` y no tenga préstamo abierto.
-- [ ] Leer `HORA_LIMITE_PRESTAMO` desde `CONFIGURACION`; por defecto **17:30**.
-- [ ] Calcular `FECHA_HORA_LIMITE` a las 17:30 locales del día de salida, salvo que se registre otra fecha/hora.
-- [ ] Si no se devuelve antes de la hora límite, mantener el préstamo como **pendiente/no devuelto** y marcarlo **atrasado** cuando la fecha límite ya pasó.
-- [ ] Si lo crea un Asistente, estado `PENDIENTE`; si lo crea un Admin, `APROBADA`.
-- [ ] Aprobar/rechazar; al aprobar, marcar el activo como `PRESTADO`.
-- [ ] Registrar devolución; marcar `DISPONIBLE`; calcular atraso.
-- [ ] Registrar documentos **solo por ruta** (`DOCUMENTO`): abrir, mostrar en carpeta, verificar y actualizar ruta.
-- [ ] Listar con filtros: estado, trabajador, código, fecha, área.
-- [ ] Endpoints: `GET/POST /prestamos`, `POST /prestamos/{id}/aprobar`, `POST /prestamos/{id}/rechazar`, `POST /prestamos/{id}/devolver`, `POST /prestamos/{id}/documentos`, `POST /prestamos/{id}/documentos/verificar`.
-- [ ] WPF: `PrestamosView`, modal de creación con escaneo, modal de devolución, panel de aprobación y acciones de ruta.
-- [ ] Pantalla de configuración visible solo para `ES_PRESIDENTE` para cambiar la hora límite.
-- [ ] Pruebas: doble préstamo, activo no disponible, consumible rechazado, atraso tras 17:30, fecha distinta, aprobación, devolución, concurrencia, ruta inexistente.
+- [x] Backend: crear préstamo con `ID_TRABAJADOR`, `ID_ADMIN`, fechas y detalles.
+- [x] Validar que el producto sea activo, esté `DISPONIBLE` y no tenga préstamo abierto.
+- [x] Leer `HORA_LIMITE_PRESTAMO` desde `CONFIGURACION`; por defecto **17:30**.
+- [x] Calcular fecha límite con zona `America/Guayaquil` y admitir fecha/hora alternativa.
+- [x] Mantener sin devolver los préstamos vencidos y marcarlos atrasados al pasar el límite.
+- [x] Si lo crea un Asistente, estado `PENDIENTE`; si lo crea un Admin, `APROBADA`.
+- [x] Aprobar/rechazar; al aprobar, marcar el activo como `PRESTADO`.
+- [x] Registrar devolución; marcar `DISPONIBLE`; calcular atraso.
+- [x] Registrar documentos **solo por ruta** (`DOCUMENTO`): abrir, mostrar en carpeta, verificar y actualizar ruta.
+- [x] Listar con filtros: estado, trabajador, código, fecha y categoría/área.
+- [x] Endpoints: `GET/POST /prestamos`, `POST /prestamos/{id}/aprobar`, `POST /prestamos/{id}/rechazar`, `POST /prestamos/{id}/devolver`, rutas de documentos y configuración de hora límite.
+- [x] WPF: `PrestamosView`, modal de creación con lector/varios códigos, modal de devolución, panel de aprobación y acciones de ruta.
+- [x] Pantalla para que solo `ES_PRESIDENTE` cambie la hora límite; la API aplica la autorización.
+- [x] Pruebas unitarias de doble préstamo, activo no disponible, consumible, atraso, fecha alternativa, aprobación, devolución y ruta inexistente; pruebas PostgreSQL de persistencia y concurrencia de aprobación; pruebas de cliente HTTP WPF.
+- [ ] Aceptación manual WPF contra una API con productos y trabajadores de prueba, incluyendo carpetas UNC compartidas.
+
+**Regla confirmada:** si se registra después de las 17:30, el préstamo vence a las 17:30 del día siguiente. El servicio actual ya aplica esta conducta.
 
 **Commit:** `feat(prestamos): registro, aprobación, devolución y rutas de documentos`
 
@@ -388,7 +391,7 @@ El flujo de aprobación debe conservar su esquema. sal_d_prod almacena la cantid
 
 - [ ] Elegir librería de Excel (ClosedXML, licencia MIT, o equivalente).
 - [ ] Leer la hoja `Inventario Fisico (2)`.
-- [ ] Validar columnas A–H y filas 4–371.
+- [ ] Validar columnas A–H y filas 4–372 (369 registros en el archivo real).
 - [ ] Validar campos obligatorios: descripción, área, código.
 - [ ] Validar códigos únicos y formato `PREFIJO-XXXX`.
 - [ ] Normalizar cantidad a 1 para activos.
@@ -419,18 +422,18 @@ El flujo de aprobación debe conservar su esquema. sal_d_prod almacena la cantid
 
 **Objetivo:** generar, listar, verificar y restaurar respaldos.
 
-- [ ] Implementar servicio de respaldo con `pg_dump` (formato custom o SQL).
-- [ ] Nombre: `respaldo<NNN>-DD-MM-YYYY-HH-MM.dump` (fecha y hora al final). Ejemplo: `respaldo001-04-12-2026-22-15.dump`.
-- [ ] Usar `-` en lugar de `:` en la hora porque Windows no permite `:` en nombres de archivo.
-- [ ] Guardar en la carpeta configurada; crear si no existe.
-- [ ] Registrar `RESPALDO` con número, ruta, tamaño, fecha y usuario.
-- [ ] Listar respaldos ordenados por número/fecha y hora.
-- [ ] Verificar el respaldo (por ejemplo, `pg_restore --list`).
-- [ ] Restaurar en una base de prueba, no sobre la base vigente.
-- [ ] Documentar el procedimiento manual de recuperación.
-- [ ] Endpoints: `GET /respaldos`, `POST /respaldos`, `POST /respaldos/{id}/verificar`, `POST /respaldos/{id}/restaurar-prueba`.
+- [x] Implementar servicio de respaldo con `pg_dump` (formato custom o SQL).
+- [x] Nombre: `respaldo<NNN>-DD-MM-YYYY-HH-MM.dump` (fecha y hora al final). Ejemplo: `respaldo001-04-12-2026-22-15.dump`.
+- [x] Usar `-` en lugar de `:` en la hora porque Windows no permite `:` en nombres de archivo.
+- [x] Guardar en la carpeta configurada; crear si no existe.
+- [x] Registrar `RESPALDO` con número, ruta, tamaño, fecha y usuario.
+- [x] Listar respaldos ordenados por número/fecha y hora.
+- [x] Verificar el respaldo (por ejemplo, `pg_restore --list`).
+- [x] Restaurar en una base de prueba temporal, no sobre la base vigente; requiere la conexión de mantenimiento separada.
+- [x] Documentar el procedimiento manual de recuperación.
+- [x] Endpoints: `GET /respaldos`, `POST /respaldos`, `POST /respaldos/{id}/verificar`, `POST /respaldos/{id}/restaurar-prueba`.
 - [ ] WPF: `RespaldosView` con lista, botón “Generar respaldo”, estado y confirmación.
-- [ ] Pruebas: generar, verificar, restaurar en base de prueba, archivo inválido, espacio insuficiente.
+- [x] Pruebas: generar, verificar, restaurar en base de prueba, archivo inválido, espacio insuficiente.
 
 **Commit:** `feat(respaldos): generación, verificación y restauración`
 
@@ -445,9 +448,12 @@ El flujo de aprobación debe conservar su esquema. sal_d_prod almacena la cantid
 - [ ] Dashboard general.
 - [ ] Indicadores de consumo, compras e inventario.
 - [ ] Consultas de consumo por producto, área y período.
-- [ ] Exportación a Excel.
+- [x] Infraestructura común de exportación a Excel (`IExportadorExcel`, XLSX tabular con valores textuales).
+- [ ] Exportación desde vistas y módulos de Persona A.
 - [ ] Filtros y vistas guardadas.
 - [ ] Pruebas de totales y filtros.
+
+Persona B implementa `GET /indicadores/resumen` y `GET /indicadores/resumen/excel`, restringidos a Administrador, para cuentas/usuarios activos, trabajadores activos, productos y bajo mínimo, préstamos del período, aprobaciones, devoluciones, préstamos pendientes/atrasados y bajas por tipo/estado. El período usa fechas inclusivas en `America/Guayaquil`. La vista del dashboard y los indicadores de compras/consumo/inventario de A permanecen pendientes.
 
 **Commit:** `feat(indicadores): consultas y exportación Excel`
 
@@ -512,11 +518,13 @@ El flujo de aprobación debe conservar su esquema. sal_d_prod almacena la cantid
 - **Persona B:** instalador del servidor, recuperación y procedimientos técnicos correspondientes.
 - **Compartida:** manuales, capacitación, pruebas LAN, restauración verificable, documentación y entrega final.
 
-- [ ] Instalador del servidor (servicio/API + configuración).
+- [x] Publicación autocontenida de API para Windows x64 y script de instalación local con configuración protegida, TLS, firewall y tarea de inicio.
+- [ ] Ejecutar la instalación en el servidor del conjunto; sustituir la tarea programada por un servicio Windows nativo si se acuerda como requisito operativo.
 - [ ] Instalador del cliente WPF.
 - [ ] Manual de instalación.
 - [ ] Manual de usuario.
-- [ ] Manual de respaldo y restauración.
+- [x] Procedimiento técnico de instalación y recuperación del servidor (prueba de restauración temporal; corte de producción pendiente).
+- [ ] Probar la recuperación y el cambio a base restaurada en otro equipo, con ventana y autorización compartidas.
 - [ ] Documento de seguridad y codificación.
 - [ ] Documento de pruebas.
 - [ ] Capacitación breve a la administración.

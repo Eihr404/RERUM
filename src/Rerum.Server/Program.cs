@@ -150,6 +150,7 @@ public partial class Program
         app.MapBajasEndpoints();
         app.MapImportacionEndpoints();
         app.MapRespaldosEndpoints();
+        app.MapIndicadoresEndpoints();
 
         return app;
     }

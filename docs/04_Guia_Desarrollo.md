@@ -226,6 +226,7 @@ El cliente permite configurar el destino antes del inicio de sesión. Para el ac
 | Clave | Ejemplo | Obligatoria | Nota |
 |---|---|---|---|
 | `ConnectionStrings:Rerum` | `Host=localhost;Port=5432;Database=rerum;...` | Sí | Por variable de entorno o user secrets. |
+| `ConnectionStrings:RerumMantenimiento` | `Host=localhost;Port=5432;Database=postgres;...` | Para restaurar en prueba | Credencial separada con permiso `CREATEDB`; no otorgar ese permiso a la cuenta normal de la API. Configurar en User Secrets o en el almacén protegido del servidor. |
 | `%LOCALAPPDATA%\Rerum\conexion.json` | HTTPS, `inventario.local`, puerto configurado | Cliente | Destino persistido por el diálogo Configurar servidor. |
 | `Auth:TokenHoras` | `8` | Sí | Expiración de sesión. |
 | `Auth:InactividadMinutos` | `30` | Sí | Cierre por inactividad. |
@@ -338,6 +339,8 @@ Restaurar en una base de prueba, nunca sobre la base de trabajo:
 createdb -h localhost -p 5432 -U rerum_app rerum_prueba
 pg_restore -h localhost -p 5432 -U rerum_app -d rerum_prueba "respaldos\archivo.dump"
 ```
+
+La API expone esta operación como `POST /respaldos/{id}/restaurar-prueba`. Usa `ConnectionStrings:RerumMantenimiento` para crear una base temporal con nombre aleatorio, restaurar y contar sus tablas, y eliminarla al terminar. La cuenta normal de la aplicación no requiere `CREATEDB`. La restauración sobre la base vigente permanece deshabilitada y requiere un procedimiento operativo aprobado.
 
 ---
 

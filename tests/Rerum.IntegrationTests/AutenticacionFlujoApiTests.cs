@@ -32,8 +32,7 @@ public sealed class AutenticacionFlujoApiTests
 
     [Theory]
     [InlineData("restaurar")]
-    [InlineData("restaurar-prueba")]
-    public async Task RestauracionPermaneceBloqueadaInclusoParaAdministrador(string operacion)
+    public async Task RestauracionSobreLaBaseVigentePermaneceBloqueadaInclusoParaAdministrador(string operacion)
     {
         await using var entorno = await EntornoAuthApi.CrearAsync();
         entorno.SembrarUsuario("admin.respaldo", RolUsuario.Admin, PasswordBase);

@@ -22,7 +22,7 @@ public sealed class LectorInventarioExcelTests
         using var archivo = new MemoryStream();
         using (var paquete = new ZipArchive(archivo, ZipArchiveMode.Create, leaveOpen: true))
         {
-            for (int indice = 0; indice < 257; indice++)
+            for (int indice = 0; indice < 513; indice++)
             {
                 paquete.CreateEntry(FormattableString.Invariant($"parte-{indice}.xml"));
             }
