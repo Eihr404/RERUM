@@ -444,9 +444,12 @@ La actividad de planificación establece criterios para el despliegue y la recup
 - [ ] Dashboard general.
 - [ ] Indicadores de consumo, compras e inventario.
 - [ ] Consultas de consumo por producto, área y período.
-- [ ] Exportación a Excel.
+- [x] Infraestructura común de exportación a Excel (`IExportadorExcel`, XLSX tabular con valores textuales).
+- [ ] Exportación desde vistas y módulos de Persona A.
 - [ ] Filtros y vistas guardadas.
 - [ ] Pruebas de totales y filtros.
+
+Persona B implementa `GET /indicadores/resumen` y `GET /indicadores/resumen/excel`, restringidos a Administrador, para cuentas/usuarios activos, trabajadores activos, productos y bajo mínimo, préstamos del período, aprobaciones, devoluciones, préstamos pendientes/atrasados y bajas por tipo/estado. El período usa fechas inclusivas en `America/Guayaquil`. La vista del dashboard y los indicadores de compras/consumo/inventario de A permanecen pendientes.
 
 **Commit:** `feat(indicadores): consultas y exportación Excel`
 
@@ -511,11 +514,13 @@ La actividad de planificación establece criterios para el despliegue y la recup
 - **Persona B:** instalador del servidor, recuperación y procedimientos técnicos correspondientes.
 - **Compartida:** manuales, capacitación, pruebas LAN, restauración verificable, documentación y entrega final.
 
-- [ ] Instalador del servidor (servicio/API + configuración).
+- [x] Publicación autocontenida de API para Windows x64 y script de instalación local con configuración protegida, TLS, firewall y tarea de inicio.
+- [ ] Ejecutar la instalación en el servidor del conjunto; sustituir la tarea programada por un servicio Windows nativo si se acuerda como requisito operativo.
 - [ ] Instalador del cliente WPF.
 - [ ] Manual de instalación.
 - [ ] Manual de usuario.
-- [ ] Manual de respaldo y restauración.
+- [x] Procedimiento técnico de instalación y recuperación del servidor (prueba de restauración temporal; corte de producción pendiente).
+- [ ] Probar la recuperación y el cambio a base restaurada en otro equipo, con ventana y autorización compartidas.
 - [ ] Documento de seguridad y codificación.
 - [ ] Documento de pruebas.
 - [ ] Capacitación breve a la administración.

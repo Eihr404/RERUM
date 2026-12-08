@@ -294,6 +294,8 @@ La carpeta de documentos debe ser accesible desde los equipos cliente por UNC. N
 | `database/backup.ps1` | Respaldo con `pg_dump` (previsto en el Paso 2.11). |
 | `database/restore.ps1` | Restauración controlada (prevista en el Paso 2.11). |
 
+La publicación e instalación preliminar del servidor están en `scripts/Publicar-Servidor.ps1` e `scripts/Instalar-Servidor.ps1`; consulta [Instalación y recuperación del servidor](Instalacion_Servidor_RERUM.md). La tarea programada de Windows no es un servicio nativo. El paquete `artifacts/servidor` es autocontenido para Windows x64 y no incluye secretos, base de datos ni certificado.
+
 ### 5.2 Migraciones de EF Core
 
 El proyecto `Rerum.Infrastructure` ya incluye la migración inicial `20261206013632_Inicial`, que reproduce `database/01_schema.sql`. La herramienta `dotnet-ef` está declarada como herramienta local en `.config/dotnet-tools.json` (10.0.15); restaurarla con `dotnet tool restore`.
