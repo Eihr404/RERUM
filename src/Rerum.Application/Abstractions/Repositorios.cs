@@ -1,3 +1,4 @@
+using Rerum.Application.Productos;
 using Rerum.Domain.Entidades;
 using Rerum.Domain.Enums;
 
@@ -44,11 +45,15 @@ public interface IProductoRepositorio : IRepositorio<Producto, string>
         EstadoProducto? estado,
         int pagina,
         int tamanoPagina,
+        EstadoOperativoProducto? estadoOperativo = null,
         CancellationToken cancellationToken = default);
 
     Task<bool> ExisteAsync(string codigoBarras, CancellationToken cancellationToken = default);
 
     Task<bool> TieneRelacionesAsync(string codigoBarras, CancellationToken cancellationToken = default);
+
+    Task<DetalleProducto?> ObtenerDetalleAsync(string codigo, CancellationToken ct)
+        => throw new NotSupportedException();
 }
 
 public interface ICategoriaAreaRepositorio : IRepositorio<CategoriaArea, int>

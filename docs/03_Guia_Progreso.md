@@ -576,3 +576,19 @@ A.3 está integrado en `origin/develop` mediante el PR #8. Las 256 pruebas corre
 - La escritura real con el rol PostgreSQL aislado y la aceptación manual de los flujos siguen pendientes. A.4.2 continúa sin iniciar.
 
 - Cierre A.4.1: Persona A confirmó la aceptación manual satisfactoria, incluida la escritura WPF contra la base aislada. La suite automatizada PostgreSQL sigue pendiente.
+
+### A.4.2 — Productos y códigos de barras
+
+- Implementación local en `feature/catalogos-productos` sobre el cierre de A.4.1 (`88cf000`). El módulo incorpora filtros, paginación, consulta exacta y detalle para activos y consumibles, con edición administrativa de datos permitidos y consulta segura de imágenes.
+- WPF incorpora el selector compartido, captura HID con Enter, vistas de Code 128 y Code 39 y una imagen de sustitución. Se preservan códigos existentes, cantidades, estados y relaciones. La creación de identificadores queda disponible para la futura transacción de compras. La asignación de sufijos queda por definir.
+- Codex verificó una compilación sin advertencias ni errores y 362 pruebas aprobadas: 259 unitarias, 49 WPF y 54 de las selecciones de integración sin conexión a PostgreSQL. La comprobación de recursos cubrió 25 archivos XAML.
+- El desarrollador confirmó la aceptación manual de A.4.2 con 10 comprobaciones satisfactorias. Quedan pendientes la suite automatizada PostgreSQL, la validación manual con consumibles y la comprobación con lector físico. [Productos de inventario](Productos_Inventario.md)
+
+### A.4.2 — Aprovisionamiento validado del inventario manual
+
+- Preparé la exportación selectiva y la importación transaccional de los 369 productos hacia la base aislada. Se concilian catálogos por claves naturales y se verifica la conservación de cuentas, sesiones y auditoría sin exportarlas.
+- Codex verificó la sintaxis de PowerShell y simuló el flujo del lanzador con un sustituto de psql. Persona A ejecutó la carga en `rerum_pruebas_manual` y confirmó 369 productos, 369 códigos únicos, 369 activos individuales, 0 diferencias de datos y relaciones y 0 relaciones huérfanas. Confirmó también la conservación de cuentas, sesiones y auditoría y las siete columnas autorizadas para edición. [Procedimiento de aprovisionamiento](Aprovisionamiento_Inventario_Manual.md)
+
+### Cierre de A.4
+
+A.4.1 y A.4.2 tienen aceptación manual del desarrollador. El bloque se publica en eature/catalogos-productos para revisión hacia develop. Se mantienen los pendientes de validación indicados y la deuda técnica registrada.

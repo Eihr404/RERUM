@@ -4,11 +4,13 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Rerum.Contracts.Catalogos;
 using Rerum.Contracts.Comun;
+using Rerum.Contracts.Productos;
 using Rerum.Contracts.Usuarios;
 using Rerum.Desktop.Modules.Autenticacion.ViewModels;
 using Rerum.Desktop.Modules.Autenticacion.Views;
 using Rerum.Desktop.Modules.Catalogos;
 using Rerum.Desktop.Modules.Catalogos.Views;
+using Rerum.Desktop.Modules.Productos;
 using Rerum.Desktop.Modules.Trabajadores.Views;
 using Rerum.Desktop.Modules.Usuarios.Views;
 using Rerum.Desktop.Services;
@@ -99,10 +101,24 @@ public sealed class PresentacionAuditoriaTests
                 AbrirYCancelar(trabajador);
                 Assert.Null(trabajador.Solicitud);
 
+                var producto = new DetalleProductoDto(new ProductoDto
+                {
+                    CodigoBarras = "AREA-01",
+                    Nombre = "Activo",
+                    Estado = "DISPONIBLE",
+                    Tipo = "Activo",
+                    EsActivo = true
+                }, [], [], [], []);
+                Assert.NotNull(PresentacionCodigoBarras.Crear(producto.Producto.CodigoBarras));
+                Assert.NotNull(PresentacionCodigoBarras.Crear(producto.Producto.CodigoBarras, historico: true));
+                Assert.Null(PresentacionCodigoBarras.Crear("*INVALIDO*"));
                 Window[] dialogos =
                 [
                     new EditarCatalogoWindow(propietario, CatalogoInventario.Tallas, new FilaCatalogo(1, "M", ""),
                         (_, _) => throw new InvalidOperationException("Cancelar no debe guardar.")),
+                    new ProductoWindow(propietario, producto, [], _ => throw new InvalidOperationException("Cancelar no debe guardar."),
+                        _ => throw new InvalidOperationException("Sin imagen no se consulta."), CancellationToken.None),
+                    new Window { Owner = propietario, Content = new ProductosView(), Width = 800, Height = 600 },
                     new AreasTrabajoDialog(contexto, areas, CancellationToken.None) { Owner = propietario },
                     new UsuarioDialog { Owner = propietario },
                     new UsuarioDialog(new UsuarioDto { Rol = "r_asistente", Activo = true }) { Owner = propietario },

@@ -12,6 +12,7 @@ using Rerum.Application.Seguridad;
 using Rerum.Contracts.Aprobaciones;
 using Rerum.Contracts.Catalogos;
 using Rerum.Contracts.Comun;
+using Rerum.Contracts.Productos;
 using Rerum.Contracts.Usuarios;
 using Rerum.Domain.Entidades;
 using Rerum.Domain.Enums;
@@ -19,6 +20,7 @@ using Rerum.Infrastructure.Autenticacion;
 using Rerum.Infrastructure.Persistence;
 using Rerum.Server.Autenticacion;
 using Rerum.Server.Autorizacion;
+using Rerum.Server.Configuration;
 using Rerum.Server.Endpoints;
 
 namespace Rerum.IntegrationTests;
@@ -113,6 +115,29 @@ public sealed class AutenticacionFlujoApiTests
 
         public void Actualizar(Medida entidad) => throw new NotSupportedException();
         public void Eliminar(Medida entidad) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task ProductosBloqueanEscrituraDeAsistenteYCamposDeStock()
+    {
+        const string ruta = "/api/productos/detalle?codigo=CANONICO";
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        entorno.SembrarUsuario("admin.producto", RolUsuario.Admin, PasswordBase);
+        entorno.SembrarUsuario("asistente.producto", RolUsuario.Asistente, PasswordBase);
+        var admin = await entorno.LoginOkAsync("admin.producto", PasswordBase);
+        var asistente = await entorno.LoginOkAsync("asistente.producto", PasswordBase);
+        Assert.NotNull(admin);
+        Assert.NotNull(asistente);
+        using var prohibido = await entorno.EnviarConTokenAsync(HttpMethod.Put, ruta, asistente.Token,
+            new EditarDatosProductoRequest(1, "Válido", null, null, null, 0, null));
+        Assert.Equal(HttpStatusCode.Forbidden, prohibido.StatusCode);
+        using var stock = await entorno.EnviarConTokenAsync(HttpMethod.Put, ruta, admin.Token,
+            new { IdCategoria = 1, Nombre = "Válido", StockMinimo = 0, CantidadActual = 5 });
+        Assert.Equal(HttpStatusCode.BadRequest, stock.StatusCode);
+        using var filtro = await entorno.EnviarConTokenAsync(HttpMethod.Get, "/api/productos?tipo=OTRO", asistente.Token);
+        Assert.Equal(HttpStatusCode.BadRequest, filtro.StatusCode);
+        using var alta = await entorno.EnviarConTokenAsync(HttpMethod.Post, "/api/productos", admin.Token);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, alta.StatusCode);
     }
 
     private sealed class ConsultaAuditoriaPruebas : IConsultaAuditoria
@@ -729,6 +754,7 @@ public sealed class AutenticacionFlujoApiTests
             builder.Services.AddSingleton<IConsultaAuditoria, ConsultaAuditoriaPruebas>();
             builder.Services.AgregarAutenticacionWeb();
             builder.Services.AgregarAutorizacionRerum();
+            builder.Services.AddSingleton(new RutasAlmacenamiento(Path.GetTempPath(), Path.GetTempPath(), Path.GetTempPath()));
 
             WebApplication app = builder.Build();
             app.UseAuthentication();
@@ -741,6 +767,7 @@ public sealed class AutenticacionFlujoApiTests
             app.MapUsuariosEndpoints();
             app.MapTrabajadoresEndpoints();
             app.MapCatalogosInventarioEndpoints();
+            app.MapProductosEndpoints();
             app.MapRespaldosEndpoints();
             app.MapGet("/api/protegido", static () => Results.Ok(new { ok = true }))
                 .RequireAuthorization();
