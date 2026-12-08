@@ -22,8 +22,8 @@
 | API | Configuración base lista | Logging JSON, `ProblemDetails`, health check y carpetas; los módulos empiezan en el Paso 1. |
 | Cliente WPF | A.1 y A.2 implementados y validados localmente | Configuración manual y pruebas de salud antes del login. Pendientes acceso real, descubrimiento y módulos operativos. |
 | Pruebas | Dominio y persistencia cubiertos | 29 pruebas unitarias y 6 de integración con PostgreSQL; pasan. |
-| Módulos funcionales | Persona B parcialmente implementada | 2.1 y trabajadores de 2.2 están en `develop`; 2.7 backend y vista publicados en la rama feature y propuestos a develop mediante PR #10; falta aceptación manual WPF. Para B faltan 2.8, 2.9 y 2.11. |
-| Integración | En validación | La rama `feature/usuarios-permisos` parte de `origin/develop`; commit `6f43200` publicado. PR #10 está abierto hacia `develop`; integración pendiente de revisión y merge. |
+| Módulos funcionales | Persona B parcialmente implementada | 2.1 y trabajadores de 2.2 están integrados; 2.7 está en PR #10; 2.8 y 2.9 tienen backend validado por HTTP y lectura del Excel real; 2.11 genera/verifica respaldos y restaura en una base temporal. Falta integración/aceptación WPF de A y el trabajo de indicadores, exportación e instalador/recuperación de B. |
+| Integración | En validación | `feature/usuarios-permisos` incluye localmente `origin/develop` hasta `e3b763e` (PR #11 de catálogos/productos), mediante el merge `9eab134`; falta publicar y actualizar PR #10 hacia `develop`. |
 
 
 ---
@@ -581,6 +581,7 @@ A.3 está integrado en `origin/develop` mediante el PR #8. Las 256 pruebas corre
 - La validación manual de Persona A reportó el alta de usuario sin persistencia, el cierre de WPF al crear un trabajador y la sesión activa después del cierre. Confirmó permisos insuficientes en la base aislada. La causa del cierre sigue pendiente.
 - La depuración integral de Persona B queda diferida. La primera entrega de Persona A será catálogos y áreas de inventario del paso 2.2, después de autorizar el cierre del merge temporal. A.4 sigue sin iniciarse. [Deuda técnica y validación final](Deuda_Tecnica_Y_Validacion_Final.md)
 
+
 ### A.4.1 — Catálogos y áreas de inventario
 
 - Implementación en `feature/catalogos-productos`, desde `507627c`. API y WPF incorporan consulta paginada, búsqueda, alta y edición de categorías/áreas, medidas y tallas, con autorización y auditoría. Los identificadores, códigos de productos y relaciones se conservan al editar.
@@ -610,4 +611,23 @@ A.3 está integrado en `origin/develop` mediante el PR #8. Las 256 pruebas corre
 
 ### Cierre de A.4
 
-A.4.1 y A.4.2 tienen aceptación manual del desarrollador. El bloque se publica en eature/catalogos-productos para revisión hacia develop. Se mantienen los pendientes de validación indicados y la deuda técnica registrada.
+A.4.1 y A.4.2 tienen aceptación manual del desarrollador. El bloque se publica en `feature/catalogos-productos` para revisión hacia develop. Se mantienen los pendientes de validación indicados y la deuda técnica registrada.
+
+#### 2026-12-07 — Cobertura funcional de API para bajas e importación
+
+- **Qué se hizo:** se agregaron pruebas HTTP para `POST/GET /bajas` con autorización de rol y mapeo de solicitud/respuesta; se cubrieron la autorización de `POST /importacion/preview`, el rechazo de extensión `.csv`, la recepción multipart `.xlsx` en preview y confirmación; se añadió lectura positiva de columnas A–F de una hoja sintética `Inventario Fisico (2)` desde la fila 4. Las reglas de baja (48 horas, historial, pérdida y rol) e importación (validación, duplicados, idempotencia, transacción y autorización) conservan además su cobertura unitaria previa.
+- **Alcance de pruebas:** el servidor HTTP usa autenticación y servicios en memoria/falsos; no prueba persistencia PostgreSQL. También se leyó el Excel real indicado por la administración: 369 filas, de la 4 a la 372, con descripción, área, prefijo y código presentes. La revisión confirmó que el libro tiene 390 partes ZIP internas; el límite del lector se ajustó de 256 a 512, manteniendo límites de tamaño expandido y celdas. No se conectó a la base `Rerum`, no se modificó el esquema y no se ejecutaron migraciones.
+- **Estado al inicio de esta sesión:** las rutas de restauración seguían bloqueadas y no se había ejecutado una restauración aislada; ese pendiente se completó en la nota siguiente.
+- **Verificación ejecutada:** build de solución con cero advertencias/errores; formato de solución correcto; suite completa con 258 unitarias, 51 integración HTTP/lector, 49 Desktop aprobadas y 19 PostgreSQL omitidas por falta de `RERUM_TEST_CONNECTION`. Los tests nuevos de bajas, importación, bloqueo de restauración y lectura real pasan.
+- **Limitaciones y coordinación:** la guía de aceptación pide `BajasView` y asistente WPF de importación; según el usuario, Persona A está a cargo de las vistas, así que su implementación e integración queda por coordinar. Sigue pendiente la prueba manual con el archivo real, y para cerrar 2.11 se necesita ejecutar restauración contra una base temporal de prueba expresamente configurada y verificar herramientas PostgreSQL.
+- **Falta por hacer el paso 2.11 sobre respaldos y restauración segura; 2.8 y 2.9 tienen backend probado a nivel unitario y HTTP local, y quedan pendientes integración WPF de Persona A y persistencia PostgreSQL aislada.**
+
+#### 2026-12-07 — Validación e implementación del paso 2.11
+
+- **Actualización de integración:** se actualizó `origin/develop` hasta `e3b763e`, que incluye el PR #11 de catálogos y productos. Se incorporó a `feature/usuarios-permisos` en el merge local `9eab134`; el PR #10 todavía necesita publicarse/actualizarse y revisión hacia `develop`.
+- **Restauración temporal:** `/respaldos/{id}/restaurar-prueba` genera un nombre aleatorio `rerum_restore_test_*`, crea la base usando `ConnectionStrings:RerumMantenimiento`, restaura el dump con `pg_restore`, cuenta las tablas y elimina la base temporal incluso si falla la restauración. La conexión de mantenimiento está separada de la cuenta normal `ConnectionStrings:Rerum`. `/respaldos/{id}/restaurar` sobre la base vigente continúa bloqueado.
+- **Configuración local:** `RERUM_TEST_CONNECTION` se configuró solo durante las ejecuciones, derivado de User Secrets y apuntando a `postgres`, para que el fixture cree y elimine bases aleatorias `rerum_test_*`. Se guardó `ConnectionStrings:RerumMantenimiento` en User Secrets locales. En producción debe configurarse una cuenta de mantenimiento dedicada con privilegio `CREATEDB`; no se debe conceder ese privilegio a la cuenta normal de la API.
+- **Pruebas reales:** generación con `pg_dump`, verificación con `pg_restore --list`, restauración temporal de un respaldo PostgreSQL, confirmación de tablas y limpieza de la base restaurada; también se comprobó que un dump inválido falla y no deja una base temporal. La consulta posterior confirmó cero bases `rerum_test_*`/`rerum_restore_test_*` y cero roles temporales restantes. La base `Rerum` no fue modificada y no se ejecutaron migraciones contra ella.
+- **Verificación ejecutada:** `dotnet build Rerum.sln` (8 proyectos, 0 advertencias/errores); `dotnet format Rerum.sln --verify-no-changes`; suite completa con PostgreSQL temporal y Excel real: 259 unitarias, 83 de integración y 51 Desktop aprobadas; 0 omitidas.
+- **Pendientes:** `RespaldosView` y aceptación manual WPF de respaldos, coordinación de las vistas de bajas/importación con A, despliegue de la cuenta separada de mantenimiento en servidor y validación manual final. La restauración vigente seguirá deshabilitada hasta tener procedimiento operativo aprobado.
+- **Falta por hacer el bloque 4 sobre indicadores administrativos, indicadores de préstamos y bajas e infraestructura común de exportación Excel; después faltan instalador del servidor y recuperación del sistema.**

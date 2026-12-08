@@ -89,7 +89,7 @@ public sealed class LectorInventarioExcel : ILectorInventarioExcel
             copia.Position = 0;
             using (var paquete = new ZipArchive(copia, ZipArchiveMode.Read, leaveOpen: true))
             {
-                if (paquete.Entries.Count > 256)
+                if (paquete.Entries.Count > 512)
                 {
                     throw new InvalidDataException("El libro contiene demasiadas partes.");
                 }

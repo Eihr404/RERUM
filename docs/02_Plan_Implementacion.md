@@ -387,7 +387,7 @@ La actividad de planificación establece criterios para el despliegue y la recup
 
 - [ ] Elegir librería de Excel (ClosedXML, licencia MIT, o equivalente).
 - [ ] Leer la hoja `Inventario Fisico (2)`.
-- [ ] Validar columnas A–H y filas 4–371.
+- [ ] Validar columnas A–H y filas 4–372 (369 registros en el archivo real).
 - [ ] Validar campos obligatorios: descripción, área, código.
 - [ ] Validar códigos únicos y formato `PREFIJO-XXXX`.
 - [ ] Normalizar cantidad a 1 para activos.
@@ -418,18 +418,18 @@ La actividad de planificación establece criterios para el despliegue y la recup
 
 **Objetivo:** generar, listar, verificar y restaurar respaldos.
 
-- [ ] Implementar servicio de respaldo con `pg_dump` (formato custom o SQL).
-- [ ] Nombre: `respaldo<NNN>-DD-MM-YYYY-HH-MM.dump` (fecha y hora al final). Ejemplo: `respaldo001-04-12-2026-22-15.dump`.
-- [ ] Usar `-` en lugar de `:` en la hora porque Windows no permite `:` en nombres de archivo.
-- [ ] Guardar en la carpeta configurada; crear si no existe.
-- [ ] Registrar `RESPALDO` con número, ruta, tamaño, fecha y usuario.
-- [ ] Listar respaldos ordenados por número/fecha y hora.
-- [ ] Verificar el respaldo (por ejemplo, `pg_restore --list`).
-- [ ] Restaurar en una base de prueba, no sobre la base vigente.
-- [ ] Documentar el procedimiento manual de recuperación.
-- [ ] Endpoints: `GET /respaldos`, `POST /respaldos`, `POST /respaldos/{id}/verificar`, `POST /respaldos/{id}/restaurar-prueba`.
+- [x] Implementar servicio de respaldo con `pg_dump` (formato custom o SQL).
+- [x] Nombre: `respaldo<NNN>-DD-MM-YYYY-HH-MM.dump` (fecha y hora al final). Ejemplo: `respaldo001-04-12-2026-22-15.dump`.
+- [x] Usar `-` en lugar de `:` en la hora porque Windows no permite `:` en nombres de archivo.
+- [x] Guardar en la carpeta configurada; crear si no existe.
+- [x] Registrar `RESPALDO` con número, ruta, tamaño, fecha y usuario.
+- [x] Listar respaldos ordenados por número/fecha y hora.
+- [x] Verificar el respaldo (por ejemplo, `pg_restore --list`).
+- [x] Restaurar en una base de prueba temporal, no sobre la base vigente; requiere la conexión de mantenimiento separada.
+- [x] Documentar el procedimiento manual de recuperación.
+- [x] Endpoints: `GET /respaldos`, `POST /respaldos`, `POST /respaldos/{id}/verificar`, `POST /respaldos/{id}/restaurar-prueba`.
 - [ ] WPF: `RespaldosView` con lista, botón “Generar respaldo”, estado y confirmación.
-- [ ] Pruebas: generar, verificar, restaurar en base de prueba, archivo inválido, espacio insuficiente.
+- [x] Pruebas: generar, verificar, restaurar en base de prueba, archivo inválido, espacio insuficiente.
 
 **Commit:** `feat(respaldos): generación, verificación y restauración`
 
