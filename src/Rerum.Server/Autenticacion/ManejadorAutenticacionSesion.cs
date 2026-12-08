@@ -5,9 +5,9 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 using Rerum.Application.Abstractions;
 using Rerum.Application.Autenticacion;
-using Rerum.Contracts.Comun;
 using Rerum.Domain.Comun;
 using Rerum.Infrastructure.Persistence;
+using Rerum.Server.Errores;
 
 namespace Rerum.Server.Autenticacion;
 
@@ -93,11 +93,8 @@ public sealed class ManejadorAutenticacionSesion : AuthenticationHandler<Authent
         Response.StatusCode = StatusCodes.Status401Unauthorized;
         Response.Headers.WWWAuthenticate = "Bearer";
 
-        await Response.WriteAsJsonAsync(new RespuestaError
-        {
-            Codigo = "no_autenticado",
-            Mensaje = "La sesión no es válida o ha vencido."
-        }).ConfigureAwait(false);
+        await ErrorApi.EscribirAsync(Context, StatusCodes.Status401Unauthorized,
+            "no_autenticado", "La sesión no es válida o ha vencido.").ConfigureAwait(false);
     }
 
     private string? ObtenerToken()

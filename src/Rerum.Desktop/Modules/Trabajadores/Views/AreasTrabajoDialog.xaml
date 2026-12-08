@@ -1,0 +1,19 @@
+<Window x:Class="Rerum.Desktop.Modules.Trabajadores.Views.AreasTrabajoDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Áreas de trabajo" Width="550" SizeToContent="Height" WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource Fondo}" Foreground="{DynamicResource Texto}">
+  <StackPanel Margin="20">
+    <Label Content="Área _registrada" Target="{Binding ElementName=Areas}" />
+    <ComboBox x:Name="Areas" DisplayMemberPath="Nombre" SelectionChanged="Seleccionar" />
+    <Label Content="_Nombre" Target="{Binding ElementName=Nombre}" />
+    <TextBox x:Name="Nombre" MaxLength="50" />
+    <TextBlock x:Name="Mensaje" Foreground="{DynamicResource Error}" TextWrapping="Wrap" Margin="0,8" />
+    <WrapPanel x:Name="Acciones">
+      <Button Content="Crear" Click="Crear" Style="{StaticResource BotonPrimario}" Margin="0,0,8,0" />
+      <Button Content="Renombrar" Click="Renombrar" Style="{StaticResource BotonSecundario}" Margin="0,0,8,0" />
+      <Button Content="Eliminar área vacía" Click="Eliminar" Style="{StaticResource BotonPeligro}" Margin="0,0,8,0" />
+      <Button Content="Cancelar" IsCancel="True" Style="{StaticResource BotonSecundario}" />
+    </WrapPanel>
+  </StackPanel>
+</Window>

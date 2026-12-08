@@ -1,5 +1,5 @@
 using Rerum.Application.Abstractions;
-using Rerum.Contracts.Comun;
+using Rerum.Server.Errores;
 
 namespace Rerum.Server.Autenticacion;
 
@@ -34,11 +34,8 @@ public static class MiddlewarePasswordObligatoria
             {
                 contexto.Response.StatusCode = StatusCodes.Status403Forbidden;
 
-                await contexto.Response.WriteAsJsonAsync(new RespuestaError
-                {
-                    Codigo = "cambio_password_requerido",
-                    Mensaje = "Debe cambiar la contraseña antes de continuar."
-                }).ConfigureAwait(false);
+                await ErrorApi.EscribirAsync(contexto, StatusCodes.Status403Forbidden,
+                    "cambio_password_requerido", "Debe cambiar la contraseña antes de continuar.").ConfigureAwait(false);
 
                 return;
             }

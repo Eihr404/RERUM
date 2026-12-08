@@ -10,6 +10,10 @@ public sealed record RespuestaError
     public IReadOnlyList<string> Detalles { get; init; } = [];
 
     public string? Traza { get; init; }
+
+    public int? Estado { get; init; }
+
+    public IReadOnlyDictionary<string, string[]> Errores { get; init; } = new Dictionary<string, string[]>();
 }
 
 /// <summary>Respuesta paginada estándar.</summary>

@@ -109,6 +109,12 @@ public static class ImportacionEndpoints
                 "El archivo supera el máximo de 10 MB.");
         }
 
+        if (!string.Equals(Path.GetExtension(archivo.FileName), ".xlsx", StringComparison.OrdinalIgnoreCase))
+        {
+            return ErroresOperaciones.Error(StatusCodes.Status400BadRequest, "formato_no_admitido",
+                "El archivo debe tener extensión .xlsx.");
+        }
+
         return null;
     }
 

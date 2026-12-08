@@ -74,7 +74,7 @@ public sealed class ServicioAutenticacion : IServicioAutenticacion
         await _unidadDeTrabajo.IniciarTransaccionAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await _unidadDeTrabajo.BloquearOperacionAsync($"LOGIN:{usuario}", 1, cancellationToken).ConfigureAwait(false);
+            await _unidadDeTrabajo.BloquearGestionUsuariosAsync(cancellationToken).ConfigureAwait(false);
             ResultadoLogin resultado = await IniciarSesionProtegidaAsync(solicitud, usuario, cancellationToken)
                 .ConfigureAwait(false);
             await _unidadDeTrabajo.ConfirmarTransaccionAsync(cancellationToken).ConfigureAwait(false);
@@ -267,7 +267,27 @@ public sealed class ServicioAutenticacion : IServicioAutenticacion
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(solicitud);
+        await _unidadDeTrabajo.IniciarTransaccionAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await _unidadDeTrabajo.BloquearGestionUsuariosAsync(cancellationToken).ConfigureAwait(false);
+            await CambiarPasswordProtegidaAsync(solicitud, cancellationToken).ConfigureAwait(false);
+            await _unidadDeTrabajo.ConfirmarTransaccionAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (CambioPasswordFallidaException)
+        {
+            await _unidadDeTrabajo.ConfirmarTransaccionAsync(CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+        catch
+        {
+            await _unidadDeTrabajo.RevertirTransaccionAsync(CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+    }
 
+    private async Task CambiarPasswordProtegidaAsync(SolicitudCambioPassword solicitud, CancellationToken cancellationToken)
+    {
         DateTimeOffset ahora = _reloj.GetUtcNow();
         Usuario? cuenta = await _unidadDeTrabajo.Usuarios
             .ObtenerPorIdAsync(solicitud.IdUsuario, cancellationToken)
@@ -363,7 +383,7 @@ public sealed class ServicioAutenticacion : IServicioAutenticacion
     {
         Auditoria registro = new()
         {
-            IdUsuario = cuenta?.Id,
+            IdUsuario = accion == "LOGIN" ? cuenta?.Id : null,
             Accion = accion,
             Entidad = Entidad,
             IdEntidad = Truncar(idEntidad, LongitudIdEntidad),

@@ -1,9 +1,14 @@
 using Microsoft.AspNetCore.Http;
 using Rerum.Application.Aprobaciones;
+using Rerum.Application.Catalogos;
+using Rerum.Application.Compras;
 using Rerum.Contracts.Aprobaciones;
+using Rerum.Contracts.Compras;
 using Rerum.Contracts.Comun;
+using Rerum.Contracts.Movimientos;
 using Rerum.Domain.Comun;
 using Rerum.Server.Autorizacion;
+using Rerum.Server.Errores;
 
 namespace Rerum.Server.Endpoints;
 
@@ -33,7 +38,9 @@ public static class AprobacionesEndpoints
             });
         });
 
+        grupo.MapPost("/compras/{id:int:min(1)}/aprobar", AprobarCompraAsync);
         MapearRutas(grupo, "compras", TipoSolicitudAprobacion.Compra);
+        grupo.MapPost("/movimientos/{id:int:min(1)}/aprobar", AprobarMovimientoAsync);
         MapearRutas(grupo, "movimientos", TipoSolicitudAprobacion.Movimiento);
         MapearRutas(grupo, "prestamos", TipoSolicitudAprobacion.Prestamo);
         MapearRutas(grupo, "bajas", TipoSolicitudAprobacion.Baja);
@@ -46,16 +53,19 @@ public static class AprobacionesEndpoints
         string modulo,
         TipoSolicitudAprobacion tipo)
     {
-        grupo.MapPost($"/{modulo}/{{id:int}}/aprobar", (
-            int id,
-            IAprobacionesService aprobaciones,
-            CancellationToken cancellationToken) => ResolverAsync(
-                aprobaciones,
-                tipo,
-                id,
-                aprobar: true,
-                motivo: null,
-                cancellationToken: cancellationToken));
+        if (tipo is not (TipoSolicitudAprobacion.Compra or TipoSolicitudAprobacion.Movimiento))
+        {
+            grupo.MapPost($"/{modulo}/{{id:int}}/aprobar", (
+                int id,
+                IAprobacionesService aprobaciones,
+                CancellationToken cancellationToken) => ResolverAsync(
+                    aprobaciones,
+                    tipo,
+                    id,
+                    aprobar: true,
+                    motivo: null,
+                    cancellationToken: cancellationToken));
+        }
 
         grupo.MapPost($"/{modulo}/{{id:int}}/rechazar", (
             int id,
@@ -68,6 +78,72 @@ public static class AprobacionesEndpoints
                 aprobar: false,
                 motivo: solicitud?.Motivo,
                 cancellationToken: cancellationToken));
+    }
+
+    private static async Task<IResult> AprobarMovimientoAsync(int id, AprobarMovimientoRequest? solicitud,
+        IAprobacionesService aprobaciones, CancellationToken ct)
+    {
+        try
+        {
+            if (solicitud is null)
+            {
+                return await ResolverAsync(aprobaciones, TipoSolicitudAprobacion.Movimiento, id, true, null, ct).ConfigureAwait(false);
+            }
+
+            var resultado = new Dictionary<string, IReadOnlyList<CantidadPorTalla>>(StringComparer.Ordinal);
+            foreach (var linea in solicitud.Distribuciones ?? [])
+            {
+                if (linea is null || string.IsNullOrWhiteSpace(linea.CodigoBarras) || linea.Tallas is null
+                    || linea.Tallas.Any(talla => talla is null)
+                    || !resultado.TryAdd(linea.CodigoBarras, linea.Tallas.Select(talla => new CantidadPorTalla(talla.IdTalla, talla.Cantidad)).ToArray()))
+                {
+                    throw new CampoCatalogoInvalidoException("Tallas", "Ingrese una distribución por producto sin duplicados.");
+                }
+            }
+
+            await aprobaciones.AprobarMovimientoAsync(id, resultado, ct).ConfigureAwait(false);
+            return Results.NoContent();
+        }
+        catch (CampoCatalogoInvalidoException error)
+        {
+            return ErrorApi.Resultado(StatusCodes.Status409Conflict, "detalle_movimiento_invalido", error.Message,
+                new Dictionary<string, string[]> { [error.Campo] = [error.Message] });
+        }
+        catch (Exception error) when (ErroresOperaciones.Traducir(error) is { } respuesta)
+        {
+            return respuesta;
+        }
+    }
+
+    private static async Task<IResult> AprobarCompraAsync(int id, AprobarCompraRequest? solicitud,
+        ComprasService compras, CancellationToken ct)
+    {
+        try
+        {
+            var distribuciones = solicitud?.Distribuciones ?? [];
+            if (distribuciones.Any(item => item is null || item.Tallas is null || item.Tallas.Any(talla => talla is null)))
+            {
+                throw new CampoCatalogoInvalidoException("Distribuciones", "Cada detalle debe tener una distribución válida.");
+            }
+
+            await compras.AprobarConDistribucionAsync(id, distribuciones.Select(item =>
+                new DistribucionDetalleCompra(item.IdDetalle, item.Tallas.Select(talla =>
+                    new CantidadPorTalla(talla.IdTalla, talla.Cantidad)).ToArray())).ToArray(), ct).ConfigureAwait(false);
+            return Results.NoContent();
+        }
+        catch (CampoCatalogoInvalidoException error)
+        {
+            return ErrorApi.Resultado(StatusCodes.Status400BadRequest, "datos_invalidos", "Revisa la distribución de la compra.",
+                new Dictionary<string, string[]> { [error.Campo] = [error.Message] });
+        }
+        catch (ReglaNegocioException)
+        {
+            return Error(StatusCodes.Status409Conflict, "solicitud_no_pendiente", "Solo una compra pendiente puede aprobarse.");
+        }
+        catch (Exception error) when (ErroresOperaciones.Traducir(error) is not null)
+        {
+            return ErroresOperaciones.Traducir(error)!;
+        }
     }
 
     private static async Task<IResult> ResolverAsync(
@@ -92,18 +168,33 @@ public static class AprobacionesEndpoints
         {
             return Error(StatusCodes.Status409Conflict, "solicitud_no_pendiente", ex.Message);
         }
-        catch (ArgumentException ex)
+        catch (Exception error) when ((tipo is TipoSolicitudAprobacion.Compra or TipoSolicitudAprobacion.Movimiento)
+            && error is not ArgumentException && ErroresOperaciones.Traducir(error) is not null)
         {
-            return Error(StatusCodes.Status400BadRequest, "datos_invalidos", ex.Message);
+            return ErroresOperaciones.Traducir(error)!;
+        }
+        catch (Rerum.Application.Catalogos.CampoCatalogoInvalidoException) when (tipo == TipoSolicitudAprobacion.Compra)
+        {
+            return Error(StatusCodes.Status409Conflict, "detalle_compra_invalido", "Revise las cantidades de la compra y las existencias.");
+        }
+        catch (CampoCatalogoInvalidoException error) when (tipo == TipoSolicitudAprobacion.Movimiento)
+        {
+            return ErrorApi.Resultado(StatusCodes.Status409Conflict, "detalle_movimiento_invalido", error.Message,
+                new Dictionary<string, string[]> { [error.Campo] = [error.Message] });
+        }
+        catch (ArgumentException ex) when (ex.ParamName == "motivo")
+        {
+            return ErrorApi.Resultado(StatusCodes.Status400BadRequest, "datos_invalidos", "Revisa el motivo del rechazo.",
+                new Dictionary<string, string[]> { ["motivo"] = ["Indica un motivo de 1 a 300 caracteres."] });
+        }
+        catch (ArgumentException)
+        {
+            return Error(StatusCodes.Status400BadRequest, "datos_invalidos", "La solicitud de aprobación contiene datos inválidos.");
         }
     }
 
     private static IResult Error(int estado, string codigo, string mensaje)
-        => Results.Json(new RespuestaError
-        {
-            Codigo = codigo,
-            Mensaje = mensaje
-        }, statusCode: estado);
+        => ErrorApi.Resultado(estado, codigo, mensaje);
 
     private static SolicitudPendienteDto MapearSolicitud(AprobacionPendiente solicitud) => new()
     {

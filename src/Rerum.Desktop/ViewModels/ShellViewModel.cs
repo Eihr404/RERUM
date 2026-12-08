@@ -2,7 +2,10 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using Rerum.Desktop.Modules.Autenticacion.ViewModels;
+using Rerum.Desktop.Modules.Prestamos.Views;
 using Rerum.Desktop.Services;
+using Rerum.Desktop.Services.Conexion;
+using Rerum.Desktop.Views;
 
 namespace Rerum.Desktop.ViewModels;
 
@@ -11,14 +14,17 @@ internal sealed record RutaVisual(string Grupo, string Titulo, string Icono, boo
 internal sealed class ShellViewModel : INotifyPropertyChanged
 {
     private bool _expandido = true;
-    private bool _oscuro;
+    private bool _oscuro = TemaVisual.EsOscuro;
     private RutaVisual? _ruta;
     private string _busqueda = string.Empty;
 
-    public ShellViewModel(ConexionViewModel conexion, Action abrirConfiguracionConexion, MainWindowViewModel? sesion = null)
+    public ShellViewModel(ConexionViewModel conexion, Action abrirConfiguracionConexion, MainWindowViewModel? sesion = null,
+        AuditoriaViewModel? auditoria = null, ContextoModulo? modulos = null)
     {
         Conexion = conexion;
         Sesion = sesion;
+        Auditoria = auditoria;
+        Modulos = modulos;
         AbrirConfiguracionConexion = new ComandoVisual(abrirConfiguracionConexion);
         _ruta = Inicio;
         if (sesion is not null)
@@ -33,6 +39,8 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
                     }
 
                     Notificar(nameof(Rutas));
+                    NotificarAuditoria();
+                    NotificarModulos();
                 }
             };
         }
@@ -47,6 +55,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
         : RutasDisponibles.Where(ruta => !ruta.SoloAdministrador).ToArray();
 
     private static RutaVisual Inicio => RutasDisponibles[0];
+    private static readonly RutaVisual RutaAuditoria = new("Administración", "Historial y auditoría", "", SoloAdministrador: true);
 
     private static readonly RutaVisual[] RutasDisponibles =
     [
@@ -64,7 +73,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
         new("Administración", "Usuarios", "", SoloAdministrador: true),
         new("Administración", "Aprobaciones", "", SoloAdministrador: true),
         new("Administración", "Reportes", ""),
-        new("Administración", "Historial y auditoría", "", SoloAdministrador: true),
+        RutaAuditoria,
         new("Administración", "Importación", "", SoloAdministrador: true),
         new("Administración", "Respaldos", "", SoloAdministrador: true),
         new("Configuración", "Configuración", "")
@@ -73,6 +82,45 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     public ConexionViewModel Conexion { get; }
 
     public MainWindowViewModel? Sesion { get; }
+    private AuditoriaViewModel? Auditoria { get; }
+    public AuditoriaViewModel? ContenidoAuditoria => EnAuditoria ? Auditoria : null;
+    private ContextoModulo? Modulos { get; }
+    public bool EnCatalogos => Ruta?.Titulo == "Categorías y áreas" && Modulos is
+    { Sesion.EstaAutenticado: true, Sesion.UsuarioActual.Rol: "r_admin" };
+    public ContextoModulo? ContenidoCatalogos => EnCatalogos ? Modulos : null;
+
+    public bool EnProductos => Ruta?.Titulo == "Productos" && Modulos?.Sesion.EstaAutenticado == true;
+    public ContextoModulo? ContenidoProductos => EnProductos ? Modulos : null;
+
+    public bool EnProveedores => Ruta?.Titulo == "Proveedores" && Modulos is
+    { Sesion.EstaAutenticado: true, Sesion.UsuarioActual.Rol: "r_admin" };
+    public bool EnMovimientos => Ruta?.Titulo == "Movimientos" && Modulos?.Sesion.EstaAutenticado == true;
+
+    public ContextoModulo? ContenidoMovimientos => EnMovimientos ? Modulos : null;
+
+    public bool EnCompras => Ruta?.Titulo == "Compras" && Modulos is
+    { Sesion.EstaAutenticado: true, Sesion.UsuarioActual.Rol: "r_admin" };
+    public ContextoModulo? ContenidoProveedores => EnProveedores ? Modulos : null;
+    public ContextoModulo? ContenidoCompras => EnCompras ? Modulos : null;
+
+    public ContextoModulo? ContenidoTrabajadores => EnTrabajadores ? Modulos : null;
+    public ContextoModulo? ContenidoUsuarios => EnUsuarios ? Modulos : null;
+    public ConsultaModulo? ContenidoConsulta => Modulos is { Sesion.EstaAutenticado: true } contexto
+        && RutaConsulta is { } ruta ? new(contexto, ruta) : null;
+    public PrestamosModulo? ContenidoPrestamos => Modulos is { Sesion.EstaAutenticado: true } contexto
+        && Ruta?.Titulo == "Préstamos" ? new(contexto, "Préstamos") : null;
+
+    public PrestamosModulo? ContenidoDevoluciones => Modulos is { Sesion.EstaAutenticado: true } contexto
+        && Ruta?.Titulo == "Devoluciones" ? new(contexto, "Devoluciones") : null;
+    public bool EnConsulta => Modulos?.Sesion.EstaAutenticado == true && RutaConsulta is not null;
+
+    private string? RutaConsulta => Ruta?.Titulo switch
+    {
+        "Bajas" when Sesion?.EsAdministrador == true => "/bajas",
+        "Importación" when Sesion?.EsAdministrador == true => "/importacion/historial",
+        "Respaldos" when Sesion?.EsAdministrador == true => "/respaldos",
+        _ => null
+    };
 
     public ICommand AbrirConfiguracionConexion { get; }
     public ICommand AlternarMenu { get; }
@@ -105,6 +153,9 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
             {
                 Notificar(nameof(EnInicio));
                 Notificar(nameof(EnConfiguracion));
+                Notificar(nameof(EnPrestamos));
+                NotificarAuditoria();
+                NotificarModulos();
             }
         }
     }
@@ -112,6 +163,49 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     public bool EnInicio => Ruta == Inicio;
 
     public bool EnConfiguracion => Ruta == RutasDisponibles[^1];
+    public bool EnAuditoria => Ruta == RutaAuditoria && Auditoria?.PuedeConsultar == true;
+
+    private void NotificarAuditoria()
+    {
+        if (!EnAuditoria)
+        {
+            Auditoria?.Desactivar();
+        }
+
+        Notificar(nameof(EnAuditoria));
+        Notificar(nameof(ContenidoAuditoria));
+    }
+
+    public bool EnTrabajadores => Ruta?.Titulo == "Trabajadores" && Modulos?.Sesion.EstaAutenticado == true;
+    public bool EnRutaPrestamos => ContenidoPrestamos is not null;
+    public bool EnRutaDevoluciones => ContenidoDevoluciones is not null;
+    public bool EnPrestamos => Ruta?.Titulo is "Préstamos" or "Devoluciones";
+    public bool EnUsuarios => Ruta?.Titulo == "Usuarios" && Modulos?.Sesion.UsuarioActual is
+    { Activo: true, Rol: "r_admin", SoloLectura: false } && Modulos.Sesion.EstaAutenticado;
+
+    private void NotificarModulos()
+    {
+        Notificar(nameof(EnProveedores));
+        Notificar(nameof(EnMovimientos));
+        Notificar(nameof(ContenidoMovimientos));
+        Notificar(nameof(EnCompras));
+        Notificar(nameof(ContenidoProveedores));
+        Notificar(nameof(ContenidoCompras));
+        Notificar(nameof(EnProductos));
+        Notificar(nameof(ContenidoProductos));
+        Notificar(nameof(EnCatalogos));
+        Notificar(nameof(ContenidoCatalogos));
+        Notificar(nameof(EnTrabajadores));
+        Notificar(nameof(EnUsuarios));
+        Notificar(nameof(ContenidoTrabajadores));
+        Notificar(nameof(ContenidoUsuarios));
+        Notificar(nameof(ContenidoConsulta));
+        Notificar(nameof(EnConsulta));
+        Notificar(nameof(ContenidoPrestamos));
+        Notificar(nameof(ContenidoDevoluciones));
+        Notificar(nameof(EnRutaPrestamos));
+        Notificar(nameof(EnRutaDevoluciones));
+    }
 
     public string Busqueda
     {

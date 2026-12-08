@@ -13,7 +13,7 @@ public sealed class ClienteUsuariosApiTests
     public async Task ListarAplicaFiltrosCodificadosYTokenDeSesion()
     {
         HttpRequestMessage? enviada = null;
-        using HttpClient http = new(new Handler((solicitud, _) =>
+        using Rerum.Desktop.Services.Conexion.ClienteApi http = CrearCliente(new Handler((solicitud, _) =>
         {
             enviada = solicitud;
             return Task.FromResult(Json(HttpStatusCode.OK, "[{\"id\":4,\"nombres\":\"María Ayala\",\"rol\":\"r_asistente\"}]"));
@@ -21,7 +21,7 @@ public sealed class ClienteUsuariosApiTests
         ClienteUsuariosApi cliente = new(http);
 
         IReadOnlyList<UsuarioDto> resultado = await cliente.ListarAsync(
-            new Uri("http://servidor.local/api/"), "token-sesion", "María Ayala", "r_asistente", true);
+            new Uri("https://servidor.local/"), "token-sesion", "María Ayala", "r_asistente", true);
 
         Assert.Single(resultado);
         Assert.Equal(4, resultado[0].Id);
@@ -36,7 +36,7 @@ public sealed class ClienteUsuariosApiTests
     public async Task RestablecerPasswordUsaPostProtegidoYNoDevuelvePassword()
     {
         HttpRequestMessage? enviada = null;
-        using HttpClient http = new(new Handler(async (solicitud, token) =>
+        using Rerum.Desktop.Services.Conexion.ClienteApi http = CrearCliente(new Handler(async (solicitud, token) =>
         {
             enviada = solicitud;
             string cuerpo = await solicitud.Content!.ReadAsStringAsync(token);
@@ -46,7 +46,7 @@ public sealed class ClienteUsuariosApiTests
         ClienteUsuariosApi cliente = new(http);
 
         await cliente.RestablecerPasswordAsync(
-            new Uri("http://servidor.local"),
+            new Uri("https://servidor.local"),
             "token-sesion",
             12,
             new RestablecerPasswordUsuarioRequest { PasswordTemporal = "ClaveTemporal2026!" });
@@ -59,13 +59,13 @@ public sealed class ClienteUsuariosApiTests
     [Fact]
     public async Task ErrorDePermisoSePropagaConCodigoDeApi()
     {
-        using HttpClient http = new(new Handler((_, _) => Task.FromResult(Json(
+        using Rerum.Desktop.Services.Conexion.ClienteApi http = CrearCliente(new Handler((_, _) => Task.FromResult(Json(
             HttpStatusCode.Forbidden,
             "{\"codigo\":\"forbidden\",\"mensaje\":\"No tiene permiso.\"}"))));
         ClienteUsuariosApi cliente = new(http);
 
         ApiClienteException error = await Assert.ThrowsAsync<ApiClienteException>(() => cliente.ListarAsync(
-            new Uri("http://servidor.local"), "token", null, null, null));
+            new Uri("https://servidor.local"), "token", null, null, null));
 
         Assert.Equal(HttpStatusCode.Forbidden, error.EstadoHttp);
         Assert.Equal("forbidden", error.Codigo);
@@ -77,6 +77,9 @@ public sealed class ClienteUsuariosApiTests
         {
             Content = new StringContent(cuerpo, Encoding.UTF8, "application/json")
         };
+
+    private static Rerum.Desktop.Services.Conexion.ClienteApi CrearCliente(HttpMessageHandler handler)
+        => new(handler, TimeSpan.FromSeconds(5));
 
     private sealed class Handler(
         Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> enviar) : HttpMessageHandler

@@ -6,17 +6,21 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Rerum.Application.Abstractions;
+using Rerum.Application.Auditorias;
 using Rerum.Application.Configuration;
 using Rerum.Application.Seguridad;
 using Rerum.Contracts.Aprobaciones;
 using Rerum.Contracts.Catalogos;
 using Rerum.Contracts.Comun;
+using Rerum.Contracts.Productos;
 using Rerum.Contracts.Usuarios;
 using Rerum.Domain.Entidades;
 using Rerum.Domain.Enums;
 using Rerum.Infrastructure.Autenticacion;
+using Rerum.Infrastructure.Persistence;
 using Rerum.Server.Autenticacion;
 using Rerum.Server.Autorizacion;
+using Rerum.Server.Configuration;
 using Rerum.Server.Endpoints;
 
 namespace Rerum.IntegrationTests;
@@ -25,6 +29,233 @@ public sealed class AutenticacionFlujoApiTests
 {
     private const string PasswordBase = "ClaveSegura2026!";
     private static readonly JsonSerializerOptions OpcionesJson = new(JsonSerializerDefaults.Web);
+
+    [Theory]
+    [InlineData("restaurar")]
+    public async Task RestauracionSobreLaBaseVigentePermaneceBloqueadaInclusoParaAdministrador(string operacion)
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        entorno.SembrarUsuario("admin.respaldo", RolUsuario.Admin, PasswordBase);
+        var admin = await entorno.LoginOkAsync("admin.respaldo", PasswordBase);
+        Assert.NotNull(admin);
+        using var respuesta = await entorno.EnviarConTokenAsync(HttpMethod.Post, $"/respaldos/1/{operacion}", admin.Token);
+        Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
+        var error = await respuesta.Content.ReadFromJsonAsync<RespuestaError>();
+        Assert.Equal("restauracion_deshabilitada", error?.Codigo);
+    }
+
+
+    [Fact]
+    public async Task CatalogosExigenAdministradorYPermitenCrearBuscarEditarYRechazarDuplicados()
+    {
+        const string ruta = "/api/catalogos/medidas";
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        entorno.SembrarUsuario("admin.catalogo", RolUsuario.Admin, PasswordBase);
+        entorno.SembrarUsuario("asistente.catalogo", RolUsuario.Asistente, PasswordBase);
+        var admin = await entorno.LoginOkAsync("admin.catalogo", PasswordBase);
+        var asistente = await entorno.LoginOkAsync("asistente.catalogo", PasswordBase);
+        Assert.NotNull(admin);
+        Assert.NotNull(asistente);
+
+        using var prohibido = await entorno.EnviarConTokenAsync(HttpMethod.Get, ruta, asistente.Token);
+        Assert.Equal(HttpStatusCode.Forbidden, prohibido.StatusCode);
+        var datos = new GuardarCatalogoSimpleRequest { Nombre = " Litro " };
+        using var escrituraProhibida = await entorno.EnviarConTokenAsync(HttpMethod.Post, ruta, asistente.Token, datos);
+        Assert.Equal(HttpStatusCode.Forbidden, escrituraProhibida.StatusCode);
+        using var alta = await entorno.EnviarConTokenAsync(HttpMethod.Post, ruta, admin.Token, datos);
+        Assert.Equal(HttpStatusCode.Created, alta.StatusCode);
+        var medida = await alta.Content.ReadFromJsonAsync<MedidaDto>();
+        Assert.NotNull(medida);
+        Assert.Equal("Litro", medida.Nombre);
+
+        using var duplicado = await entorno.EnviarConTokenAsync(HttpMethod.Post, ruta, admin.Token, datos);
+        Assert.Equal(HttpStatusCode.Conflict, duplicado.StatusCode);
+        var conflicto = await duplicado.Content.ReadFromJsonAsync<RespuestaError>();
+        Assert.Equal("catalogo_duplicado", conflicto?.Codigo);
+
+        using var invalidos = await entorno.EnviarConTokenAsync(HttpMethod.Post, ruta, admin.Token,
+            new GuardarCatalogoSimpleRequest());
+        Assert.Equal(HttpStatusCode.BadRequest, invalidos.StatusCode);
+        var error = await invalidos.Content.ReadFromJsonAsync<RespuestaError>();
+        Assert.Contains("Nombre", error!.Errores.Keys);
+
+        using var edicion = await entorno.EnviarConTokenAsync(HttpMethod.Put, ruta + "/1", admin.Token,
+            new GuardarCatalogoSimpleRequest { Nombre = "Kilogramo" });
+        Assert.Equal(HttpStatusCode.OK, edicion.StatusCode);
+        using var consulta = await entorno.EnviarConTokenAsync(HttpMethod.Get, ruta + "?buscar=gramo", admin.Token);
+        var pagina = await consulta.Content.ReadFromJsonAsync<RespuestaPaginada<MedidaDto>>();
+        Assert.Equal("Kilogramo", Assert.Single(pagina!.Elementos).Nombre);
+        using var borrar = await entorno.EnviarConTokenAsync(HttpMethod.Delete, ruta + "/1", admin.Token);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, borrar.StatusCode);
+    }
+
+    private sealed class MedidasMemoria : IMedidaRepositorio
+    {
+        private readonly List<Medida> _datos = [];
+
+        public IQueryable<Medida> Consultar() => _datos.AsQueryable();
+        public Task<IReadOnlyList<Medida>> ListarAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<Medida>>(_datos);
+        public Task<Medida?> ObtenerPorIdAsync(int id, CancellationToken cancellationToken = default)
+            => Task.FromResult(_datos.SingleOrDefault(item => item.Id == id));
+
+        public Task AgregarAsync(Medida entidad, CancellationToken cancellationToken = default)
+        {
+            entidad.Id = _datos.Count + 1;
+            _datos.Add(entidad);
+            return Task.CompletedTask;
+        }
+
+        public Task<int> EditarCatalogoAsync(int id, string nombre, CancellationToken ct)
+        {
+            _datos.Single(item => item.Id == id).Nombre = nombre;
+            return Task.FromResult(1);
+        }
+
+        public void Actualizar(Medida entidad) => throw new NotSupportedException();
+        public void Eliminar(Medida entidad) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task ProductosBloqueanEscrituraDeAsistenteYCamposDeStock()
+    {
+        const string ruta = "/api/productos/detalle?codigo=CANONICO";
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        entorno.SembrarUsuario("admin.producto", RolUsuario.Admin, PasswordBase);
+        entorno.SembrarUsuario("asistente.producto", RolUsuario.Asistente, PasswordBase);
+        var admin = await entorno.LoginOkAsync("admin.producto", PasswordBase);
+        var asistente = await entorno.LoginOkAsync("asistente.producto", PasswordBase);
+        Assert.NotNull(admin);
+        Assert.NotNull(asistente);
+        using var prohibido = await entorno.EnviarConTokenAsync(HttpMethod.Put, ruta, asistente.Token,
+            new EditarDatosProductoRequest(1, "Válido", null, null, null, 0, null));
+        Assert.Equal(HttpStatusCode.Forbidden, prohibido.StatusCode);
+        using var stock = await entorno.EnviarConTokenAsync(HttpMethod.Put, ruta, admin.Token,
+            new { IdCategoria = 1, Nombre = "Válido", StockMinimo = 0, CantidadActual = 5 });
+        Assert.Equal(HttpStatusCode.BadRequest, stock.StatusCode);
+        using var filtro = await entorno.EnviarConTokenAsync(HttpMethod.Get, "/api/productos?tipo=OTRO", asistente.Token);
+        Assert.Equal(HttpStatusCode.BadRequest, filtro.StatusCode);
+        using var alta = await entorno.EnviarConTokenAsync(HttpMethod.Post, "/api/productos", admin.Token);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, alta.StatusCode);
+    }
+
+    [Fact]
+    public async Task AdquisicionesRestringenRolesYValidanDatosAntesDePersistir()
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        entorno.SembrarUsuario("admin.adquisiciones", RolUsuario.Admin, PasswordBase);
+        entorno.SembrarUsuario("asistente.adquisiciones", RolUsuario.Asistente, PasswordBase);
+        var admin = await entorno.LoginOkAsync("admin.adquisiciones", PasswordBase);
+        var asistente = await entorno.LoginOkAsync("asistente.adquisiciones", PasswordBase);
+        Assert.NotNull(admin);
+        Assert.NotNull(asistente);
+
+        using var proveedores = await entorno.EnviarConTokenAsync(HttpMethod.Get, "/api/proveedores", asistente.Token);
+        Assert.Equal(HttpStatusCode.Forbidden, proveedores.StatusCode);
+        using var compras = await entorno.EnviarConTokenAsync(HttpMethod.Post, "/api/compras", asistente.Token, new { });
+        Assert.Equal(HttpStatusCode.Forbidden, compras.StatusCode);
+        using var vacia = await entorno.EnviarConTokenAsync(HttpMethod.Post, "/api/compras", admin.Token, new { });
+        Assert.Equal(HttpStatusCode.BadRequest, vacia.StatusCode);
+        using var mezcla = await entorno.EnviarConTokenAsync(HttpMethod.Post, "/api/compras", admin.Token,
+            new
+            {
+                IdProveedor = 1,
+                Fecha = "2026-12-07",
+                ConfirmarAltas = true,
+                Detalles = new[] {
+                new { CodigoBarras = "EXISTENTE", Cantidad = 1, PrecioUnitario = 1, ProductoNuevo = (object?)null },
+                new { CodigoBarras = "", Cantidad = 1, PrecioUnitario = 1, ProductoNuevo = (object?)new { IdCategoria = 1, Nombre = "Alta", Tipo = "Activo" } }
+            }
+            });
+        Assert.Equal(HttpStatusCode.BadRequest, mezcla.StatusCode);
+        Assert.Contains("Detalles", (await mezcla.Content.ReadFromJsonAsync<RespuestaError>())!.Errores.Keys);
+        using var estado = await entorno.EnviarConTokenAsync(HttpMethod.Get, "/api/compras?estado=OTRO", admin.Token);
+        Assert.Equal(HttpStatusCode.BadRequest, estado.StatusCode);
+        using var proveedor = await entorno.EnviarConTokenAsync(HttpMethod.Post, "/api/proveedores", admin.Token, new { });
+        Assert.Equal(HttpStatusCode.BadRequest, proveedor.StatusCode);
+        using var telefono = await entorno.EnviarConTokenAsync(HttpMethod.Post, "/api/proveedores", admin.Token,
+            new { Codigo = "PRUEBA", Nombre = "Prueba", Telefono = "abc" });
+        Assert.Equal(HttpStatusCode.BadRequest, telefono.StatusCode);
+        Assert.Contains("Telefono", (await telefono.Content.ReadFromJsonAsync<RespuestaError>())!.Errores.Keys);
+        using var correo = await entorno.EnviarConTokenAsync(HttpMethod.Post, "/api/proveedores", admin.Token,
+            new { Codigo = "PRUEBA", Nombre = "Prueba", Telefono = "0991234567", CorreoContacto = "invalido" });
+        Assert.Equal(HttpStatusCode.BadRequest, correo.StatusCode);
+        Assert.Contains("CorreoContacto", (await correo.Content.ReadFromJsonAsync<RespuestaError>())!.Errores.Keys);
+        using var borrar = await entorno.EnviarConTokenAsync(HttpMethod.Delete, "/api/proveedores/1", admin.Token);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, borrar.StatusCode);
+    }
+
+    [Fact]
+    public async Task MovimientosValidanContratoYReservanLaAprobacionAlAdministrador()
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        entorno.SembrarUsuario("asistente.movimientos", RolUsuario.Asistente, PasswordBase);
+        var asistente = await entorno.LoginOkAsync("asistente.movimientos", PasswordBase);
+        Assert.NotNull(asistente);
+        using var filtro = await entorno.EnviarConTokenAsync(HttpMethod.Get, "/api/movimientos?tipo=NO_VALIDO", asistente.Token);
+        Assert.Equal(HttpStatusCode.BadRequest, filtro.StatusCode);
+        using var registro = await entorno.EnviarConTokenAsync(HttpMethod.Post, "/api/movimientos", asistente.Token,
+            new { Tipo = "SALIDA", IdTrabajador = 1, Detalles = new object?[] { null } });
+        Assert.Equal(HttpStatusCode.BadRequest, registro.StatusCode);
+        using var aprobar = await entorno.EnviarConTokenAsync(HttpMethod.Post, "/aprobaciones/movimientos/1/aprobar", asistente.Token);
+        Assert.Equal(HttpStatusCode.Forbidden, aprobar.StatusCode);
+    }
+
+    [Fact]
+    public async Task DocumentosExigenSesionYPermisoDeEscritura()
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        entorno.SembrarUsuario("asistente.documentos", RolUsuario.Asistente, PasswordBase, soloLectura: true);
+        var sesion = await entorno.LoginOkAsync("asistente.documentos", PasswordBase);
+        Assert.NotNull(sesion);
+        using var descarga = await entorno.EnviarConTokenAsync(HttpMethod.Get, "/prestamos/1/documentos/1/contenido", "token-invalido");
+        Assert.Equal(HttpStatusCode.Unauthorized, descarga.StatusCode);
+        using var carga = await entorno.EnviarConTokenAsync(HttpMethod.Post, "/prestamos/1/documentos/adjuntar", sesion.Token,
+            new { Nombre = "acta.pdf", Contenido = "%PDF-"u8.ToArray() });
+        Assert.Equal(HttpStatusCode.Forbidden, carga.StatusCode);
+    }
+
+    private sealed class ConsultaAuditoriaPruebas : IConsultaAuditoria
+    {
+        public Task<(IReadOnlyList<RegistroAuditoria> Registros, int Total)> ListarAsync(
+            FiltroAuditoria filtro, CancellationToken cancellationToken)
+        {
+            Assert.Equal(1, filtro.Actor);
+            Assert.Equal("LOGIN", filtro.Accion);
+            Assert.Equal("ADMINISTRACION", filtro.Entidad);
+            return Task.FromResult<(IReadOnlyList<RegistroAuditoria>, int)>(([], 0));
+        }
+
+        public Task<DetalleRegistroAuditoria?> ObtenerDetalleAsync(long id, CancellationToken cancellationToken)
+            => Task.FromResult<DetalleRegistroAuditoria?>(null);
+    }
+
+    [Fact]
+    public async Task AuditoriaExigeAdministradorYValidaFiltrosSinAceptarEscrituras()
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        entorno.SembrarUsuario("admin.audit", RolUsuario.Admin, PasswordBase);
+        entorno.SembrarUsuario("asistente.audit", RolUsuario.Asistente, PasswordBase);
+        var admin = await entorno.LoginOkAsync("admin.audit", PasswordBase);
+        var asistente = await entorno.LoginOkAsync("asistente.audit", PasswordBase);
+        Assert.NotNull(admin);
+        Assert.NotNull(asistente);
+
+        using var prohibida = await entorno.EnviarConTokenAsync(HttpMethod.Get, "/auditoria", asistente.Token);
+        Assert.Equal(HttpStatusCode.Forbidden, prohibida.StatusCode);
+        using var invalida = await entorno.EnviarConTokenAsync(HttpMethod.Get, "/auditoria?tamanoPagina=101", admin.Token);
+        Assert.Equal(HttpStatusCode.BadRequest, invalida.StatusCode);
+        var error = await invalida.Content.ReadFromJsonAsync<RespuestaError>();
+        Assert.NotNull(error);
+        Assert.Contains("tamanoPagina", error.Errores.Keys);
+        using var aceptada = await entorno.EnviarConTokenAsync(HttpMethod.Get,
+            "/auditoria?actor=1&pagina=2&accion=%20Login%20&entidad=administracion", admin.Token);
+        Assert.Equal(HttpStatusCode.OK, aceptada.StatusCode);
+        var pagina = await aceptada.Content.ReadFromJsonAsync<RespuestaPaginada<AuditoriaDto>>();
+        Assert.Equal(2, pagina?.Pagina);
+        using var escribir = await entorno.EnviarConTokenAsync(HttpMethod.Delete, "/auditoria/1", admin.Token);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, escribir.StatusCode);
+    }
 
     [Fact]
     public async Task FlujoCompletoLoginMeLogoutYSegundaSesion()
@@ -591,8 +822,14 @@ public sealed class AutenticacionFlujoApiTests
             builder.Services.AgregarAutenticacion(authOpciones);
             builder.Services.AddSingleton<TimeProvider>(reloj);
             builder.Services.AddSingleton<IUnidadDeTrabajo>(unidad);
+            builder.Services.AddScoped<IContextoAuditoria>(proveedor => proveedor.GetRequiredService<ContextoAuditoria>());
+            builder.Services.AddScoped<ContextoAuditoria>();
+            builder.Services.AddScoped<Rerum.Application.Respaldos.IRespaldosService>(
+                _ => throw new InvalidOperationException("La ruta de restauración no debe resolver el servicio."));
+            builder.Services.AddSingleton<IConsultaAuditoria, ConsultaAuditoriaPruebas>();
             builder.Services.AgregarAutenticacionWeb();
             builder.Services.AgregarAutorizacionRerum();
+            builder.Services.AddSingleton(new RutasAlmacenamiento(Path.GetTempPath(), Path.GetTempPath(), Path.GetTempPath()));
 
             WebApplication app = builder.Build();
             app.UseAuthentication();
@@ -601,8 +838,15 @@ public sealed class AutenticacionFlujoApiTests
             app.UseAuthorization();
             app.MapAutenticacionEndpoints();
             app.MapAprobacionesEndpoints();
+            app.MapAuditoriaEndpoints();
             app.MapUsuariosEndpoints();
             app.MapTrabajadoresEndpoints();
+            app.MapCatalogosInventarioEndpoints();
+            app.MapProductosEndpoints();
+            app.MapAdquisicionesEndpoints();
+            app.MapMovimientosEndpoints();
+            app.MapDocumentosOperacionesEndpoints();
+            app.MapRespaldosEndpoints();
             app.MapGet("/api/protegido", static () => Results.Ok(new { ok = true }))
                 .RequireAuthorization();
             app.MapPost("/api/protegido", static () => Results.Ok(new { ok = true }))
@@ -745,7 +989,7 @@ public sealed class AutenticacionFlujoApiTests
 
         public IImportacionRepositorio Importaciones => throw new NotSupportedException();
 
-        public IMedidaRepositorio Medidas => throw new NotSupportedException();
+        public IMedidaRepositorio Medidas { get; } = new MedidasMemoria();
 
         public ITallaRepositorio Tallas => throw new NotSupportedException();
 

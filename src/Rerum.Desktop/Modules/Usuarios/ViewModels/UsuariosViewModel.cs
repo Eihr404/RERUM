@@ -32,6 +32,11 @@ public sealed class UsuariosViewModel
 
     public async Task CargarAsync(CancellationToken cancellationToken = default)
     {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
         Uri url = _sesion.UrlServidor ?? throw new InvalidOperationException("La sesión no tiene servidor configurado.");
         string token = _sesion.Token ?? throw new InvalidOperationException("La sesión ya no está disponible.");
         EstaOcupado = true;
@@ -46,6 +51,9 @@ public sealed class UsuariosViewModel
                 Usuarios.Add(usuario);
             }
         }
+        catch (OperationCanceledException)
+        {
+        }
         catch (ApiClienteException ex)
         {
             MensajeError = ex.Message;
@@ -58,6 +66,11 @@ public sealed class UsuariosViewModel
 
     public async Task CrearAsync(CrearUsuarioRequest solicitud, CancellationToken cancellationToken = default)
     {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
         Uri url = _sesion.UrlServidor ?? throw new InvalidOperationException("La sesión no tiene servidor configurado.");
         string token = _sesion.Token ?? throw new InvalidOperationException("La sesión ya no está disponible.");
         EstaOcupado = true;
@@ -66,6 +79,9 @@ public sealed class UsuariosViewModel
         {
             await _cliente.CrearAsync(url, token, solicitud, cancellationToken).ConfigureAwait(true);
             await CargarAsync(cancellationToken).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
         }
         catch (ApiClienteException ex)
         {
@@ -82,6 +98,11 @@ public sealed class UsuariosViewModel
         ActualizarUsuarioRequest solicitud,
         CancellationToken cancellationToken = default)
     {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
         Uri url = _sesion.UrlServidor ?? throw new InvalidOperationException("La sesión no tiene servidor configurado.");
         string token = _sesion.Token ?? throw new InvalidOperationException("La sesión ya no está disponible.");
         EstaOcupado = true;
@@ -91,6 +112,9 @@ public sealed class UsuariosViewModel
             await _cliente.ActualizarAsync(url, token, usuario.Id, solicitud, cancellationToken)
                 .ConfigureAwait(true);
             await CargarAsync(cancellationToken).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
         }
         catch (ApiClienteException ex)
         {
@@ -107,6 +131,11 @@ public sealed class UsuariosViewModel
         string passwordTemporal,
         CancellationToken cancellationToken = default)
     {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
         Uri url = _sesion.UrlServidor ?? throw new InvalidOperationException("La sesión no tiene servidor configurado.");
         string token = _sesion.Token ?? throw new InvalidOperationException("La sesión ya no está disponible.");
         EstaOcupado = true;
@@ -116,6 +145,9 @@ public sealed class UsuariosViewModel
             await _cliente.RestablecerPasswordAsync(
                 url, token, usuario.Id, new RestablecerPasswordUsuarioRequest { PasswordTemporal = passwordTemporal }, cancellationToken)
                 .ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
         }
         catch (ApiClienteException ex)
         {

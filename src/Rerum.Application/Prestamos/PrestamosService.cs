@@ -29,6 +29,7 @@ public sealed class PrestamosService : IPrestamosService
     private readonly PrestamosOptions _opciones;
     private readonly RutasServidor _rutas;
     private readonly IComprobadorArchivos _archivos;
+    private readonly IAlmacenDocumental? _almacen;
 
     public PrestamosService(
         IUnidadDeTrabajo unidad,
@@ -37,7 +38,7 @@ public sealed class PrestamosService : IPrestamosService
         ZonaHorariaRerum zona,
         PrestamosOptions opciones,
         RutasServidor rutas,
-        IComprobadorArchivos archivos)
+        IComprobadorArchivos archivos, IAlmacenDocumental? almacen = null)
     {
         ArgumentNullException.ThrowIfNull(unidad);
         ArgumentNullException.ThrowIfNull(identidad);
@@ -54,6 +55,7 @@ public sealed class PrestamosService : IPrestamosService
         _opciones = opciones;
         _rutas = rutas;
         _archivos = archivos;
+        _almacen = almacen;
     }
 
     public async Task<IReadOnlyList<PrestamoResultado>> ListarAsync(
@@ -127,67 +129,117 @@ public sealed class PrestamosService : IPrestamosService
         string[] codigos = NormalizarCodigos(solicitud.Codigos);
         DateTimeOffset ahora = _reloj.GetUtcNow();
         Prestamo? creado = null;
-
-        await EjecutarEnTransaccionAsync(async () =>
+        ArchivoPreparado? preparado = null;
+        bool confirmacionIniciada = false;
+        try
         {
-            await EfectosInventario.BloquearActivosAsync(_unidad, cancellationToken).ConfigureAwait(false);
-
-            Trabajador trabajador = await _unidad.Trabajadores.ObtenerPorIdAsync(solicitud.IdTrabajador, cancellationToken)
-                    .ConfigureAwait(false)
-                ?? throw new ArgumentException("El trabajador indicado no existe.", nameof(solicitud));
-
-            if (!trabajador.Activo)
+            await EjecutarEnTransaccionAsync(async () =>
             {
-                throw new ConflictoOperacionException("El trabajador está inactivo y no puede recibir préstamos.");
-            }
-
-            EstadoPrestamo pendiente = await EfectosInventario
-                .ObtenerEstadoAsync(_unidad, EstadoPrestamoCodigo.Pendiente, cancellationToken)
-                .ConfigureAwait(false);
-            TimeOnly hora = await ResolverHoraLimiteAsync(cancellationToken).ConfigureAwait(false);
-            DateTimeOffset salidaLocal = _zona.ALocal(ahora);
-            DateTimeOffset? indicada = solicitud.FechaHoraLimite is { } fecha ? _zona.ALocal(fecha) : null;
-            DateTimeOffset limite = HoraLimitePrestamo.Calcular(salidaLocal, indicada, hora);
-            EstadoAprobacion estadoInicial = ReglasAprobacion.EstadoInicial(usuario.Rol);
-
-            Prestamo prestamo = new()
-            {
-                IdTrabajador = trabajador.Id,
-                IdAdmin = usuario.Id,
-                IdEstado = pendiente.Id,
-                FechaHoraSalida = ahora,
-                FechaHoraLimite = limite.ToUniversalTime(),
-                FechaHoraSolicitud = ahora,
-                EstadoAprobacion = estadoInicial,
-                IdAutoriza = ReglasAprobacion.AutorizadorInicial(usuario.Rol, usuario.Id),
-                FechaHoraAutorizacion = estadoInicial == EstadoAprobacion.Aprobada ? ahora : null
-            };
-
-            foreach (string codigo in codigos)
-            {
-                Producto producto = await _unidad.Productos.ObtenerPorIdAsync(codigo, cancellationToken)
-                        .ConfigureAwait(false)
-                    ?? throw new ArgumentException($"El producto {codigo} no existe.", nameof(solicitud));
-
-                prestamo.Detalles.Add(new DetallePrestamo
-                {
-                    CodigoBarras = producto.CodigoBarras,
-                    Producto = producto,
-                    Cantidad = 1
-                });
-            }
-
-            prestamo.Validar();
-
-            if (estadoInicial == EstadoAprobacion.Aprobada)
-            {
-                await EfectosInventario.MarcarPrestamoAprobadoAsync(_unidad, prestamo, cancellationToken)
+                await _unidad.BloquearGestionUsuariosAsync(cancellationToken).ConfigureAwait(false);
+                usuario = await Rerum.Application.Movimientos.MovimientosService.ValidarEscrituraAsync(_unidad, _identidad, cancellationToken)
                     .ConfigureAwait(false);
+                await EfectosInventario.BloquearActivosAsync(_unidad, cancellationToken).ConfigureAwait(false);
+
+                await _unidad.BloquearOperacionAsync(Rerum.Application.Trabajadores.TrabajadoresService.ClaveGestion, 1, cancellationToken).ConfigureAwait(false);
+                Trabajador trabajador = await _unidad.Trabajadores.ObtenerPorIdAsync(solicitud.IdTrabajador, cancellationToken)
+                        .ConfigureAwait(false)
+                    ?? throw new ArgumentException("El trabajador indicado no existe.", nameof(solicitud));
+
+                if (!trabajador.Activo)
+                {
+                    throw new ConflictoOperacionException("El trabajador está inactivo y no puede recibir préstamos.");
+                }
+
+                EstadoPrestamo pendiente = await EfectosInventario
+                    .ObtenerEstadoAsync(_unidad, EstadoPrestamoCodigo.Pendiente, cancellationToken)
+                    .ConfigureAwait(false);
+                TimeOnly hora = await ResolverHoraLimiteAsync(cancellationToken).ConfigureAwait(false);
+                DateTimeOffset salidaLocal = _zona.ALocal(ahora);
+                DateTimeOffset? indicada = solicitud.FechaHoraLimite is { } fecha ? _zona.ALocal(fecha) : null;
+                DateTimeOffset limite = HoraLimitePrestamo.Calcular(salidaLocal, indicada, hora);
+                bool directo = usuario.Rol == RolUsuario.Admin || solicitud.AutorizarAhora == true;
+                EstadoAprobacion estadoInicial = directo ? EstadoAprobacion.Aprobada : EstadoAprobacion.Pendiente;
+
+                Prestamo prestamo = new()
+                {
+                    IdTrabajador = trabajador.Id,
+                    IdAdmin = usuario.Id,
+                    IdEstado = pendiente.Id,
+                    FechaHoraSalida = ahora,
+                    FechaHoraLimite = limite.ToUniversalTime(),
+                    FechaHoraSolicitud = ahora,
+                    EstadoAprobacion = estadoInicial,
+                    IdAutoriza = directo ? usuario.Id : null,
+                    FechaHoraAutorizacion = estadoInicial == EstadoAprobacion.Aprobada ? ahora : null
+                };
+
+                foreach (string codigo in codigos)
+                {
+                    Producto producto = await _unidad.Productos.ObtenerPorIdAsync(codigo, cancellationToken)
+                            .ConfigureAwait(false)
+                        ?? throw new ArgumentException($"El producto {codigo} no existe.", nameof(solicitud));
+
+                    prestamo.Detalles.Add(new DetallePrestamo
+                    {
+                        CodigoBarras = producto.CodigoBarras,
+                        Producto = producto,
+                        Cantidad = 1
+                    });
+                }
+
+                prestamo.Validar();
+
+                if (estadoInicial == EstadoAprobacion.Aprobada)
+                {
+                    await EfectosInventario.MarcarPrestamoAprobadoAsync(_unidad, prestamo, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+
+                await _unidad.Prestamos.AgregarAsync(prestamo, cancellationToken).ConfigureAwait(false);
+                creado = prestamo;
+                if (solicitud.Archivo is not null || (directo && usuario.Rol == RolUsuario.Asistente))
+                {
+                    await _unidad.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
+                    if (solicitud.Archivo is { } archivo)
+                    {
+                        preparado = await (_almacen ?? throw new InvalidOperationException("Almacenamiento documental no registrado."))
+                            .PrepararAsync(archivo, cancellationToken).ConfigureAwait(false);
+                        var documento = new Documento
+                        {
+                            IdPrestamo = prestamo.Id,
+                            IdAdmin = usuario.Id,
+                            NombreArchivo = preparado.Nombre,
+                            Ruta = RutaDocumento.Crear(preparado.Ruta),
+                            FechaRegistro = ahora,
+                            FechaVerificacion = ahora
+                        };
+                        documento.Validar();
+                        await _unidad.Documentos.AgregarAsync(documento, cancellationToken).ConfigureAwait(false);
+                    }
+
+                    if (directo && usuario.Rol == RolUsuario.Asistente)
+                    {
+                        await _unidad.Auditoria.AgregarAsync(new Auditoria
+                        {
+                            Accion = "PRESTAMO_AUTOAUTORIZADO",
+                            Entidad = "prestamo",
+                            IdEntidad = prestamo.Id.ToString(CultureInfo.InvariantCulture),
+                            IdUsuario = usuario.Id,
+                            FechaHora = ahora
+                        }, cancellationToken).ConfigureAwait(false);
+                    }
+                }
+            }, cancellationToken, () => confirmacionIniciada = true).ConfigureAwait(false);
+        }
+        catch
+        {
+            if (!confirmacionIniciada && preparado is not null)
+            {
+                _almacen!.Descartar(preparado);
             }
 
-            await _unidad.Prestamos.AgregarAsync(prestamo, cancellationToken).ConfigureAwait(false);
-            creado = prestamo;
-        }, cancellationToken).ConfigureAwait(false);
+            throw;
+        }
 
         Contexto contexto = await CargarContextoAsync(cancellationToken).ConfigureAwait(false);
         return Mapear(creado!, contexto);
@@ -231,7 +283,6 @@ public sealed class PrestamosService : IPrestamosService
 
             prestamo.RegistrarDevolucion(fecha, finalizado.Id);
             await EfectosInventario.LiberarActivosAsync(_unidad, prestamo, cancellationToken).ConfigureAwait(false);
-            _unidad.Prestamos.Actualizar(prestamo);
             devuelto = prestamo;
         }, cancellationToken).ConfigureAwait(false);
 
@@ -244,9 +295,9 @@ public sealed class PrestamosService : IPrestamosService
         CancellationToken cancellationToken = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(idPrestamo);
-        AccesoOperaciones.Lectura(_identidad);
+        Usuario usuario = AccesoOperaciones.Lectura(_identidad);
 
-        await ObtenerPrestamoAsync(idPrestamo, cancellationToken).ConfigureAwait(false);
+        await ValidarAccesoDocumentalAsync(idPrestamo, usuario, cancellationToken).ConfigureAwait(false);
         IReadOnlyList<Documento> documentos = await _unidad.Documentos.ListarPorPrestamoAsync(idPrestamo, cancellationToken)
             .ConfigureAwait(false);
         Dictionary<int, string> usuarios = await NombresUsuariosAsync(cancellationToken).ConfigureAwait(false);
@@ -263,7 +314,7 @@ public sealed class PrestamosService : IPrestamosService
         ArgumentNullException.ThrowIfNull(solicitud);
         Usuario usuario = AccesoOperaciones.Escritura(_identidad);
 
-        await ObtenerPrestamoAsync(idPrestamo, cancellationToken).ConfigureAwait(false);
+        await ValidarAccesoDocumentalAsync(idPrestamo, usuario, cancellationToken).ConfigureAwait(false);
         string nombre = AccesoOperaciones.Obligatorio(solicitud.NombreArchivo, "nombre del archivo", 255);
         string? descripcion = AccesoOperaciones.Opcional(solicitud.Descripcion, "descripción", 300);
         RutaDocumento ruta = CrearRutaExistente(solicitud.Ruta);
@@ -298,7 +349,9 @@ public sealed class PrestamosService : IPrestamosService
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(idPrestamo);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(idDocumento);
         ArgumentNullException.ThrowIfNull(solicitud);
-        AccesoOperaciones.Escritura(_identidad);
+        Usuario usuario = AccesoOperaciones.Escritura(_identidad);
+
+        await ValidarAccesoDocumentalAsync(idPrestamo, usuario, cancellationToken).ConfigureAwait(false);
 
         Documento documento = await _unidad.Documentos.ObtenerPorIdAsync(idDocumento, cancellationToken)
                 .ConfigureAwait(false)
@@ -314,6 +367,11 @@ public sealed class PrestamosService : IPrestamosService
         string? descripcion = AccesoOperaciones.Opcional(solicitud.Descripcion, "descripción", 300);
         RutaDocumento ruta = CrearRutaExistente(solicitud.Ruta);
 
+        if (RutasDocumentales.EsAdministrada(documento.Ruta.Valor))
+        {
+            throw new ConflictoOperacionException("La ubicación de un archivo administrado no se puede cambiar por una referencia.");
+        }
+
         documento.ReasignarRuta(ruta, nombre, _reloj.GetUtcNow());
         documento.Descripcion = descripcion ?? documento.Descripcion;
         _unidad.Documentos.Actualizar(documento);
@@ -328,9 +386,9 @@ public sealed class PrestamosService : IPrestamosService
         CancellationToken cancellationToken = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(idPrestamo);
-        AccesoOperaciones.Escritura(_identidad);
+        Usuario usuario = AccesoOperaciones.Escritura(_identidad);
 
-        await ObtenerPrestamoAsync(idPrestamo, cancellationToken).ConfigureAwait(false);
+        await ValidarAccesoDocumentalAsync(idPrestamo, usuario, cancellationToken).ConfigureAwait(false);
         string raiz = RaizDocumentos();
         IReadOnlyList<Documento> documentos = await _unidad.Documentos.ListarPorPrestamoAsync(idPrestamo, cancellationToken)
             .ConfigureAwait(false);
@@ -356,6 +414,15 @@ public sealed class PrestamosService : IPrestamosService
 
         Dictionary<int, string> usuarios = await NombresUsuariosAsync(cancellationToken).ConfigureAwait(false);
         return documentos.Select(documento => MapearDocumento(documento, usuarios)).ToArray();
+    }
+
+    private async Task ValidarAccesoDocumentalAsync(int idPrestamo, Usuario usuario, CancellationToken ct)
+    {
+        var prestamo = await ObtenerPrestamoAsync(idPrestamo, ct).ConfigureAwait(false);
+        if (usuario.Rol != RolUsuario.Admin && prestamo.IdAdmin != usuario.Id)
+        {
+            throw new RecursoNoEncontradoException("No existe el préstamo.");
+        }
     }
 
     public async Task<string> ObtenerHoraLimiteAsync(CancellationToken cancellationToken = default)
@@ -451,6 +518,11 @@ public sealed class PrestamosService : IPrestamosService
         }
 
         RutaDocumento ruta = RutaDocumento.Crear(rutaTexto);
+        if (RutasDocumentales.EsAdministrada(ruta.Valor))
+        {
+            throw new ConflictoOperacionException("Use la carga autenticada para adjuntar un archivo administrado.");
+        }
+
         string completa = ruta.Resolver(RaizDocumentos());
         if (!_archivos.Existe(completa))
         {
@@ -477,18 +549,19 @@ public sealed class PrestamosService : IPrestamosService
             ?? throw new RecursoNoEncontradoException($"No existe el préstamo {idPrestamo}.");
     }
 
-    private async Task EjecutarEnTransaccionAsync(Func<Task> accion, CancellationToken cancellationToken)
+    private async Task EjecutarEnTransaccionAsync(Func<Task> accion, CancellationToken cancellationToken, Action? antesConfirmar = null)
     {
         await _unidad.IniciarTransaccionAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             await accion().ConfigureAwait(false);
             await _unidad.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
+            antesConfirmar?.Invoke();
             await _unidad.ConfirmarTransaccionAsync(cancellationToken).ConfigureAwait(false);
         }
         catch
         {
-            await _unidad.RevertirTransaccionAsync(cancellationToken).ConfigureAwait(false);
+            await _unidad.RevertirTransaccionAsync(CancellationToken.None).ConfigureAwait(false);
             throw;
         }
     }

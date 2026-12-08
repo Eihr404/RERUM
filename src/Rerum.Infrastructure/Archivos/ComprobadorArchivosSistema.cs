@@ -7,7 +7,7 @@ public sealed class ComprobadorArchivosSistema : IComprobadorArchivos
     public bool Existe(string ruta)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(ruta);
-        return File.Exists(ruta);
+        return SinPuntosDeReanalisis(ruta) && File.Exists(ruta);
     }
 
     public long Tamano(string ruta)
@@ -48,6 +48,33 @@ public sealed class ComprobadorArchivosSistema : IComprobadorArchivos
     public void AsegurarCarpeta(string carpeta)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(carpeta);
+        if (!SinPuntosDeReanalisis(carpeta))
+        {
+            throw new IOException("La carpeta configurada contiene un enlace o un punto de reanálisis.");
+        }
+
         Directory.CreateDirectory(carpeta);
+    }
+
+    private static bool SinPuntosDeReanalisis(string ruta)
+    {
+        for (string? tramo = Path.GetFullPath(ruta); tramo is not null; tramo = Path.GetDirectoryName(tramo))
+        {
+            try
+            {
+                if ((File.GetAttributes(tramo) & FileAttributes.ReparsePoint) != 0)
+                {
+                    return false;
+                }
+            }
+            catch (FileNotFoundException)
+            {
+            }
+            catch (DirectoryNotFoundException)
+            {
+            }
+        }
+
+        return true;
     }
 }

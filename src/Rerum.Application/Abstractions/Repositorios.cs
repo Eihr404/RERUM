@@ -1,3 +1,6 @@
+using Rerum.Application.Compras;
+using Rerum.Application.Movimientos;
+using Rerum.Application.Productos;
 using Rerum.Domain.Entidades;
 using Rerum.Domain.Enums;
 
@@ -5,6 +8,9 @@ namespace Rerum.Application.Abstractions;
 
 public interface IUsuarioRepositorio : IRepositorio<Usuario, int>
 {
+    Task<Usuario?> ObtenerVigenteAsync(int id, CancellationToken cancellationToken = default)
+        => ObtenerPorIdAsync(id, cancellationToken);
+
     Task<Usuario?> ObtenerPorNombreUsuarioAsync(string nombreUsuario, CancellationToken cancellationToken = default);
 
     Task<bool> ExisteNombreUsuarioAsync(string nombreUsuario, CancellationToken cancellationToken = default);
@@ -41,15 +47,31 @@ public interface IProductoRepositorio : IRepositorio<Producto, string>
         EstadoProducto? estado,
         int pagina,
         int tamanoPagina,
+        EstadoOperativoProducto? estadoOperativo = null,
         CancellationToken cancellationToken = default);
 
     Task<bool> ExisteAsync(string codigoBarras, CancellationToken cancellationToken = default);
 
     Task<bool> TieneRelacionesAsync(string codigoBarras, CancellationToken cancellationToken = default);
+
+    void ActualizarEstado(Producto producto) => Actualizar(producto);
+
+    Task AplicarSaldoTallaAsync(string codigo, int idTalla, int cantidad, CancellationToken ct)
+        => throw new NotSupportedException();
+
+    Task RegistrarDatosAdquisicionAsync(Producto producto, DateOnly fecha, string? codigoAlternativo,
+        int? medida, IReadOnlyList<CantidadPorTalla> tallas, CancellationToken ct) => throw new NotSupportedException();
+
+    Task<bool> CodigoEsAmbiguoAsync(string codigo, CancellationToken ct) => Task.FromResult(false);
+
+    Task<DetalleProducto?> ObtenerDetalleAsync(string codigo, CancellationToken ct)
+        => throw new NotSupportedException();
 }
 
 public interface ICategoriaAreaRepositorio : IRepositorio<CategoriaArea, int>
 {
+    Task<int> EditarCatalogoAsync(int id, string nombre, string prefijo, CancellationToken ct) => throw new NotSupportedException();
+
     Task<bool> ExisteAsync(string nombreArea, string codigoPrefijo, CancellationToken cancellationToken = default);
 }
 
@@ -72,6 +94,9 @@ public interface ICompraRepositorio : IRepositorio<Compra, int>
 
 public interface IMovimientoRepositorio : IRepositorio<Movimiento, int>
 {
+    Task<(IReadOnlyList<Movimiento> Elementos, int Total)> BuscarAsync(FiltroMovimiento filtro, CancellationToken ct)
+        => throw new NotSupportedException();
+
     Task<Movimiento?> ObtenerConDetallesAsync(int id, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<Movimiento>> ListarPendientesAsync(CancellationToken cancellationToken = default);
@@ -125,10 +150,14 @@ public interface IImportacionRepositorio : IRepositorio<Importacion, int>
 
 public interface IMedidaRepositorio : IRepositorio<Medida, int>
 {
+    Task<int> EditarCatalogoAsync(int id, string nombre, CancellationToken ct) => throw new NotSupportedException();
+
 }
 
 public interface ITallaRepositorio : IRepositorio<Talla, int>
 {
+    Task<int> EditarCatalogoAsync(int id, string nombre, CancellationToken ct) => throw new NotSupportedException();
+
 }
 
 public interface IEstadoPrestamoRepositorio : IRepositorio<EstadoPrestamo, int>

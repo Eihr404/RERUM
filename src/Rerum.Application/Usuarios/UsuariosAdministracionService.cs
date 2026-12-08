@@ -262,13 +262,20 @@ public sealed class UsuariosAdministracionService : IUsuariosAdministracionServi
         {
             await _unidad.BloquearGestionUsuariosAsync(cancellationToken).ConfigureAwait(false);
             ValidarAdministrador();
+            int idActor = _identidad.Usuario!.Id;
+            Usuario? actorVigente = await _unidad.Usuarios.ObtenerVigenteAsync(idActor, cancellationToken).ConfigureAwait(false);
+            if (actorVigente is not { Activo: true, Rol: RolUsuario.Admin, SoloLectura: false, DebeCambiarPassword: false })
+            {
+                throw new Rerum.Application.Operaciones.AccesoOperacionDenegadoException("Los permisos de la cuenta cambiaron.");
+            }
+
             await cambio().ConfigureAwait(false);
             await _unidad.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
             await _unidad.ConfirmarTransaccionAsync(cancellationToken).ConfigureAwait(false);
         }
         catch
         {
-            await _unidad.RevertirTransaccionAsync(cancellationToken).ConfigureAwait(false);
+            await _unidad.RevertirTransaccionAsync(CancellationToken.None).ConfigureAwait(false);
             throw;
         }
     }
@@ -298,12 +305,18 @@ public sealed class UsuariosAdministracionService : IUsuariosAdministracionServi
     private async Task RevocarSesionesAsync(int idUsuario, CancellationToken cancellationToken)
     {
         DateTimeOffset ahora = _reloj.GetUtcNow();
-        IReadOnlyList<SesionUsuario> sesiones = await _unidad.Sesiones.ListarAsync(cancellationToken)
-            .ConfigureAwait(false);
-        foreach (SesionUsuario sesion in sesiones.Where(sesion => sesion.IdUsuario == idUsuario && sesion.EstaActiva))
+        int revocadas = await _unidad.Sesiones.RevocarActivasAsync(idUsuario, ahora, cancellationToken).ConfigureAwait(false);
+        if (revocadas > 0)
         {
-            sesion.Cerrar(ahora, revocada: true);
-            _unidad.Sesiones.Actualizar(sesion);
+            await _unidad.Auditoria.AgregarAsync(new Auditoria
+            {
+                IdUsuario = _identidad.Usuario!.Id,
+                Accion = "SESION_REVOCADA",
+                Entidad = "ADMINISTRACION",
+                IdEntidad = idUsuario.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                DatosDespues = System.Text.Json.JsonSerializer.Serialize(new { sesionesRevocadas = revocadas }),
+                FechaHora = ahora
+            }, cancellationToken).ConfigureAwait(false);
         }
     }
 

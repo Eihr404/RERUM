@@ -16,10 +16,11 @@ RERUM centraliza el inventario del Conjunto Habitacional Dos Hemisferios. Person
 - Revalida saldo y disponibilidad dentro de la transacción con control de concurrencia. Protege la aprobación contra aplicación repetida y verifica la atomicidad entre el cambio y su auditoría. Mantén el índice de una sesión activa por usuario.
 - Valida rutas de documentos dentro de la raíz configurada conforme a las extensiones y reglas vigentes. Usa parámetros en consultas. Prohíbe almacenar contraseñas, cadenas de conexión reales, tokens o hashes sensibles en archivos versionados o exponerlos en logs, auditoría e informes.
 
-## PostgreSQL y migraciones
+## PostgreSQL y compatibilidad obligatoria
 
-- `rerum` se instaló por SQL. Antes de adoptar migraciones, compara el esquema y el historial según la guía de desarrollo. La reconciliación y cualquier aplicación de DDL requieren aprobación. Mantén migraciones incrementales, conserva las ya aplicadas y prueba el SQL generado en una base aislada y en una copia representativa.
-- Protege los datos de trabajo. Prohíbe acciones destructivas sin autorización. Usa una conexión de pruebas expresamente autorizada para el fixture que crea y elimina una base temporal.
+- Conserva el esquema instalado en PostgreSQL durante todo el proyecto. Queda prohibido crear tablas o secuencias, añadir o eliminar columnas, modificar tipos, claves, restricciones o relaciones y generar o aplicar migraciones estructurales. Conserva también las migraciones existentes como referencia histórica.
+- Adapta las operaciones al esquema vigente y documenta las limitaciones que impidan una funcionalidad. Los privilegios mínimos para usos autorizados pueden prepararse en scripts separados de permisos, sin aplicar cambios sobre bases existentes sin autorización.
+- Limita la verificación de equivalencia del esquema y del historial EF Core a consultas de solo lectura. Para pruebas PostgreSQL usa únicamente un entorno aislado autorizado y provisionado con el esquema vigente. El fixture histórico que crea y migra una base queda pendiente de adaptación.
 
 ## Instalación, conectividad y recuperación
 
@@ -31,12 +32,12 @@ RERUM centraliza el inventario del Conjunto Habitacional Dos Hemisferios. Person
 
 - A lidera auditoría y errores, WPF común y cliente HTTP, catálogos, áreas, productos, proveedores, compras, movimientos, alertas, dashboard operativo, descubrimiento LAN e instalador del cliente.
 - B lidera autenticación desde 1.3.2 hasta 1.3.10, autorización y aprobaciones, usuarios, trabajadores, préstamos, bajas, importación, respaldos, indicadores administrativos, exportación Excel común e instalador y recuperación del servidor.
-- Ambas personas acuerdan contratos transversales y HTTPS, coordinan base de datos y migraciones, y comparten concurrencia, integración, aceptación, pruebas LAN, documentación y entrega. Antes de tocar entidades, contratos, migraciones, `Program.cs`, registro de dependencias o `AGENTS.md`, acuerden responsable, alcance y orden de incorporación. Eviten editar el mismo archivo compartido en paralelo sin coordinación.
+- Ambas personas acuerdan contratos transversales y HTTPS, coordinan compatibilidad del esquema y privilegios, y comparten concurrencia, integración, aceptación, pruebas LAN, documentación y entrega. Antes de tocar entidades, contratos, `Program.cs`, registro de dependencias o `AGENTS.md`, acuerden responsable, alcance y orden de incorporación. Eviten editar el mismo archivo compartido en paralelo sin coordinación.
 - Cada persona usa su propia base local, configuración y entorno de pruebas. Consulta la matriz del plan y los contratos previos de la arquitectura antes de abrir una actividad.
 
 ## Flujo y cierre
 
 1. Comprueba `git status --short --branch`, la rama esperada y el alcance antes de editar. Si la rama difiere, informa y detente. Respeta los cambios existentes. Usa `main` para versiones estables, `develop` para integración y `feature/*` para actividades individuales. Dirige los PR a `develop` y promueve `develop` a `main` únicamente después de la validación. Commit, push, merge y cambios de rama requieren autorización.
-2. Ejecuta `dotnet build Rerum.sln` y `dotnet test tests/Rerum.UnitTests/Rerum.UnitTests.csproj`. Ejecuta la integración solo con `RERUM_TEST_CONNECTION` autorizada. Valida en WPF contra la API cuando el paso incluya flujo de usuario y verifica permisos y auditoría cuando correspondan.
+2. Ejecuta `dotnet build Rerum.sln` y `dotnet test tests/Rerum.UnitTests/Rerum.UnitTests.csproj`. Ejecuta la integración PostgreSQL solo con `RERUM_TEST_CONNECTION` autorizada y un mecanismo de pruebas que conserve el esquema. Valida en WPF contra la API cuando el paso incluya flujo de usuario y verifica permisos y auditoría cuando correspondan.
 3. Un paso termina al cubrir sus criterios de aceptación, compilar sin advertencias, superar las pruebas aplicables y revisar alcance y formato con Git. Actualiza obligatoriamente la guía de progreso con evidencia, decisiones, limitaciones y siguiente paso. Registra el commit cuando se autorice y exista.
 4. Informa los archivos cambiados, errores, decisiones, verificaciones y funcionalidades pendientes. Distingue resultados ejecutados de verificaciones históricas y pruebas omitidas. Detente al concluir el paso y espera aprobación antes de iniciar el siguiente.

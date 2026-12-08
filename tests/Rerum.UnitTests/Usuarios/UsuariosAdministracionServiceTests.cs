@@ -21,7 +21,7 @@ public sealed class UsuariosAdministracionServiceTests
         Assert.Equal("0102030405", creado.Cedula);
         Assert.Equal("asistente.nuevo", creado.Username);
         Assert.True(creado.DebeCambiarPassword);
-        Assert.Equal("hash-regenerado", unidad.Usuarios.Elementos.Single().PasswordHash);
+        Assert.Equal("hash-regenerado", unidad.Usuarios.Elementos.Single(u => u.Id == creado.Id).PasswordHash);
         Assert.Equal(1, unidad.BloqueosGestionUsuarios);
     }
 
@@ -148,11 +148,18 @@ public sealed class UsuariosAdministracionServiceTests
     }
 
     private static UsuariosAdministracionService CrearServicio(UnidadDeTrabajoFalsa unidad)
-        => new(
-            unidad,
-            new ContextoUsuarioFalso(Cuenta(99, "root", "root", RolUsuario.Admin, presidente: true)),
-            new ServicioPasswordFalso(),
-            TimeProvider.System);
+    {
+        Usuario? actor = unidad.Usuarios.Elementos.FirstOrDefault(u => u.Rol == RolUsuario.Admin);
+        if (actor is null)
+        {
+            actor = Cuenta(99, "root", "root", RolUsuario.Admin, presidente: true);
+            unidad.Usuarios.Sembrar(actor);
+        }
+
+        actor.DebeCambiarPassword = false;
+        return new(unidad, new ContextoUsuarioFalso(actor), new ServicioPasswordFalso(), TimeProvider.System);
+    }
+
 
     private static ActualizarUsuario Solicitud(
         bool activo = true,

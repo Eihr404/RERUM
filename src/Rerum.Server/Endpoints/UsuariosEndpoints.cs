@@ -28,9 +28,9 @@ public static class UsuariosEndpoints
             {
                 return Results.Ok(Mapear(await usuarios.ObtenerAsync(id, cancellationToken).ConfigureAwait(false)));
             }
-            catch (UsuarioAdministracionNoEncontradoException ex)
+            catch (UsuarioAdministracionNoEncontradoException)
             {
-                return Error(StatusCodes.Status404NotFound, "usuario_no_encontrado", ex.Message);
+                return Error(StatusCodes.Status404NotFound, "usuario_no_encontrado", "No se encontró el usuario.");
             }
         }).WithName("ObtenerUsuario");
 
@@ -47,9 +47,9 @@ public static class UsuariosEndpoints
                     new FiltroUsuarios(nombre, rol, activo), cancellationToken).ConfigureAwait(false);
                 return Results.Ok(resultado.Select(Mapear).ToArray());
             }
-            catch (ArgumentException ex)
+            catch (ArgumentException)
             {
-                return Error(StatusCodes.Status400BadRequest, "filtro_invalido", ex.Message);
+                return Error(StatusCodes.Status400BadRequest, "filtro_invalido", "Revisa los filtros de usuarios.");
             }
         });
 
@@ -71,23 +71,27 @@ public static class UsuariosEndpoints
                     solicitud.EsPresidente), cancellationToken).ConfigureAwait(false);
                 return Results.CreatedAtRoute("ObtenerUsuario", new { id = creado.Id }, Mapear(creado));
             }
-            catch (UsuarioAdministracionDuplicadoException ex)
+            catch (UsuarioAdministracionDuplicadoException)
             {
-                return Error(StatusCodes.Status409Conflict, "usuario_duplicado", ex.Message);
+                return Error(StatusCodes.Status409Conflict, "usuario_duplicado", "Ya existe un usuario con esos datos.");
             }
-            catch (ReglaAdministracionUsuariosException ex)
+            catch (Rerum.Application.Operaciones.AccesoOperacionDenegadoException)
             {
-                return Error(StatusCodes.Status409Conflict, "regla_usuario", ex.Message);
+                return Error(StatusCodes.Status403Forbidden, "acceso_denegado", "Los permisos de la cuenta cambiaron.");
             }
-            catch (ReglaNegocioException ex)
+            catch (ReglaAdministracionUsuariosException)
             {
-                return Error(StatusCodes.Status400BadRequest, "datos_invalidos", ex.Message);
+                return Error(StatusCodes.Status409Conflict, "regla_usuario", "La operación no está permitida para este usuario.");
             }
-            catch (ArgumentException ex)
+            catch (ReglaNegocioException)
             {
-                return Error(StatusCodes.Status400BadRequest, "datos_invalidos", ex.Message);
+                return Error(StatusCodes.Status400BadRequest, "datos_invalidos", "Revisa los datos ingresados.");
             }
-            catch (DbUpdateException)
+            catch (ArgumentException)
+            {
+                return Error(StatusCodes.Status400BadRequest, "datos_invalidos", "Revisa los datos ingresados.");
+            }
+            catch (DbUpdateException conflicto) when (conflicto.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
             {
                 return Error(StatusCodes.Status409Conflict, "usuario_duplicado", "La cédula, username o presidente ya está asignado.");
             }
@@ -110,23 +114,27 @@ public static class UsuariosEndpoints
                     solicitud.EsPresidente), cancellationToken).ConfigureAwait(false);
                 return Results.Ok(Mapear(actualizado));
             }
-            catch (UsuarioAdministracionNoEncontradoException ex)
+            catch (UsuarioAdministracionNoEncontradoException)
             {
-                return Error(StatusCodes.Status404NotFound, "usuario_no_encontrado", ex.Message);
+                return Error(StatusCodes.Status404NotFound, "usuario_no_encontrado", "No se encontró el usuario.");
             }
-            catch (ReglaAdministracionUsuariosException ex)
+            catch (Rerum.Application.Operaciones.AccesoOperacionDenegadoException)
             {
-                return Error(StatusCodes.Status409Conflict, "regla_usuario", ex.Message);
+                return Error(StatusCodes.Status403Forbidden, "acceso_denegado", "Los permisos de la cuenta cambiaron.");
             }
-            catch (ReglaNegocioException ex)
+            catch (ReglaAdministracionUsuariosException)
             {
-                return Error(StatusCodes.Status400BadRequest, "datos_invalidos", ex.Message);
+                return Error(StatusCodes.Status409Conflict, "regla_usuario", "La operación no está permitida para este usuario.");
             }
-            catch (ArgumentException ex)
+            catch (ReglaNegocioException)
             {
-                return Error(StatusCodes.Status400BadRequest, "datos_invalidos", ex.Message);
+                return Error(StatusCodes.Status400BadRequest, "datos_invalidos", "Revisa los datos ingresados.");
             }
-            catch (DbUpdateException)
+            catch (ArgumentException)
+            {
+                return Error(StatusCodes.Status400BadRequest, "datos_invalidos", "Revisa los datos ingresados.");
+            }
+            catch (DbUpdateException conflicto) when (conflicto.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
             {
                 return Error(StatusCodes.Status409Conflict, "presidente_duplicado", "Ya existe una cuenta marcada como presidente.");
             }
@@ -144,17 +152,21 @@ public static class UsuariosEndpoints
                     .ConfigureAwait(false);
                 return Results.NoContent();
             }
-            catch (UsuarioAdministracionNoEncontradoException ex)
+            catch (UsuarioAdministracionNoEncontradoException)
             {
-                return Error(StatusCodes.Status404NotFound, "usuario_no_encontrado", ex.Message);
+                return Error(StatusCodes.Status404NotFound, "usuario_no_encontrado", "No se encontró el usuario.");
             }
-            catch (ReglaNegocioException ex)
+            catch (Rerum.Application.Operaciones.AccesoOperacionDenegadoException)
             {
-                return Error(StatusCodes.Status400BadRequest, "password_invalido", ex.Message);
+                return Error(StatusCodes.Status403Forbidden, "acceso_denegado", "Los permisos de la cuenta cambiaron.");
             }
-            catch (ArgumentException ex)
+            catch (ReglaNegocioException)
             {
-                return Error(StatusCodes.Status400BadRequest, "password_invalido", ex.Message);
+                return Error(StatusCodes.Status400BadRequest, "password_invalido", "La contraseña no cumple los requisitos.");
+            }
+            catch (ArgumentException)
+            {
+                return Error(StatusCodes.Status400BadRequest, "password_invalido", "La contraseña no cumple los requisitos.");
             }
         });
 
@@ -178,5 +190,5 @@ public static class UsuariosEndpoints
     };
 
     private static IResult Error(int estado, string codigo, string mensaje)
-        => Results.Json(new RespuestaError { Codigo = codigo, Mensaje = mensaje }, statusCode: estado);
+        => ErroresOperaciones.Error(estado, codigo, mensaje);
 }

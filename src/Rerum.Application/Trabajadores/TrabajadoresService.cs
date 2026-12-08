@@ -72,25 +72,29 @@ public sealed class TrabajadoresService : ITrabajadoresService
         ArgumentNullException.ThrowIfNull(solicitud);
         ValidarEscritura();
 
-        Trabajador nuevo = new()
+        return await EjecutarCambioAsync(async () =>
         {
-            IdAreaTrabajo = solicitud.IdAreaTrabajo,
-            Identificacion = NormalizarIdentificacion(solicitud.Identificacion),
-            Nombres = NormalizarObligatorio(solicitud.Nombres, "nombres", MaxNombres),
-            Contacto = NormalizarObligatorio(solicitud.Contacto, "contacto", MaxContacto),
-            Activo = solicitud.Activo
-        };
 
-        AreaTrabajo area = await ObtenerAreaParaTrabajadorAsync(nuevo.IdAreaTrabajo, cancellationToken)
-            .ConfigureAwait(false);
-        await ValidarIdentificacionUnicaAsync(nuevo.Identificacion, null, cancellationToken)
-            .ConfigureAwait(false);
-        nuevo.Validar();
+            Trabajador nuevo = new()
+            {
+                IdAreaTrabajo = solicitud.IdAreaTrabajo,
+                Identificacion = NormalizarIdentificacion(solicitud.Identificacion),
+                Nombres = NormalizarObligatorio(solicitud.Nombres, "nombres", MaxNombres),
+                Contacto = NormalizarObligatorio(solicitud.Contacto, "contacto", MaxContacto),
+                Activo = solicitud.Activo
+            };
 
-        await _unidad.Trabajadores.AgregarAsync(nuevo, cancellationToken).ConfigureAwait(false);
-        await _unidad.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
+            AreaTrabajo area = await ObtenerAreaParaTrabajadorAsync(nuevo.IdAreaTrabajo, cancellationToken)
+                .ConfigureAwait(false);
+            await ValidarIdentificacionUnicaAsync(nuevo.Identificacion, null, cancellationToken)
+                .ConfigureAwait(false);
+            nuevo.Validar();
 
-        return Mapear(nuevo, area.Nombre);
+            await _unidad.Trabajadores.AgregarAsync(nuevo, cancellationToken).ConfigureAwait(false);
+            await _unidad.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
+
+            return Mapear(nuevo, area.Nombre);
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<TrabajadorDetalle> ActualizarAsync(
@@ -102,29 +106,33 @@ public sealed class TrabajadoresService : ITrabajadoresService
         ArgumentNullException.ThrowIfNull(solicitud);
         ValidarEscritura();
 
-        Trabajador trabajador = await ObtenerTrabajadorExistenteAsync(idTrabajador, cancellationToken)
-            .ConfigureAwait(false);
+        return await EjecutarCambioAsync(async () =>
+        {
 
-        string identificacion = NormalizarIdentificacion(solicitud.Identificacion);
-        string nombres = NormalizarObligatorio(solicitud.Nombres, "nombres", MaxNombres);
-        string contacto = NormalizarObligatorio(solicitud.Contacto, "contacto", MaxContacto);
+            Trabajador trabajador = await ObtenerTrabajadorExistenteAsync(idTrabajador, cancellationToken)
+                .ConfigureAwait(false);
 
-        AreaTrabajo area = await ObtenerAreaParaTrabajadorAsync(solicitud.IdAreaTrabajo, cancellationToken)
-            .ConfigureAwait(false);
-        await ValidarIdentificacionUnicaAsync(identificacion, idTrabajador, cancellationToken)
-            .ConfigureAwait(false);
+            string identificacion = NormalizarIdentificacion(solicitud.Identificacion);
+            string nombres = NormalizarObligatorio(solicitud.Nombres, "nombres", MaxNombres);
+            string contacto = NormalizarObligatorio(solicitud.Contacto, "contacto", MaxContacto);
 
-        trabajador.IdAreaTrabajo = area.Id;
-        trabajador.Identificacion = identificacion;
-        trabajador.Nombres = nombres;
-        trabajador.Contacto = contacto;
-        trabajador.Activo = solicitud.Activo;
-        trabajador.Validar();
+            AreaTrabajo area = await ObtenerAreaParaTrabajadorAsync(solicitud.IdAreaTrabajo, cancellationToken)
+                .ConfigureAwait(false);
+            await ValidarIdentificacionUnicaAsync(identificacion, idTrabajador, cancellationToken)
+                .ConfigureAwait(false);
 
-        _unidad.Trabajadores.Actualizar(trabajador);
-        await _unidad.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
+            trabajador.IdAreaTrabajo = area.Id;
+            trabajador.Identificacion = identificacion;
+            trabajador.Nombres = nombres;
+            trabajador.Contacto = contacto;
+            trabajador.Activo = solicitud.Activo;
+            trabajador.Validar();
 
-        return Mapear(trabajador, area.Nombre);
+            _unidad.Trabajadores.Actualizar(trabajador);
+            await _unidad.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
+
+            return Mapear(trabajador, area.Nombre);
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<AreaTrabajoDetalle>> ListarAreasAsync(
@@ -158,14 +166,18 @@ public sealed class TrabajadoresService : ITrabajadoresService
     {
         ValidarEscritura();
 
-        string limpio = NormalizarObligatorio(nombre, "nombre del área", MaxNombreArea);
-        await ValidarNombreAreaUnicoAsync(limpio, null, cancellationToken).ConfigureAwait(false);
+        return await EjecutarCambioAsync(async () =>
+        {
 
-        AreaTrabajo nueva = new() { Nombre = limpio };
-        await _unidad.AreasTrabajo.AgregarAsync(nueva, cancellationToken).ConfigureAwait(false);
-        await _unidad.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
+            string limpio = NormalizarObligatorio(nombre, "nombre del área", MaxNombreArea);
+            await ValidarNombreAreaUnicoAsync(limpio, null, cancellationToken).ConfigureAwait(false);
 
-        return MapearArea(nueva);
+            AreaTrabajo nueva = new() { Nombre = limpio };
+            await _unidad.AreasTrabajo.AgregarAsync(nueva, cancellationToken).ConfigureAwait(false);
+            await _unidad.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
+
+            return MapearArea(nueva);
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<AreaTrabajoDetalle> RenombrarAreaAsync(
@@ -176,15 +188,19 @@ public sealed class TrabajadoresService : ITrabajadoresService
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(idArea);
         ValidarEscritura();
 
-        AreaTrabajo area = await ObtenerAreaExistenteAsync(idArea, cancellationToken).ConfigureAwait(false);
-        string limpio = NormalizarObligatorio(nombre, "nombre del área", MaxNombreArea);
-        await ValidarNombreAreaUnicoAsync(limpio, idArea, cancellationToken).ConfigureAwait(false);
+        return await EjecutarCambioAsync(async () =>
+        {
 
-        area.Nombre = limpio;
-        _unidad.AreasTrabajo.Actualizar(area);
-        await _unidad.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
+            AreaTrabajo area = await ObtenerAreaExistenteAsync(idArea, cancellationToken).ConfigureAwait(false);
+            string limpio = NormalizarObligatorio(nombre, "nombre del área", MaxNombreArea);
+            await ValidarNombreAreaUnicoAsync(limpio, idArea, cancellationToken).ConfigureAwait(false);
 
-        return MapearArea(area);
+            area.Nombre = limpio;
+            _unidad.AreasTrabajo.Actualizar(area);
+            await _unidad.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
+
+            return MapearArea(area);
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task EliminarAreaAsync(
@@ -194,19 +210,44 @@ public sealed class TrabajadoresService : ITrabajadoresService
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(idArea);
         ValidarEscritura();
 
-        AreaTrabajo area = await ObtenerAreaExistenteAsync(idArea, cancellationToken).ConfigureAwait(false);
-        IReadOnlyList<Trabajador> trabajadores = await _unidad.Trabajadores.ListarAsync(cancellationToken)
-            .ConfigureAwait(false);
-
-        if (trabajadores.Any(trabajador => trabajador.IdAreaTrabajo == idArea))
+        await EjecutarCambioAsync(async () =>
         {
-            throw new ReglaTrabajadoresException(
-                "No se puede eliminar el área porque tiene trabajadores asociados. Reasígnelos primero.");
-        }
 
-        _unidad.AreasTrabajo.Eliminar(area);
-        await _unidad.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
+            AreaTrabajo area = await ObtenerAreaExistenteAsync(idArea, cancellationToken).ConfigureAwait(false);
+            IReadOnlyList<Trabajador> trabajadores = await _unidad.Trabajadores.ListarAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            if (trabajadores.Any(trabajador => trabajador.IdAreaTrabajo == idArea))
+            {
+                throw new ReglaTrabajadoresException(
+                    "No se puede eliminar el área porque tiene trabajadores asociados. Reasígnelos primero.");
+            }
+
+            _unidad.AreasTrabajo.Eliminar(area);
+            await _unidad.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
     }
+
+    internal const string ClaveGestion = "TRABAJADORES";
+
+    private async Task<T> EjecutarCambioAsync<T>(Func<Task<T>> operacion, CancellationToken cancellationToken)
+    {
+        await _unidad.IniciarTransaccionAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await _unidad.BloquearOperacionAsync(ClaveGestion, 1, cancellationToken).ConfigureAwait(false);
+            T resultado = await operacion().ConfigureAwait(false);
+            await _unidad.ConfirmarTransaccionAsync(cancellationToken).ConfigureAwait(false);
+            return resultado;
+        }
+        catch
+        {
+            await _unidad.RevertirTransaccionAsync(CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+    }
+
 
     private async Task<Trabajador> ObtenerTrabajadorExistenteAsync(
         int idTrabajador,

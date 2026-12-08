@@ -74,8 +74,9 @@ public sealed class RespaldosService : IRespaldosService
         AccesoOperaciones.Administrador(_identidad);
 
         Respaldo respaldo = await ObtenerRespaldoAsync(idRespaldo, cancellationToken).ConfigureAwait(false);
-        ResultadoHerramienta resultado = _archivos.Existe(respaldo.Ruta)
-            ? await _herramientas.VerificarAsync(respaldo.Ruta, cancellationToken).ConfigureAwait(false)
+        string ruta = RutaRegistrada(respaldo);
+        ResultadoHerramienta resultado = _archivos.Existe(ruta)
+            ? await _herramientas.VerificarAsync(ruta, cancellationToken).ConfigureAwait(false)
             : new ResultadoHerramienta(false, $"El archivo {respaldo.NombreArchivo} no existe en la carpeta de respaldos.");
 
         respaldo.MarcarVerificado(resultado.Exitoso);
@@ -100,8 +101,8 @@ public sealed class RespaldosService : IRespaldosService
         await _unidad.IniciarTransaccionAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await _unidad.BloquearAprobacionAsync(ClaveBloqueo, 1, cancellationToken).ConfigureAwait(false);
-            resultado = await _herramientas.RestaurarEnPruebaAsync(respaldo.Ruta, cancellationToken)
+            await _unidad.BloquearOperacionAsync(ClaveBloqueo, 1, cancellationToken).ConfigureAwait(false);
+            resultado = await _herramientas.RestaurarEnPruebaAsync(RutaRegistrada(respaldo), cancellationToken)
                 .ConfigureAwait(false);
 
             if (resultado.Exitoso)
@@ -139,7 +140,7 @@ public sealed class RespaldosService : IRespaldosService
         }
 
         AsegurarArchivo(respaldo);
-        ResultadoHerramienta verificacion = await _herramientas.VerificarAsync(respaldo.Ruta, cancellationToken)
+        ResultadoHerramienta verificacion = await _herramientas.VerificarAsync(RutaRegistrada(respaldo), cancellationToken)
             .ConfigureAwait(false);
         if (!verificacion.Exitoso)
         {
@@ -165,13 +166,13 @@ public sealed class RespaldosService : IRespaldosService
             .ToArray();
 
         ResultadoHerramienta resultado = await _herramientas
-            .RestaurarSobreVigenteAsync(respaldo.Ruta, conservar, cancellationToken)
+            .RestaurarSobreVigenteAsync(RutaRegistrada(respaldo), conservar, cancellationToken)
             .ConfigureAwait(false);
 
         if (!resultado.Exitoso)
         {
             throw new ConflictoOperacionException(
-                $"No se pudo restaurar {respaldo.NombreArchivo}; la base vigente no cambió. Antes de intentarlo se "
+                $"No se pudo restaurar {respaldo.NombreArchivo}; el resultado de la operación no se pudo confirmar. Antes de intentarlo se "
                 + $"generó el respaldo {previo.NombreArchivo}. Detalle: {resultado.Mensaje}");
         }
 
@@ -204,7 +205,7 @@ public sealed class RespaldosService : IRespaldosService
         await _unidad.IniciarTransaccionAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await _unidad.BloquearAprobacionAsync(ClaveBloqueo, 1, cancellationToken).ConfigureAwait(false);
+            await _unidad.BloquearOperacionAsync(ClaveBloqueo, 1, cancellationToken).ConfigureAwait(false);
 
             int numero = await _unidad.Respaldos.ObtenerUltimoNumeroAsync(cancellationToken).ConfigureAwait(false) + 1;
             string nombre = NombreRespaldo.Crear(numero, _zona.ALocal(ahora)).Valor;
@@ -256,9 +257,29 @@ public sealed class RespaldosService : IRespaldosService
         return respaldo!;
     }
 
+    private string RutaRegistrada(Respaldo respaldo)
+    {
+        string nombre = respaldo.NombreArchivo;
+        if (string.IsNullOrWhiteSpace(_rutas.Respaldos) || nombre != Path.GetFileName(nombre)
+            || !nombre.EndsWith(".dump", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ConflictoOperacionException("La ubicación del respaldo no es válida.");
+        }
+
+        string ruta = Path.GetFullPath(Path.Combine(_rutas.Respaldos, nombre));
+        if (!string.Equals(ruta, Path.GetFullPath(respaldo.Ruta),
+            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+        {
+            throw new ConflictoOperacionException("El respaldo no pertenece a la carpeta autorizada.");
+        }
+
+        return ruta;
+    }
+
+
     private void AsegurarArchivo(Respaldo respaldo)
     {
-        if (!_archivos.Existe(respaldo.Ruta))
+        if (!_archivos.Existe(RutaRegistrada(respaldo)))
         {
             throw new ConflictoOperacionException(
                 $"El archivo {respaldo.NombreArchivo} no existe en la carpeta de respaldos.");

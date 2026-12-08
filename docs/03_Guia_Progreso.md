@@ -20,11 +20,10 @@
 | Base de datos | Regularizada, con datos iniciales | `01_schema.sql` a `05_usuarios.sql`; 27 tablas, 21 áreas, 369 productos y 2 cuentas iniciales. |
 | Persistencia | Mapeada y probada | Migración EF Core equivalente al esquema, repositorios, unidad de trabajo y auditoría automática. |
 | API | Configuración base lista | Logging JSON, `ProblemDetails`, health check y carpetas; los módulos empiezan en el Paso 1. |
-feature/usuarios-permisos
 | Cliente WPF | A.1 y A.2 implementados y validados localmente | Configuración manual y pruebas de salud antes del login. Pendientes acceso real, descubrimiento y módulos operativos. |
-| Pruebas | Dominio y persistencia cubiertos | 29 pruebas unitarias y 6 de integración con PostgreSQL; pasan. |
-| Módulos funcionales | Pendientes | Secuencia 2.1 a 2.11 del plan. |
-| Push / PR | No realizado | Solo hay commits locales; no se publica hasta cerrar un módulo completo. |
+| Pruebas | Automatizadas y PostgreSQL temporal validados | 259 unitarias, 88 de integración y 51 Desktop; 398 aprobadas, sin omitidas en la ejecución de 2026-12-07. |
+| Módulos funcionales | Persona B implementó backend y entrega preliminar | 2.1, trabajadores de 2.2 y 2.7 integrados en `develop`; 2.8/2.9 validados con HTTP y Excel real; 2.11 restaura a base temporal; Fase 3 de B agrega indicadores administrativos, préstamos/bajas y exportación XLSX común; Fase 5 incluye paquete e instalador preliminar. Aún faltan pruebas LAN/sitio, recuperación productiva y vistas del dashboard/exportación de A. |
+| Integración | PR #10 integrado; cierre del Bloque 4 pendiente de PR | `develop` incluye PR #10 (`c3cf7f2`). Los cambios de indicadores, exportación y despliegue están en `feature/usuarios-permisos` y deben integrarse mediante el PR del cierre actual. |
 
 
 ---
@@ -62,7 +61,7 @@ feature/usuarios-permisos
 | Logo definitivo | PENDIENTE | La administración debe entregar SVG/PNG transparente. |
 | Escáner de códigos | PENDIENTE | Confirmar modelo y modo HID. |
 | Servidor y red | PENDIENTE | Definir descubrimiento, confianza del servidor, configuración manual y ubicación de respaldos. El despliegue debe admitir cambios de IP. |
-| Préstamo registrado después de las 17:30 | PENDIENTE | Hoy, sin una fecha/hora distinta, el sistema rechaza el préstamo porque las 17:30 del mismo día ya pasaron. Confirmar si debe pasar automáticamente al día siguiente. |
+| Préstamo registrado después de las 17:30 | CONFIRMADO | Vence a las 17:30 del día siguiente; regla confirmada por la administración y verificada manualmente. |
 
 ---
 
@@ -351,17 +350,50 @@ Falta por hacer el paso X sobre ...
 | 14 | 1.3.8 | Gestión de sesión WPF. | Completado (`0fff78d`). |
 | 15 | 1.3.9 | Pruebas de autenticación. | Completado (`423a2be`). |
 | 16 | 1.3.10 | Cierre de autenticación. | Completado, revisión aprobada con observaciones. |
-| 17 | 1.4 | Autorización y aprobaciones. | Implementado en `feature/autorizacion-aprobaciones`; validación PostgreSQL concurrente pendiente de conexión autorizada. |
+| 17 | 1.4 | Autorización y aprobaciones. | Implementado; validación PostgreSQL concurrente incluida en la suite aprobada en esta sesión. |
 | 18 | 1.5 | Auditoría y manejo de errores. | Pendiente. |
-| 19 | 2.1 | Usuarios. | Implementado en `feature/usuarios-permisos`; falta ejecutar 2 pruebas PostgreSQL con conexión autorizada y registrar commit. |
-| 20 | 2.2 | Catálogos, áreas y trabajadores. | Siguiente: Persona A lidera catálogos/áreas; Persona B gestiona trabajadores. |
-| 21 | 2.3 | Bajas. | Pendiente. |
-| 22 | 2.4 | Importación Excel. | Pendiente. |
-| 23 | 2.5 | Respaldos y restauración. | Pendiente. |
-| 24 | 2.6 | Apoyo en indicadores. | Pendiente. |
+| 19 | 2.1 | Usuarios. | Implementado; pruebas PostgreSQL de auditoría y concurrencia incluidas en la suite aprobada en esta sesión. |
+| 20 | 2.2 | Catálogos, áreas y trabajadores. | Parte B (trabajadores) implementada y validada; queda aceptación manual WPF y el alcance de catálogos/áreas de A. |
+| 21 | 2.3 | Productos y códigos de barras. | Pendiente de Persona A; dependencia de préstamos, bajas e importación. |
+| 22 | 2.4 | Proveedores. | Pendiente de Persona A; dependencia de compras. |
+| 23 | 2.5 | Compras. | Pendiente de Persona A; necesario para integrar aprobación y validar efectos sobre inventario. |
+| 24 | 2.6 | Inventario y movimientos. | Pendiente de Persona A; necesario para validar en conjunto los efectos de aprobaciones y concurrencia de stock. |
+| 25 | 2.7 | Préstamos y devoluciones. | Backend B y vista WPF conectada al contexto seguro del shell actual en la rama; aceptación manual final pendiente con API, trabajador activo y carpeta UNC. |
+| 26 | 2.8 | Bajas. | Backend B en la rama (`8f16c1f`); requiere validar con productos, movimientos, compras, préstamos y auditoría integrados. |
+| 27 | 2.9 | Importación desde Excel. | Backend B en la rama (`b3d7a34`); faltan pruebas funcionales API y validación con el archivo acordado. |
+| 28 | 2.10 | Alertas. | Pendiente de Persona A. |
+| 29 | 2.11 | Respaldos y restauración. | Backend B en la rama (`a13d84f`); falta ejecución real de herramientas y restauración en base aislada autorizada. |
 
-**Siguiente acción concreta:** Persona A ejecuta `UsuariosPostgresTests` con `RERUM_TEST_CONNECTION` autorizado para validar auditoría y concurrencia. No se debe iniciar otro paso de Persona B hasta que se apruebe; la próxima actividad de Persona B corresponde a gestión de trabajadores dentro del Paso 2.2.
-=======
+#### 2026-12-07 — Revisión de actualización remota e integridad de la integración
+
+- **Qué se hizo:** se sincronizó previamente `feature/usuarios-permisos` con GitHub hasta `4893eae`. Se confirmó que contiene los commits para trabajadores (parte B de 2.2), préstamos (2.7), bajas (2.8), importación (2.9) y respaldos (2.11), además de 2.1. No se encontró una implementación de vistas de esos módulos de Persona B; la interfaz WPF corresponde a Persona A.
+- **Correcciones locales pendientes de validar:** se eliminó la ventana duplicada y el texto/separador suelto del XAML restaurando la versión válida de la integración previa; se reconstruyó su code-behind válido. Se alinearon cuatro llamadas al bloqueo transaccional actual `BloquearOperacionAsync` y el doble de prueba unitario, y se agregó el `using` de la excepción de sesión al proyecto Infrastructure. No se modificó `Program.cs`, contratos ni esquema.
+- **Verificación de merge:** el XAML y code-behind contenían texto conflictivo y el código de backend usaba una abstracción eliminada; por eso el build previo fallaba. La rama remota `develop` es ancestro de HEAD, así que no hay commits de `develop` que deban incorporarse a esta rama ahora. Integrar esta rama en `develop` sería un avance de rama y exige autorización explícita según `AGENTS.md`; además debe coordinarse con A porque esta rama contiene cambios WPF compartidos.
+- **Verificación actual:** los proyectos `Rerum.Application` y `Rerum.Domain` compilaron con `--no-restore`, cero advertencias y cero errores. La solución y `Rerum.Infrastructure` no pudieron completar Restore/Build en esta sesión: el SDK informó error en el destino Restore sin errores detallados; `dotnet --info` mostró acceso denegado al Service Control Manager al consultar workloads. La ejecución de pruebas unitarias no terminó de producir resultados. PostgreSQL no se conectó ni se ejecutaron migraciones.
+- **Estado:** los pasos listados arriba tienen código, pero no se consideran cerrados hasta compilar toda la solución, pasar formato y pruebas, agregar pruebas funcionales HTTP para los flujos B que aún no las tienen y validar la restauración con herramientas/base autorizadas. No avanzar a indicadores mientras estos módulos y las dependencias de A no estén validadas.
+- **Falta por hacer el paso 2.3 sobre productos y códigos de barras (Persona A); para Persona B, el siguiente trabajo independiente es completar la validación funcional del backend de trabajadores y preparar pruebas de API para 2.7, 2.8, 2.9 y 2.11, coordinando dependencias con A.**
+
+#### 2026-12-07 — Integración actual y revisión manual de préstamos y trabajadores
+
+- Se incorporó `origin/develop` a `feature/usuarios-permisos`, conservando el shell reciente de Persona A (auditoría, usuarios y consultas) y conectando `PrestamosView` mediante `ContextoModulo` y `ClienteModuloApi`, que valida HTTPS e identidad del servidor.
+- Se corrigió `TrabajadorDialog.xaml`: usaba los recursos inexistentes `BrushFondo`, `TituloPantalla` y `EtiquetaCampo`; ahora usa los recursos definidos `Fondo`, `TituloPagina` y `TextoAuxiliar`.
+- Resultado manual comunicado por la administración: aprobar/rechazar responde correctamente; la regla de vencimiento a las 17:30 del día siguiente al registrar después de las 17:30 funciona; se pudo registrar el documento por ruta; el cierre de ventana solicita cerrar sesión y permite iniciar otra sesión. No se pudo completar una solicitud de préstamo porque todavía no había un trabajador activo.
+- Pendiente para una próxima sesión manual con una sola persona: crear y editar un trabajador activo con el diálogo corregido; probar préstamo completo seleccionando ese trabajador; verificar aprobación y rechazo por rol, devolución y filtros; revisar abrir/verificar/actualizar documento en la carpeta UNC compartida.
+- Verificación automatizada de esta sesión: `dotnet build Rerum.sln --no-restore -m:1 -p:MSBuildEnableWorkloadResolver=false` (8 proyectos, 0 advertencias y errores); `dotnet format Rerum.sln --verify-no-changes --no-restore` (correcto); `dotnet test Rerum.sln --no-build` (258 unitarias, 49 Desktop y 46 integración aprobadas; 19 pruebas PostgreSQL omitidas porque no se configuró `RERUM_TEST_CONNECTION`). No se conectó ni alteró la base `Rerum`, y no se ejecutaron migraciones.
+- El usuario autorizó integrar los módulos actuales y dejar la aceptación manual restante pendiente. El delta de préstamos y la corrección XAML están publicados en `feature/usuarios-permisos`, commit `6f43200`; PR #10 está abierto hacia `develop`. La aceptación manual sigue pendiente para una sesión con trabajador activo.
+- **Falta por hacer el paso 2.8 sobre bajas. El cambio 2.7 está en el PR #10, pendiente de revisión y merge a `develop`; las pruebas manuales WPF indicadas arriba quedan pendientes y se retomarán en una sesión conjunta.**
+
+**Siguiente acción concreta:** revisión y merge del PR #10 a `develop`. El siguiente módulo de Persona B es el paso 2.8 sobre bajas. Las pruebas manuales de trabajadores y préstamos quedan pendientes para una sesión conjunta con datos operativos.
+
+#### 2026-12-07 — Paso 2.2, parte B: trabajadores
+
+- **Qué se hizo:** se completó la vista WPF de trabajadores sobre el shell y recursos visuales de A. Incluye búsqueda por nombre/identificación, filtros por área y estado, selección de área, alta, edición y activación/desactivación con confirmación. El cliente usa la sesión en memoria y el token Bearer. Solo Administrador activo con escritura ve habilitadas las mutaciones; la API conserva la autorización definitiva. La vista carga sus datos al abrirse, no al iniciar el shell.
+- **Backend y corrección de integración:** se reutilizaron los endpoints, contratos y reglas de Persona B existentes. Se reparó el code-behind/XAML mezclado del merge y se alinearon las operaciones de bloqueo con `BloquearOperacionAsync` para que toda la solución vuelva a compilar. No se cambiaron contratos ni `Program.cs`.
+- **Verificación:** `dotnet build Rerum.sln --no-restore -m:1 -p:MSBuildEnableWorkloadResolver=false` compiló los 9 proyectos sin advertencias ni errores. `dotnet format Rerum.sln --verify-no-changes --no-restore` pasó. `dotnet test Rerum.sln --no-build --no-restore -m:1 -p:MSBuildEnableWorkloadResolver=false` con PostgreSQL 19 en 5433 aprobó 258 unitarias, 53 de integración y 41 de escritorio; 352 aprobadas, 0 fallidas y 0 omitidas. La prueba API de administración de trabajadores y la prueba PostgreSQL de persistencia/unicidad también pasaron. El fixture creó una base temporal aleatoria, aplicó su esquema de prueba y la eliminó; no tocó la base de trabajo ni dejó cambios de esquema.
+- **Límite de aceptación:** no se hizo recorrido manual de la vista WPF contra una API viva. La vista compiló y sus flujos de API/permisos y persistencia se probaron automatizadamente.
+- **Commit:** `e371522` — `feat(trabajadores): completar gestion WPF y validacion 2.2`; publicado en `origin/feature/usuarios-permisos`.
+- **Falta por hacer el paso 2.2 sobre catálogos y gestión de áreas de Persona A; el siguiente módulo de Persona B es el paso 2.7 sobre préstamos y devoluciones, condicionado a productos, compras y movimientos.**
+### Continuación del registro de integración
 - **Desarrollador:** validó login HTTPS, logout con regreso al acceso y nuevo login sin reiniciar, cierre con **X** y regreso al acceso al cambiar el destino. En la base aislada observó que un cambio a un puerto sin API dejaba la sesión anterior `ACTIVA` y bloqueaba un nuevo login al restaurar el destino original.
 - **Corrección:** el diálogo solicita confirmación, avisa si la última comprobación del destino falló y reutiliza el logout del shell contra el origen anterior. Una vez resuelto ese intento se elimina la sesión local, se cancelan las operaciones anteriores, se guarda el destino y se vuelve al acceso. Si el cierre no se confirma, se informa al usuario y la sesión remota conserva las reglas vigentes de expiración y revocación.
 - **Verificación de Codex:** compilación sin advertencias ni errores. Pasaron 163 pruebas unitarias, 41 de escritorio y 21 HTTP/HTTPS sin PostgreSQL. Las dos regresiones de escritorio verifican el orden y origen del logout, la ausencia de llamadas duplicadas, la prueba sin guardar, la cancelación, el guardado del mismo destino y la restauración con origen disponible o sin confirmación de cierre. La API volvió a pasar los casos de sesión única, nuevo login tras logout y recuperación por expiración absoluta o por inactividad.
@@ -375,6 +407,31 @@ Falta por hacer el paso X sobre ...
 - **Estado:** 1.3.3–1.3.10 implementados e integrados en `fix/integracion-seguridad`. Infraestructura de 1.4 implementada y validada en la rama temporal. Los efectos de las aprobaciones pertenecen a los módulos funcionales.
 - **Pendientes:** A.3, aplicación de la política presidencial al cambio real de hora límite, efectos de aprobaciones en inventario y préstamos, revocación administrativa desde gestión de usuarios, HTTPS entre equipos, distribución y renovación de certificados LAN, descubrimiento LAN, reconciliación de EF Core y validaciones manuales sin evidencia directa. La integración en `develop` queda sujeta al PR.
 
+#### 2026-12-07 — Bloque A.3, auditoría y errores
+
+- **Base comprobada en Git:** PR #5 integrado en `develop` en `a7bb19f` y PR #6 de regularización integrado en `main` en `568fca2`, que desciende de `a7bb19f`. Las 243 pruebas con PostgreSQL corresponden a la aceptación previa del desarrollador.
+- **Implementación:** interceptor con inserción de altas después de resolver el identificador dentro de la misma transacción, consulta con política de administrador y detalle minimizado, vista WPF en la ruta existente y contrato uniforme de errores con correlación. Véase [Auditoría y errores](Auditoria_Y_Errores.md) para el contrato y las instrucciones de validación.
+- **Verificación de Codex:** compilación sin advertencias ni errores; 163 pruebas unitarias, 42 pruebas WPF y 25 pruebas HTTP/HTTPS sin PostgreSQL aprobadas. Incluyen autorización y validación de la consulta, rechazo de mutaciones, compatibilidad de autenticación y correlación de respuesta y registro.
+- **Pendientes:** ejecutar las pruebas con PostgreSQL temporal autorizado, validar la pantalla con la API y la base manual aislada y aprobar el ajuste de permisos SQL de auditoría. Paso 2.1 conserva su rama independiente.
+
+#### 2026-12-07 — Ajustes de usabilidad de A.3
+
+- **Desarrollador:** comprobó con WPF, HTTPS y PostgreSQL aislado la consulta real, filtros, paginación, detalle redactado, navegación por rol y logout. Detectó etiquetas negras en tema oscuro y diferencias al buscar `Login` y `LOGIN`.
+- **Correcciones:** etiquetas temáticas compartidas y color heredado en textos de controles, calendarios de día completo con límites UTC, filtros exactos sin distinción de mayúsculas en la API y limpieza de filtros y detalle al comenzar una nueva búsqueda. La vista distingue actor, sistema, solicitud sin actor y cuenta afectada. El detalle muestra campos por línea y diferencia ausencia, nulo y dato protegido.
+- **Codex:** compilación sin advertencias ni errores. Pasaron 163 pruebas unitarias, 46 WPF y 25 HTTP/HTTPS sin PostgreSQL. La regresión visual automatizada verificó el cambio de pincel de una etiqueta existente de claro a oscuro y de vuelta a claro. No estaba configurada `RERUM_TEST_CONNECTION`.
+- **Pendientes identificados en esa revisión:** repetir la verificación visual en la base manual, ejecutar las regresiones PostgreSQL con conexión autorizada y definir los [privilegios de instalación](Auditoria_Y_Errores.md#privilegios-postgresql-de-auditoría).
+
+#### 2026-12-07 — Cierre técnico de A.3
+
+- **Desarrollador:** 254 pruebas aprobadas con PostgreSQL autorizado, cero fallidas y cero omitidas en 27,7 s. Compilación correcta en 30,8 s. Validó contraste, días completos, horas locales, filtros, paginación, detalle redactado y el registro `LOGIN_FALLIDO` con actor sin autenticación y cuenta afectada por separado.
+- **Corrección:** el shell instancia AuditoriaView exclusivamente en la ruta autorizada. Cambiar de módulo cancela la consulta e invalida su resultado, y el cierre de sesión vacía el estado y libera la suscripción. El caso 403 del asistente sigue cubierto por la API.
+- **Instalación:** `03_roles.sql` y el nuevo procedimiento de actualización comparten el núcleo de restricciones y verificación de auditoría. Los datos, el esquema y los permisos instalados quedan sin cambios hasta una ejecución expresamente autorizada.
+- **Codex:** compilación sin advertencias ni errores. Pasaron 163 pruebas unitarias, 47 WPF y 25 HTTP/HTTPS. Las pruebas de navegación comprobaron el contenido real del shell y la API devolvió 403 a un asistente autenticado. La prueba nueva de privilegios se compiló y quedó pendiente porque `RERUM_TEST_CONNECTION` no estaba configurada.
+
+#### 2026-12-07 — Aceptación local del Bloque A.3
+
+- **Desarrollador:** 256 pruebas aprobadas, 0 fallidas y 0 omitidas en 20,7 s. Compilación correcta en 21,6 s. Validó la navegación corregida de WPF, la consulta de auditoría, los filtros, la paginación, los temas y la autorización.
+- **Estado:** A.3 validado localmente en `feature/auditoria-errores` y pendiente de integración a `develop`. La revisión estática confirmó la compatibilidad de los scripts de privilegios con el alcance previsto. Sigue pendiente su aplicación a instalaciones existentes mediante un procedimiento autorizado.
 
 ---
 
@@ -399,7 +456,7 @@ Falta por hacer el paso X sobre ...
 | Fase | Secuencia |
 |---|---|
 | 0 | Preparación completada (0.1 a 0.5). |
-| 1 | 1.1 Dominio, 1.2 Persistencia y 1.2.1 Consolidación completados. 1.3.1 Integración de persistencia validada. 1.3.1.A Planificación documentada, pendiente de aprobación. 1.3.3 a 1.3.10 implementados, integrados y validados en la rama temporal. Infraestructura de 1.4 implementada y validada, con efectos funcionales pendientes. PR a develop pendiente. 1.5 Auditoría y errores sigue pendiente. |
+| 1 | 1.1 Dominio, 1.2 Persistencia y 1.2.1 Consolidación completados. 1.3.1 Integración de persistencia validada. 1.3.1.A Planificación documentada, pendiente de aprobación. 1.3.3 a 1.3.10 e infraestructura de 1.4 integrados en develop (PR #5) y promovidos a main (PR #6). Siguen pendientes los efectos funcionales de aprobaciones. 1.5 validado localmente en feature/auditoria-errores, pendiente de integración a develop y de aplicación autorizada de los privilegios SQL en instalaciones existentes. |
 | 2 | 2.1 Usuarios, 2.2 Catálogos, áreas y trabajadores, 2.3 Productos y códigos de barras, 2.4 Proveedores, 2.5 Compras, 2.6 Inventario y movimientos, 2.7 Préstamos y devoluciones, 2.8 Bajas, 2.9 Importación desde Excel, 2.10 Alertas, 2.11 Respaldos y restauración. |
 | 3 | Dashboard, indicadores de consumo, compras e inventario, y exportación a Excel. |
 | 4 | Integración y aceptación. |
@@ -454,7 +511,16 @@ La reconciliación del historial de EF Core requiere autorización independiente
 |---|---|
 | Documentos de compras | El plan los menciona. El esquema solo admite movimientos y préstamos. Confirmar la asociación requerida. |
 | Trabajador en reposiciones | El contrato y el esquema lo exigen en movimientos. Confirmar cómo se asigna para reposición. |
-| Préstamos después de las 17:30 | La regla actual exige una fecha y hora alternativa. Confirmar si se mantiene o se aplica otra conducta. |
+
+### Avance actual — Paso 2.7, sin cierre todavía
+
+- Se agregó la vista WPF de préstamos y devoluciones al shell de A: filtros de estado, trabajador, código, fecha y categoría/área; selección de trabajador activo; modal de alta con varios códigos escaneables; aprobación/rechazo, modal de devolución, configuración de hora solo para presidente y operaciones de documentos por ruta relativa.
+- El backend, contratos y endpoints del flujo ya estaban en la rama. Se revisaron las reglas de activo disponible, préstamo duplicado, aprobaciones, fecha límite, devolución y rutas seguras; no se alteraron contratos, `Program.cs`, DI ni esquema.
+- Se agregaron pruebas del cliente HTTP WPF para autenticación/filtros y serialización de alta.
+- Verificación de esta sesión: `dotnet build Rerum.sln --no-restore -m:1 -p:MSBuildEnableWorkloadResolver=false` compila los 9 proyectos con 0 advertencias/errores; `dotnet format Rerum.sln --verify-no-changes --no-restore` no detecta cambios; `dotnet test Rerum.sln --no-build` pasa 258 unitarias, 53 de integración y 43 de Desktop (354 total, 0 fallidas, 0 omitidas). Las pruebas de integración usaron el fixture autorizado que crea y elimina bases temporales en PostgreSQL del puerto 5433.
+- La prueba de archivos solicita la raíz UNC del servidor, restringe la selección/resolución a esa carpeta y abre únicamente extensiones permitidas; el servidor vuelve a validar la ruta. La raíz UNC de producción todavía debe definirse.
+- **Decisión confirmada por la administración:** si el préstamo se registra después de las 17:30, su vencimiento es a las 17:30 del día siguiente; coincide con la implementación y las pruebas unitarias existentes.
+- **Pendiente para cerrar:** aceptación manual de la pantalla conectada a una API con datos operativos y recurso UNC. Hasta esa prueba, no se declara completa la aceptación WPF ni se hace commit/push del paso.
 
 ---
 
@@ -503,3 +569,113 @@ La lista anterior es histórica. La rama verificada para el paso 1.2.1 es `featu
 | Credenciales de PostgreSQL | No se puede conectar la API. | Definir usuario/clave local y del servidor. |
 | Nombres reales de usuarios | No se pueden cargar cuentas definitivas. | Datos de la administración. |
 | Logo definitivo | No se puede cerrar la interfaz. | SVG/PNG transparente. |
+
+## 8. Integración consolidada de los módulos de Persona B
+
+A.3 está integrado en `origin/develop` mediante el PR #8. Las 256 pruebas corresponden a la validación previa del desarrollador. La incorporación de Persona B en `fix/integracion-modulos-b` permanece pendiente de commit y de aceptación manual. Los estados históricos del plan deben leerse junto con la matriz de integración y sus límites. [Integración de los módulos de Persona B](Integracion_Modulos_B.md)
+
+### Consolidación temporal para el desarrollo de Persona A
+
+- Git actualizado. Se conserva el merge pendiente de `98d5aa7` sobre `4f68976`. La rama remota de Persona B sigue en la referencia incorporada.
+- Codex volvió a compilar con 0 advertencias y 0 errores y verificó el formato. Pasaron 338 pruebas seleccionadas, distribuidas en 258 unitarias, 47 WPF y 33 de HTTP/HTTPS y lector Excel. La suite PostgreSQL quedó pendiente por falta de una conexión de pruebas autorizada.
+- La validación manual de Persona A reportó el alta de usuario sin persistencia, el cierre de WPF al crear un trabajador y la sesión activa después del cierre. Confirmó permisos insuficientes en la base aislada. La causa del cierre sigue pendiente.
+- La depuración integral de Persona B queda diferida. La primera entrega de Persona A será catálogos y áreas de inventario del paso 2.2, después de autorizar el cierre del merge temporal. A.4 sigue sin iniciarse. [Deuda técnica y validación final](Deuda_Tecnica_Y_Validacion_Final.md)
+
+
+### A.4.1 — Catálogos y áreas de inventario
+
+- Implementación en `feature/catalogos-productos`, desde `507627c`. API y WPF incorporan consulta paginada, búsqueda, alta y edición de categorías/áreas, medidas y tallas, con autorización y auditoría. Los identificadores, códigos de productos y relaciones se conservan al editar.
+- Codex verificó compilación con 0 advertencias y 0 errores, formato y 340 pruebas seleccionadas aprobadas (259 unitarias, 47 WPF y 34 de HTTP/HTTPS y lector Excel). Falta la suite PostgreSQL autorizada y la aceptación manual contra el entorno aislado.
+- El permiso de escritura local queda documentado para `rerum_pruebas_manual`. El esquema y las migraciones se conservan. A.4.2 queda pendiente. [Catálogos de inventario](Catalogos_Inventario.md)
+
+### A.4.1 — Corrección transversal de recursos de diálogos WPF
+
+- La traza del desarrollador confirmó que `EditarCatalogoWindow` fallaba en la carga XAML antes de guardar, porque `EtiquetaCampo` carecía de definición. `TrabajadorDialog` usaba la misma clave. Ambos formularios reutilizan ahora `Label` y el pincel dinámico `Fondo`. Trabajadores reutiliza `TituloPagina`.
+- Las pruebas STA abren y cancelan los formularios con los diccionarios reales de App.xaml en ambos temas. También cubren usuarios, áreas de trabajo, confirmación, autenticación, configuración y auditoría. La comprobación de los formularios verifica etiquetas vinculadas a sus campos y colores efectivos del tema.
+- Codex verificó compilación sin advertencias ni errores, formato y git diff --check. Pasaron 259 pruebas unitarias y 49 WPF, sin fallos ni omisiones.
+- La escritura real con el rol PostgreSQL aislado y la aceptación manual de los flujos siguen pendientes. A.4.2 continúa sin iniciar.
+
+- Cierre A.4.1: Persona A confirmó la aceptación manual satisfactoria, incluida la escritura WPF contra la base aislada. La suite automatizada PostgreSQL sigue pendiente.
+
+### A.4.2 — Productos y códigos de barras
+
+- Implementación local en `feature/catalogos-productos` sobre el cierre de A.4.1 (`88cf000`). El módulo incorpora filtros, paginación, consulta exacta y detalle para activos y consumibles, con edición administrativa de datos permitidos y consulta segura de imágenes.
+- WPF incorpora el selector compartido, captura HID con Enter, vistas de Code 128 y Code 39 y una imagen de sustitución. Se preservan códigos existentes, cantidades, estados y relaciones. La creación de identificadores queda disponible para la futura transacción de compras. La asignación de sufijos queda por definir.
+- Codex verificó una compilación sin advertencias ni errores y 362 pruebas aprobadas: 259 unitarias, 49 WPF y 54 de las selecciones de integración sin conexión a PostgreSQL. La comprobación de recursos cubrió 25 archivos XAML.
+- El desarrollador confirmó la aceptación manual de A.4.2 con 10 comprobaciones satisfactorias. Quedan pendientes la suite automatizada PostgreSQL, la validación manual con consumibles y la comprobación con lector físico. [Productos de inventario](Productos_Inventario.md)
+
+### A.4.2 — Aprovisionamiento validado del inventario manual
+
+- Preparé la exportación selectiva y la importación transaccional de los 369 productos hacia la base aislada. Se concilian catálogos por claves naturales y se verifica la conservación de cuentas, sesiones y auditoría sin exportarlas.
+- Codex verificó la sintaxis de PowerShell y simuló el flujo del lanzador con un sustituto de psql. Persona A ejecutó la carga en `rerum_pruebas_manual` y confirmó 369 productos, 369 códigos únicos, 369 activos individuales, 0 diferencias de datos y relaciones y 0 relaciones huérfanas. Confirmó también la conservación de cuentas, sesiones y auditoría y las siete columnas autorizadas para edición. [Procedimiento de aprovisionamiento](Aprovisionamiento_Inventario_Manual.md)
+
+### Cierre de A.4
+
+A.4.1 y A.4.2 tienen aceptación manual del desarrollador. El bloque se publica en eature/catalogos-productos para revisión hacia develop. Se mantienen los pendientes de validación indicados y la deuda técnica registrada.
+
+### A.5 — Proveedores y compras
+
+- Implementación local en `feature/proveedores-compras` sobre `e3b763e`, con A.4 integrado. Proveedores dispone de áreas comerciales, alta, edición, filtros y acceso al historial. Compras registra múltiples líneas, conserva costos y fechas y reutiliza los selectores del shell.
+- Decisiones confirmadas por Persona A. Una compra con altas requiere confirmación y se aprueba y aplica en la misma transacción. El administrador indica el sufijo. La compra de consumibles existentes conserva el registro pendiente y la aprobación posterior. Se reutilizan `INVENTARIO_ACTIVOS`, el bloqueo de solicitud y A.3.
+- Codex verificó la compilación con 0 advertencias y 0 errores, formato y comprobaciones de Git. Pasaron 262 pruebas unitarias, 49 WPF y 55 de la selección de integración sin PostgreSQL, sin fallos ni omisiones en esas selecciones. La suite PostgreSQL queda pendiente por ausencia de `RERUM_TEST_CONNECTION` y falta la aceptación manual del desarrollador.
+- Quedan pendientes las reglas de anulación, los adjuntos de compras y una posible asociación directa de proveedor con códigos comerciales. El formulario permite una asignación de talla por alta. A.6 sigue pendiente. [Documentación técnica y aceptación](Proveedores_Y_Compras.md)
+
+### A.5 — Correcciones de compras, tallas y unidades de medida
+
+- El desarrollador confirmó el funcionamiento de proveedores y compras de la entrega anterior. Las correcciones incorporan la tarjeta del proveedor, edición y cancelación de líneas y mensajes por campo.
+- Los consumibles nuevos se controlan por una medida o por múltiples tallas excluyentes. El total por talla coincide con la existencia general. La asignación automática de códigos en la transacción sustituye al sufijo manual. La reposición por medida conserva la modalidad y solo modifica stock al aprobar.
+- La reposición por talla queda bloqueada hasta autorizar un detalle histórico normalizado. El alta por talla guarda las existencias iniciales y el detalle de compra conserva el total. El inventario histórico queda intacto.
+- Codex verificó compilación sin advertencias ni errores, formato y comprobaciones Git. Pasaron 269 pruebas unitarias, 49 WPF y 55 de integración seleccionadas, 373 en total sin fallos ni omisiones. No se ejecutó PostgreSQL por falta de RERUM_TEST_CONNECTION autorizada. La aceptación manual de estas correcciones y A.6 siguen pendientes. [Propuestas, permisos y verificación manual](Proveedores_Y_Compras.md)
+
+### A.5 — Compatibilidad obligatoria con PostgreSQL
+
+- Persona A fijó como regla transversal conservar el esquema PostgreSQL y las migraciones existentes. La propuesta de una tabla de desglose queda descartada. Las guías de desarrollo y el plan registran la restricción.
+- Las compras de altas confirmadas se aplican al registrar. Las compras de consumibles existentes por medida quedan pendientes. La API y WPF separan los dos flujos y mantienen bloqueada la reposición por talla. El alta por talla emite evidencia numérica de auditoría por talla en la misma transacción.
+- Se revisaron préstamos, bajas, importación y contratos de productos. La conciliación de una baja lógica con saldos por talla y las validaciones de códigos importados quedan documentadas para la depuración conjunta. `sal_d_prod` tampoco conserva tallas para un movimiento pendiente. A.6 sigue sin iniciar.
+- Codex verificó compilación con 0 advertencias y 0 errores y 375 pruebas aprobadas en las selecciones ejecutadas: 271 unitarias, 49 WPF y 55 integraciones sin PostgreSQL. PostgreSQL queda pendiente de conexión autorizada y adaptación del fixture para usar el esquema ya aprovisionado. [Flujos, auditoría y validación manual](Proveedores_Y_Compras.md)
+
+#### A.5 — Reposición de consumibles por talla
+
+- El desarrollador confirmó en la aceptación anterior el registro de proveedores, el registro y aprobación de compras, los códigos internos automáticos, el alta de consumibles con múltiples tallas, el alta y reposición por medida y el registro general de auditoría. Guantes industriales quedó con un código y S 10, M 20, L 15 y XL 5, para un total de 50.
+- La reposición por talla registra una compra pendiente con el total por detalle. La distribución se define durante la aprobación y se aplica junto con las líneas por medida, los saldos, el cambio de estado y la auditoría en una sola transacción.
+- Codex compiló con 0 advertencias y 0 errores y ejecutó 377 pruebas seleccionadas con 0 fallos y 0 omisiones. Pasaron 273 unitarias, 49 WPF y 55 de integración sin PostgreSQL.
+- El desarrollador confirmó la aceptación funcional de A.5, incluidas las nueve comprobaciones finales de reposición por talla. Verificó la creación y edición de proveedores, el registro de compras, la generación de códigos internos, el alta con múltiples tallas, la exclusividad entre talla y medida, la edición de detalles antes del registro y la reposición por medida.
+- En la reposición por talla confirmó que el stock se mantuvo mientras la compra estuvo pendiente, la aprobación aplicó el incremento una sola vez, el rechazo dejó las existencias intactas y las operaciones quedaron auditadas. Guantes industriales terminó con 80 unidades (S 10, M 25, L 25 y XL 20). El esquema y las migraciones permanecen intactos.
+- A.5 queda validado localmente y pendiente de integración en develop. Siguen pendientes las pruebas automatizadas PostgreSQL en un entorno autorizado compatible, la aplicación del permiso granular en instalaciones existentes, las mejoras de presentación y las limitaciones documentadas. A.6 sigue pendiente de autorización.
+
+### A.6 — Movimientos de inventario
+
+- La rama feature/movimientos-inventario parte de origin/develop fe5ea86, que incluye A.5 mediante el PR #13.
+- Se implementaron salidas directas del administrador, solicitudes de salida y reposición por medida, historial filtrado, trabajadores, referencias documentales y aprobación o rechazo con infraestructura compartida. La reposición registra un ajuste independiente de Compras. Las salidas directas por talla actualizan los saldos y conservan el detalle aplicado en auditoría.
+- Codex compiló la solución con 0 advertencias y 0 errores. Pasaron 394 pruebas de las selecciones ejecutadas (288 unitarias, 51 WPF y 55 HTTP/HTTPS y otras integraciones sin PostgreSQL), sin fallos ni omisiones.
+- Se documentaron el bloqueo de solicitudes por talla, el agotamiento de todas las tallas y la decisión pendiente para el trabajador de reposiciones sin destinatario. Se preparó el script de permisos para rerum_pruebas_manual. Quedan pendientes su aplicación, la aceptación funcional, las pruebas PostgreSQL con el fixture adecuado y el siguiente bloque. [Guía de movimientos](Movimientos_Inventario.md)
+
+#### A.6 — Correcciones de aceptación
+
+- Se integró Préstamos con las rutas del cliente HTTPS común y se ajustaron el encabezado, los filtros y las acciones según la selección. Movimientos muestra las modalidades y el desglose por talla por producto.
+- Se agregó selección local y almacenamiento administrado de evidencias para Movimientos y Préstamos, con descarga autorizada y compatibilidad de lectura histórica. El respaldo integral de archivos permanece pendiente.
+- La causa del 500 de la salida mixta queda pendiente de correlacionar con los registros del entorno manual. La API registra SQLSTATE y el cliente muestra la referencia. El procedimiento de diagnóstico, compensación de archivos y aceptación está en la [guía de correcciones](A6_Correcciones_Y_Documentos.md).
+- Codex recompiló con 0 advertencias y 0 errores. Pasaron 407 pruebas de las selecciones ejecutadas, con 294 unitarias, 51 WPF y 62 de integración sin PostgreSQL. La aceptación manual y la regresión PostgreSQL de salida mixta siguen pendientes.
+
+#### A.6 — Autorización del Asistente y navegación
+
+- Persona A confirmó que el 500 previo era de permisos PostgreSQL insuficientes. Tras aplicar los privilegios de A.6, validó la salida, los saldos, los documentos y la corrección de HTTPS en Préstamos.
+- Se añadió autorización inmediata opcional al registrar movimientos y préstamos propios. El servidor conserva el actor real y la resolución administrativa de pendientes. Se habilitó distribuir una reposición pendiente por talla al aprobar. La salida pendiente que debe conservar la talla solicitada permanece bloqueada.
+- La ruta compartida de Préstamos y Devoluciones retenía la primera vista y su ruta capturada. Se separaron sus contenedores y se cancela la consulta al salir de la vista. Nuevo préstamo ahora reutiliza la selección de trabajadores, activos y evidencia, con la hora límite configurada.
+- La autoautorización contradice el requisito anterior de aprobación obligatoria y queda pendiente de ratificación formal. Quedan pendientes la aceptación de esta revisión, la prueba automatizada PostgreSQL y verificar el script ampliado en el ambiente aislado. [Matriz y aceptación](A6_Autorizacion_Y_Prestamos.md)
+- Codex compiló con 0 advertencias y 0 errores y verificó 413 pruebas en las selecciones ejecutadas: 299 unitarias, 52 WPF y 62 de integración sin PostgreSQL. Pasaron sin fallos ni omisiones.
+
+#### A.6 — Aprobación granular y lector HID
+
+- El desarrollador observó SQLSTATE 42501 al aprobar préstamos. Se confirmó en el código una actualización de toda la cabecera mediante DbSet.Update. Se retiró esa llamada y se conservaron las concesiones por columna.
+- El Administrador registra directamente en Movimientos y Préstamos. El Asistente con escritura conserva ambas modalidades. La ratificación formal sigue pendiente.
+- El selector compartido activa el foco para escaneo, procesa el Enter del campo y selecciona un resultado válido sin registrarlo. La tabla de Préstamos separa disponibilidad de condición operativa.
+- La regresión PostgreSQL con el rol granular y el lector físico quedan pendientes de ejecución. [Diagnóstico y aceptación](A6_Aprobacion_Prestamos_Y_HID.md)
+- Codex compiló con 0 advertencias y 0 errores. Pasaron 421 pruebas: 304 unitarias, 55 WPF y 62 de integración sin PostgreSQL. También pasaron la verificación de formato y las comprobaciones de Git.
+
+#### A.6 — Aceptación funcional y publicación
+
+- Persona A confirmó el 08/12/2026 las diez comprobaciones manuales finales. Quedaron aceptados los movimientos y reposiciones por medida y talla, la autorización directa del Administrador y la autoautorización del Asistente, las solicitudes y su resolución, los préstamos y devoluciones, y el cambio directo entre ambas vistas. También se aceptaron el selector compartido, la búsqueda por nombre y código, el modo Escanear con Enter, la evidencia documental administrada, la auditoría y la actualización de existencias y disponibilidad. La aceptación incluyó la aprobación posterior de préstamos con la corrección para que EF Core actualice solo las propiedades modificadas.
+- La última validación automatizada de Codex registró 421 pruebas aprobadas (304 unitarias, 55 WPF y 62 de integración sin PostgreSQL), sin fallos ni omisiones, y compilación con 0 advertencias y 0 errores. La simulación de teclado verifica Enter. La validación con un lector HID físico sigue pendiente.
+- A.6 queda funcionalmente aceptado y pendiente de integración en develop. Siguen pendientes la ratificación formal de la autoautorización del Asistente, la suite PostgreSQL con privilegios granulares, el lector HID físico, el agotamiento completo de productos por talla, las solicitudes pendientes de salida con talla específica, los respaldos integrales de documentos e imágenes, la restauración integral segura, las mejoras visuales aplazadas y la depuración conjunta de Persona A y Persona B.
+- El siguiente bloque es la integración completa de los desarrollos de Persona A y Persona B. A.7 y A.8 quedan pendientes.

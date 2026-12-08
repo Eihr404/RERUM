@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Rerum.Application.Abstractions;
+using Rerum.Application.Movimientos;
 using Rerum.Domain.Entidades;
 using Rerum.Domain.Enums;
 
@@ -13,11 +14,15 @@ public sealed class CompraRepositorio : Repositorio<Compra, int>, ICompraReposit
     {
     }
 
+    protected override IQueryable<Compra> ConsultaPaginada
+        => Consultar().AsNoTracking().Include(item => item.Proveedor);
+
     public async Task<Compra?> ObtenerConDetallesAsync(
         int id,
         CancellationToken cancellationToken = default)
         => await Consultar()
-            .Include(compra => compra.Detalles)
+            .Include(compra => compra.Proveedor)
+            .Include(compra => compra.Detalles).ThenInclude(detalle => detalle.Producto)
             .FirstOrDefaultAsync(compra => compra.Id == id, cancellationToken)
             .ConfigureAwait(false);
 
@@ -39,11 +44,72 @@ public sealed class MovimientoRepositorio : Repositorio<Movimiento, int>, IMovim
     {
     }
 
+    public async Task<(IReadOnlyList<Movimiento> Elementos, int Total)> BuscarAsync(FiltroMovimiento filtro, CancellationToken ct)
+    {
+        var consulta = Consultar().AsNoTracking();
+        if (filtro.Actor > 0)
+        {
+            consulta = consulta.Where(item => item.IdAdmin == filtro.Actor);
+        }
+
+        if (filtro.Tipo is { } tipo)
+        {
+            consulta = consulta.Where(item => item.Tipo == tipo);
+        }
+
+        if (filtro.Estado is { } estado)
+        {
+            consulta = consulta.Where(item => item.EstadoAprobacion == estado);
+        }
+
+        if (filtro.Trabajador is { } trabajador)
+        {
+            consulta = consulta.Where(item => item.IdTrabajador == trabajador);
+        }
+
+        if (filtro.Desde is { } desde)
+        {
+            consulta = consulta.Where(item => item.FechaHora >= desde);
+        }
+
+        if (filtro.Hasta is { } hasta)
+        {
+            consulta = consulta.Where(item => item.FechaHora < hasta);
+        }
+
+        if (filtro.Producto is { Length: > 0 } codigo)
+        {
+            consulta = consulta.Where(item => item.Detalles.Any(linea => linea.CodigoBarras == codigo));
+        }
+
+        if (filtro.Buscar is { Length: > 0 } buscar)
+        {
+            if (int.TryParse(buscar, out int id))
+            {
+                consulta = consulta.Where(item => item.Id == id || item.Detalles.Any(linea => linea.CodigoBarras == buscar));
+            }
+            else
+            {
+                string patron = buscar.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
+                consulta = consulta.Where(item => item.Detalles.Any(linea => linea.CodigoBarras == buscar
+                    || EF.Functions.ILike(linea.Producto!.Nombre, "%" + patron + "%")));
+            }
+        }
+
+        int total = await consulta.CountAsync(ct).ConfigureAwait(false);
+        var pagina = await consulta.OrderByDescending(item => item.FechaHora).ThenByDescending(item => item.Id)
+            .Skip((filtro.Pagina - 1) * filtro.Tamano).Take(filtro.Tamano)
+            .Include(item => item.Trabajador).Include(item => item.Admin).Include(item => item.Autoriza)
+            .ToListAsync(ct).ConfigureAwait(false);
+        return (pagina, total);
+    }
+
     public async Task<Movimiento?> ObtenerConDetallesAsync(
         int id,
         CancellationToken cancellationToken = default)
         => await Consultar()
-            .Include(movimiento => movimiento.Detalles)
+            .Include(movimiento => movimiento.Detalles).ThenInclude(detalle => detalle.Producto)
+            .Include(movimiento => movimiento.Trabajador).Include(movimiento => movimiento.Admin).Include(movimiento => movimiento.Autoriza)
             .FirstOrDefaultAsync(movimiento => movimiento.Id == id, cancellationToken)
             .ConfigureAwait(false);
 

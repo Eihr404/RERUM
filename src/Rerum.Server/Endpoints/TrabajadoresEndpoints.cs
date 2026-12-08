@@ -212,14 +212,14 @@ public static class TrabajadoresEndpoints
     /// </summary>
     private static IResult? TraducirError(Exception ex) => ex switch
     {
-        TrabajadorNoEncontradoException => Error(StatusCodes.Status404NotFound, "trabajador_no_encontrado", ex.Message),
-        AreaTrabajoNoEncontradaException => Error(StatusCodes.Status404NotFound, "area_no_encontrada", ex.Message),
-        TrabajadorDuplicadoException => Error(StatusCodes.Status409Conflict, "duplicado", ex.Message),
-        ReglaTrabajadoresException => Error(StatusCodes.Status409Conflict, "regla_trabajadores", ex.Message),
-        TrabajadoresAccesoDenegadoException => Error(StatusCodes.Status403Forbidden, "acceso_denegado", ex.Message),
-        ReglaNegocioException => Error(StatusCodes.Status400BadRequest, "datos_invalidos", ex.Message),
-        ArgumentException => Error(StatusCodes.Status400BadRequest, "datos_invalidos", ex.Message),
-        DbUpdateException => Error(
+        TrabajadorNoEncontradoException => Error(StatusCodes.Status404NotFound, "trabajador_no_encontrado", "No se encontró el trabajador."),
+        AreaTrabajoNoEncontradaException => Error(StatusCodes.Status404NotFound, "area_no_encontrada", "No se encontró el área."),
+        TrabajadorDuplicadoException => Error(StatusCodes.Status409Conflict, "duplicado", "Ya existe un registro con esos datos."),
+        ReglaTrabajadoresException => Error(StatusCodes.Status409Conflict, "regla_trabajadores", "La operación entra en conflicto con el estado actual."),
+        TrabajadoresAccesoDenegadoException => Error(StatusCodes.Status403Forbidden, "acceso_denegado", "No tienes permiso para esta operación."),
+        ReglaNegocioException => Error(StatusCodes.Status400BadRequest, "datos_invalidos", "Revisa los datos ingresados."),
+        ArgumentException => Error(StatusCodes.Status400BadRequest, "datos_invalidos", "Revisa los datos ingresados."),
+        DbUpdateException { InnerException: Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation or Npgsql.PostgresErrorCodes.ForeignKeyViolation } } => Error(
             StatusCodes.Status409Conflict,
             "conflicto_datos",
             "La identificación o el nombre del área ya existe, o el área está en uso."),
@@ -251,5 +251,5 @@ public static class TrabajadoresEndpoints
     };
 
     private static IResult Error(int estado, string codigo, string mensaje)
-        => Results.Json(new RespuestaError { Codigo = codigo, Mensaje = mensaje }, statusCode: estado);
+        => ErroresOperaciones.Error(estado, codigo, mensaje);
 }

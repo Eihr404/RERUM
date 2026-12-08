@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Rerum.Application.Abstractions;
-using Rerum.Contracts.Comun;
+using Rerum.Server.Errores;
 
 namespace Rerum.Server.Autorizacion;
 
@@ -28,11 +28,8 @@ public static class MiddlewareSoloLectura
                 && !EsRutaAutenticacionPermitida(contexto.Request.Path))
             {
                 contexto.Response.StatusCode = StatusCodes.Status403Forbidden;
-                await contexto.Response.WriteAsJsonAsync(new RespuestaError
-                {
-                    Codigo = "solo_lectura",
-                    Mensaje = "La cuenta está en modo de solo lectura y no puede modificar datos."
-                }).ConfigureAwait(false);
+                await ErrorApi.EscribirAsync(contexto, StatusCodes.Status403Forbidden,
+                    "solo_lectura", "La cuenta está en modo de solo lectura y no puede modificar datos.").ConfigureAwait(false);
                 return;
             }
 

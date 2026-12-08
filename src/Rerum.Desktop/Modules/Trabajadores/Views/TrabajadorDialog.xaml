@@ -1,0 +1,27 @@
+<Window x:Class="Rerum.Desktop.Modules.Trabajadores.Views.TrabajadorDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Trabajador" Width="600" Height="650" MinHeight="560"
+        WindowStartupLocation="CenterOwner" ResizeMode="CanResize"
+        Background="{DynamicResource Fondo}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28">
+            <TextBlock x:Name="Titulo" Text="Nuevo trabajador" Style="{StaticResource TituloPagina}" Margin="0,0,0,18" />
+            <Label Content="Identificación" Target="{Binding ElementName=Identificacion}" Padding="0,0,0,4" />
+            <TextBox x:Name="Identificacion" MaxLength="20" AutomationProperties.Name="Identificación del trabajador" />
+            <Label Content="Nombres" Target="{Binding ElementName=Nombres}" Padding="0,0,0,4" Margin="0,12,0,6" />
+            <TextBox x:Name="Nombres" MaxLength="200" AutomationProperties.Name="Nombres del trabajador" />
+            <Label Content="Área de trabajo" Target="{Binding ElementName=Area}" Padding="0,0,0,4" Margin="0,12,0,6" />
+            <ComboBox x:Name="Area" DisplayMemberPath="Nombre" SelectedValuePath="Id"
+                      AutomationProperties.Name="Área de trabajo del trabajador" />
+            <Label Content="Contacto" Target="{Binding ElementName=Contacto}" Padding="0,0,0,4" Margin="0,12,0,6" />
+            <TextBox x:Name="Contacto" MaxLength="100" AutomationProperties.Name="Contacto del trabajador" />
+            <CheckBox x:Name="Activo" Content="Trabajador activo" IsChecked="True" Margin="0,16,0,0" />
+            <TextBlock x:Name="Error" Foreground="{DynamicResource Error}" TextWrapping="Wrap" Margin="0,14,0,0" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+                <Button Content="Cancelar" IsCancel="True" Style="{StaticResource BotonSecundario}" Margin="0,0,8,0" />
+                <Button Content="Guardar" Click="Guardar_Click" IsDefault="True" Style="{StaticResource BotonPrimario}" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</Window>

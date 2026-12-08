@@ -270,6 +270,141 @@ public sealed class PersistenciaTests : IClassFixture<BaseDatosFixture>
         Assert.Equal("127.0.0.1", altaCategoria.DireccionIp);
         Assert.Equal("PC-PRUEBA", altaCategoria.Equipo);
         Assert.Equal(categoria.Id.ToString(CultureInfo.InvariantCulture), altaCategoria.IdEntidad);
+
+        usuario.DebeCambiarPassword = true;
+        await contexto.SaveChangesAsync();
+        var cambios = await unidad.Auditoria.ListarPorEntidadAsync("administracion", usuario.Id.ToString(CultureInfo.InvariantCulture));
+        var actualizacion = Assert.Single(cambios, a => a.Accion == "ACTUALIZAR");
+        Assert.Equal(usuario.Id, actualizacion.IdUsuario);
+        Assert.Contains("\"DebeCambiarPassword\":false", actualizacion.DatosAntes);
+        Assert.Contains("\"DebeCambiarPassword\":true", actualizacion.DatosDespues);
+        Assert.Equal(2, cambios.Count);
+
+        usuario.IntentosFallidos++;
+        contexto.Auditorias.Add(new Auditoria
+        {
+            Accion = "LOGIN_FALLIDO",
+            Entidad = "ADMINISTRACION",
+            IdEntidad = usuario.Id.ToString(CultureInfo.InvariantCulture)
+        });
+        await contexto.SaveChangesAsync();
+        Assert.Equal(2, (await unidad.Auditoria.ListarPorEntidadAsync(
+            "administracion", usuario.Id.ToString(CultureInfo.InvariantCulture))).Count);
+        Assert.Single(await unidad.Auditoria.ListarPorEntidadAsync(
+            "ADMINISTRACION", usuario.Id.ToString(CultureInfo.InvariantCulture)));
+    }
+
+    [PruebaPostgresFact]
+    public async Task FalloAlInsertarAuditoriaDeAltaRevierteLaEntidadGenerada()
+    {
+        string nombre = $"Bodega rollback {NuevoSufijo()}";
+        _fixture.ContextoAuditoria.IdUsuario = int.MaxValue;
+        try
+        {
+            await using var escritura = _fixture.CrearContexto();
+            var categoria = new CategoriaArea { NombreArea = nombre, CodigoPrefijo = "RB1" };
+            escritura.CategoriasArea.Add(categoria);
+            await Assert.ThrowsAsync<DbUpdateException>(() => escritura.SaveChangesAsync());
+            Assert.True(categoria.Id > 0);
+            await using var lectura = _fixture.CrearContexto();
+            Assert.False(await lectura.CategoriasArea.AnyAsync(c => c.NombreArea == nombre));
+            string identificador = categoria.Id.ToString(CultureInfo.InvariantCulture);
+            Assert.False(await lectura.Auditorias.AnyAsync(a => a.Entidad == "categoria_area" && a.IdEntidad == identificador));
+        }
+        finally
+        {
+            _fixture.ContextoAuditoria.IdUsuario = null;
+        }
+    }
+
+    [PruebaPostgresFact]
+    public async Task FalloDeAuditoriaEnUnidadDeTrabajoNoDejaUnaAltaParcial()
+    {
+        string nombre = $"Área transaccional {NuevoSufijo()}";
+        _fixture.ContextoAuditoria.IdUsuario = int.MaxValue;
+        try
+        {
+            await using var contexto = _fixture.CrearContexto();
+            await using var unidad = new UnidadDeTrabajo(contexto);
+            await unidad.IniciarTransaccionAsync();
+            var area = new AreaProveedor { Nombre = nombre };
+            await unidad.AreasProveedor.AgregarAsync(area);
+            await Assert.ThrowsAsync<DbUpdateException>(() => unidad.GuardarCambiosAsync());
+            await unidad.ConfirmarTransaccionAsync();
+            await using var lectura = _fixture.CrearContexto();
+            Assert.False(await lectura.AreasProveedor.AnyAsync(a => a.Nombre == nombre));
+        }
+        finally
+        {
+            _fixture.ContextoAuditoria.IdUsuario = null;
+        }
+    }
+
+    [PruebaPostgresFact]
+    public async Task CuentaAfectadaHistoricaNoSePresentaNiFiltraComoActor()
+    {
+        await using var contexto = _fixture.CrearContexto();
+        var cuenta = CrearUsuario(NuevoSufijo());
+        contexto.Usuarios.Add(cuenta);
+        await contexto.SaveChangesAsync();
+        var registro = new Auditoria
+        {
+            IdUsuario = cuenta.Id,
+            IdEntidad = cuenta.Id.ToString(CultureInfo.InvariantCulture),
+            Accion = "login_fallido",
+            Entidad = "ADMINISTRACION"
+        };
+        contexto.Auditorias.Add(registro);
+        await contexto.SaveChangesAsync();
+        var repo = new Rerum.Infrastructure.Persistence.Repositorios.AuditoriaRepositorio(contexto);
+        var detalle = await repo.ObtenerDetalleAsync(registro.Id, CancellationToken.None);
+        Assert.NotNull(detalle);
+        Assert.Null(detalle.Registro.Actor);
+        Assert.Null(detalle.Registro.UsuarioActor);
+        Assert.Equal(cuenta.Id, detalle.Registro.CuentaAfectada);
+        Assert.Equal(cuenta.Username, detalle.Registro.UsuarioAfectado);
+        var filtro = new Rerum.Application.Auditorias.FiltroAuditoria(
+            null, null, cuenta.Id, "LOGIN_FALLIDO", "administracion", 1, 20);
+        var (_, total) = await repo.ListarAsync(filtro, CancellationToken.None);
+        Assert.Equal(0, total);
+    }
+
+    [PruebaPostgresFact]
+    public async Task ConsultaAuditoriaPaginaYRedactaInstantaneasHistoricas()
+    {
+        await using var contexto = _fixture.CrearContexto();
+        string entidad = $"prueba_{NuevoSufijo()}";
+        DateTimeOffset fecha = new(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
+        var primero = new Auditoria
+        {
+            Entidad = entidad,
+            Accion = "ACTUALIZAR",
+            FechaHora = fecha,
+            DatosAntes = """{"activo":true,"credencial":"sintetica"}""",
+            DatosDespues = """{"activo":false,"nombre":"dato innecesario"}"""
+        };
+        var segundo = new Auditoria { Entidad = entidad, Accion = "ACTUALIZAR", FechaHora = fecha };
+        var otro = new Auditoria { Entidad = entidad, Accion = "ACTUALIZAR_RECHAZADO", FechaHora = fecha };
+        segundo.Entidad = entidad.ToUpperInvariant();
+        segundo.Accion = "actualizar";
+        contexto.Auditorias.AddRange(primero, segundo, otro);
+        await contexto.SaveChangesAsync();
+
+        var repo = new Rerum.Infrastructure.Persistence.Repositorios.AuditoriaRepositorio(contexto);
+        var filtro = new Rerum.Application.Auditorias.FiltroAuditoria(fecha, fecha, null, " Actualizar ", entidad, 1, 1);
+        var (pagina, total) = await repo.ListarAsync(filtro, CancellationToken.None);
+        Assert.Equal(2, total);
+        Assert.Equal(Math.Max(primero.Id, segundo.Id), Assert.Single(pagina).Id);
+        var (siguiente, _) = await repo.ListarAsync(filtro with { Pagina = 2 }, CancellationToken.None);
+        Assert.Equal(Math.Min(primero.Id, segundo.Id), Assert.Single(siguiente).Id);
+        var detalle = await repo.ObtenerDetalleAsync(primero.Id, CancellationToken.None);
+        Assert.NotNull(detalle);
+        Assert.Contains("\"activo\":true", detalle.Antes);
+        Assert.Contains("\"activo\":false", detalle.Despues);
+        Assert.DoesNotContain("sintetica", detalle.Antes);
+        Assert.DoesNotContain("dato innecesario", detalle.Despues);
+        segundo.Accion = "CAMBIADO";
+        await Assert.ThrowsAsync<InvalidOperationException>(() => contexto.SaveChangesAsync());
     }
 
     [PruebaPostgresFact]

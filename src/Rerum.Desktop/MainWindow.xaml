@@ -1,198 +1,15 @@
-feature/usuarios-permisos
-﻿<Window x:Class="Rerum.Desktop.MainWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d"
-        Title="RERUM — Inventario Dos Hemisferios"
-        Width="1140"
-        Height="740"
-        MinWidth="920"
-        MinHeight="620"
-        WindowStartupLocation="CenterScreen"
-        Background="{StaticResource BrushFondo}"
-        UseLayoutRounding="True">
-
-  <Grid>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="76" />
-      <RowDefinition Height="*" />
-    </Grid.RowDefinitions>
-
-    <!-- Barra superior con identidad de la sesión y cierre controlado -->
-    <Border Grid.Row="0"
-            Background="{StaticResource BrushNavy}"
-            Padding="28,0">
-      <DockPanel VerticalAlignment="Center">
-        <TextBlock Text="RERUM"
-                   FontFamily="Segoe UI"
-                   FontSize="24"
-                   FontWeight="Bold"
-                   Foreground="White"
-                   VerticalAlignment="Center"
-                   DockPanel.Dock="Left" />
-
-        <StackPanel Orientation="Horizontal"
-                    HorizontalAlignment="Right"
-                    VerticalAlignment="Center"
-                    DockPanel.Dock="Right">
-          <Button Content="Usuarios"
-                  Click="OnAbrirUsuariosClick"
-                  Visibility="{Binding PuedeGestionarUsuarios, Converter={StaticResource BoolAVisibilidad}}"
-                  Style="{StaticResource BotonSecundario}"
-                  MinHeight="40"
-                  Padding="14,6"
-                  Margin="0,0,12,0"
-                  AutomationProperties.Name="Gestionar usuarios y permisos" />
-          <TextBlock Text="{Binding NombreVisible}"
-                     FontFamily="Segoe UI"
-                     FontSize="16"
-                     FontWeight="SemiBold"
-                     Foreground="White"
-                     VerticalAlignment="Center"
-                     Margin="0,0,12,0"
-                     AutomationProperties.Name="Usuario autenticado" />
-
-          <Border Background="#22FFFFFF"
-                  CornerRadius="6"
-                  Padding="10,4"
-                  VerticalAlignment="Center"
-                  Margin="0,0,8,0">
-            <TextBlock Text="{Binding RolVisible}"
-                       FontFamily="Segoe UI"
-                       FontSize="14"
-                       FontWeight="SemiBold"
-                       Foreground="#E2E8F0" />
-          </Border>
-
-          <Border Visibility="{Binding EsPresidente, Converter={StaticResource BoolAVisibilidad}}"
-                  Background="{StaticResource BrushTeal}"
-                  CornerRadius="6"
-                  Padding="10,4"
-                  VerticalAlignment="Center"
-                  Margin="0,0,8,0">
-            <TextBlock Text="Presidente"
-                       FontFamily="Segoe UI"
-                       FontSize="14"
-                       FontWeight="SemiBold"
-                       Foreground="White" />
-          </Border>
-
-          <Border Visibility="{Binding EsSoloLectura, Converter={StaticResource BoolAVisibilidad}}"
-                  Background="{StaticResource BrushErrorFondo}"
-                  CornerRadius="6"
-                  Padding="10,4"
-                  VerticalAlignment="Center"
-                  Margin="0,0,12,0">
-            <TextBlock Text="Solo lectura"
-                       FontFamily="Segoe UI"
-                       FontSize="14"
-                       FontWeight="SemiBold"
-                       Foreground="{StaticResource BrushErrorTexto}" />
-          </Border>
-
-          <Button Content="Cerrar sesión"
-                  Command="{Binding CerrarSesionCommand}"
-                  Style="{StaticResource BotonSecundario}"
-                  MinHeight="40"
-                  Padding="14,6"
-                  AutomationProperties.Name="Cerrar sesión" />
-        </StackPanel>
-      </DockPanel>
-    </Border>
-
-    <!-- Panel de estado de sesión en el cliente -->
-    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-      <StackPanel Margin="36" MaxWidth="920">
-        <!-- Aviso para cuentas en modo solo lectura -->
-        <Border Visibility="{Binding EsSoloLectura, Converter={StaticResource BoolAVisibilidad}}"
-                Background="{StaticResource BrushErrorFondo}"
-                BorderBrush="{StaticResource BrushErrorBorde}"
-                BorderThickness="1.5"
-                CornerRadius="10"
-                Padding="16"
-                Margin="0,0,0,20">
-          <TextBlock Text="Cuenta en modo solo lectura: las operaciones de creación, edición, aprobación y baja están deshabilitadas."
-                     FontFamily="Segoe UI"
-                     FontSize="16"
-                     FontWeight="SemiBold"
-                     Foreground="{StaticResource BrushErrorTexto}"
-                     TextWrapping="Wrap" />
-        </Border>
-
-        <!-- Aviso de conectividad temporal -->
-        <Border Visibility="{Binding TieneAvisoConexion, Converter={StaticResource BoolAVisibilidad}}"
-                Background="{StaticResource BrushErrorFondo}"
-                BorderBrush="{StaticResource BrushErrorBorde}"
-                BorderThickness="1.5"
-                CornerRadius="10"
-                Padding="16"
-                Margin="0,0,0,20">
-          <TextBlock Text="{Binding AvisoConexion}"
-                     FontFamily="Segoe UI"
-                     FontSize="15"
-                     FontWeight="SemiBold"
-                     Foreground="{StaticResource BrushErrorTexto}"
-                     TextWrapping="Wrap" />
-        </Border>
-
-        <Border Background="{StaticResource BrushSuperficie}"
-                BorderBrush="{StaticResource BrushLinea}"
-                BorderThickness="1"
-                CornerRadius="12"
-                Padding="32">
-          <StackPanel>
-            <TextBlock Text="Sesión iniciada correctamente"
-                       Style="{StaticResource TituloPantalla}"
-                       Margin="0,0,0,10" />
-
-            <TextBlock Text="{Binding ResumenSesion}"
-                       Style="{StaticResource SubtituloPantalla}"
-                       Margin="0,0,0,24" />
-
-            <Grid Margin="0,0,0,24">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="20" />
-                <ColumnDefinition Width="*" />
-              </Grid.ColumnDefinitions>
-
-              <Border Grid.Column="0"
-                      Background="{StaticResource BrushFondo}"
-                      BorderBrush="{StaticResource BrushLinea}"
-                      BorderThickness="1"
-                      CornerRadius="10"
-                      Padding="18">
-                <StackPanel>
-                  <TextBlock Text="Estado de sesión"
-                             Style="{StaticResource EtiquetaCampo}" />
-                  <TextBlock Text="{Binding EstadoSesionTexto}"
-                             FontFamily="Segoe UI"
-                             FontSize="17"
-                             FontWeight="SemiBold"
-                             Foreground="{StaticResource BrushNavy}"
-                             TextWrapping="Wrap" />
-                </StackPanel>
-              </Border>
-
-              <Border Grid.Column="2"
-                      Background="{StaticResource BrushFondo}"
-                      BorderBrush="{StaticResource BrushLinea}"
-                      BorderThickness="1"
-                      CornerRadius="10"
-                      Padding="18">
-                <StackPanel>
-                  <TextBlock Text="Última verificación (Ecuador)"
-                             Style="{StaticResource EtiquetaCampo}" />
-                  <TextBlock Text="{Binding UltimaVerificacionTexto}"
-                             FontFamily="Segoe UI"
-                             FontSize="17"
-                             FontWeight="SemiBold"
-                             Foreground="{StaticResource BrushNavy}" />
-=======
 <Window x:Class="Rerum.Desktop.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Name="VentanaShell"
         xmlns:views="clr-namespace:Rerum.Desktop.Views"
+        xmlns:modelos="clr-namespace:Rerum.Desktop.ViewModels"
+        xmlns:movimientos="clr-namespace:Rerum.Desktop.Modules.Movimientos"
+        xmlns:trabajadores="clr-namespace:Rerum.Desktop.Modules.Trabajadores.Views"
+        xmlns:catalogos="clr-namespace:Rerum.Desktop.Modules.Catalogos.Views"
+        xmlns:productos="clr-namespace:Rerum.Desktop.Modules.Productos"
+        xmlns:adquisiciones="clr-namespace:Rerum.Desktop.Modules.Adquisiciones"
+        xmlns:usuarios="clr-namespace:Rerum.Desktop.Modules.Usuarios.Views"
+        xmlns:conexion="clr-namespace:Rerum.Desktop.Services.Conexion"
+        xmlns:prestamos="clr-namespace:Rerum.Desktop.Modules.Prestamos.Views"
         Title="RERUM" Width="1320" Height="760" MinWidth="820" MinHeight="480"
         WindowStartupLocation="CenterScreen" Background="{DynamicResource Fondo}"
         FontFamily="{StaticResource FuenteRerum}" FontSize="14" Foreground="{DynamicResource Texto}">
@@ -298,7 +115,6 @@ feature/usuarios-permisos
                                        Visibility="{Binding Expandido, Converter={StaticResource VisibleSi}}" />
                         </StackPanel>
                     </Button>
-
                 </StackPanel>
                 <ListBox ItemsSource="{Binding Source={StaticResource Navegacion}}" SelectedItem="{Binding Ruta}"
                          ItemContainerStyle="{StaticResource RutaMenu}" AutomationProperties.Name="Módulos"
@@ -402,11 +218,90 @@ feature/usuarios-permisos
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <Grid Margin="{StaticResource PaddingPagina}">
                     <views:DashboardView Visibility="{Binding EnInicio, Converter={StaticResource VisibleSi}}" />
+                    <ContentControl Content="{Binding DataContext.ContenidoProveedores, ElementName=VentanaShell}"
+                                    Visibility="{Binding DataContext.EnProveedores, ElementName=VentanaShell, Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
+                        <ContentControl.Resources>
+                            <DataTemplate DataType="{x:Type conexion:ContextoModulo}"><adquisiciones:ProveedoresView /></DataTemplate>
+                        </ContentControl.Resources>
+                    </ContentControl>
+                    <ContentControl Content="{Binding DataContext.ContenidoMovimientos, ElementName=VentanaShell}"
+                                    Visibility="{Binding DataContext.EnMovimientos, ElementName=VentanaShell, Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
+                        <ContentControl.ContentTemplate>
+                            <DataTemplate DataType="{x:Type conexion:ContextoModulo}"><movimientos:MovimientosView /></DataTemplate>
+                        </ContentControl.ContentTemplate>
+                    </ContentControl>
+
+                    <ContentControl Content="{Binding DataContext.ContenidoCompras, ElementName=VentanaShell}"
+                                    Visibility="{Binding DataContext.EnCompras, ElementName=VentanaShell, Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
+                        <ContentControl.Resources>
+                            <DataTemplate DataType="{x:Type conexion:ContextoModulo}"><adquisiciones:ComprasView /></DataTemplate>
+                        </ContentControl.Resources>
+                    </ContentControl>
+                    <ContentControl Content="{Binding DataContext.ContenidoProductos, ElementName=VentanaShell}"
+                                    Visibility="{Binding DataContext.EnProductos, ElementName=VentanaShell, Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
+                        <ContentControl.Resources>
+                            <DataTemplate DataType="{x:Type conexion:ContextoModulo}"><productos:ProductosView /></DataTemplate>
+                        </ContentControl.Resources>
+                    </ContentControl>
+                    <ContentControl Content="{Binding DataContext.ContenidoCatalogos, ElementName=VentanaShell}"
+                                    Visibility="{Binding DataContext.EnCatalogos, ElementName=VentanaShell, Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
+                        <ContentControl.Resources>
+                            <DataTemplate DataType="{x:Type conexion:ContextoModulo}"><catalogos:CatalogosInventarioView /></DataTemplate>
+                        </ContentControl.Resources>
+                    </ContentControl>
+                    <ContentControl Content="{Binding DataContext.ContenidoTrabajadores, ElementName=VentanaShell}"
+                                    Visibility="{Binding DataContext.EnTrabajadores, ElementName=VentanaShell, Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
+                        <ContentControl.Resources>
+                            <DataTemplate DataType="{x:Type conexion:ContextoModulo}"><trabajadores:TrabajadoresView /></DataTemplate>
+                        </ContentControl.Resources>
+                    </ContentControl>
+                    <ContentControl Content="{Binding DataContext.ContenidoUsuarios, ElementName=VentanaShell}"
+                                    Visibility="{Binding DataContext.EnUsuarios, ElementName=VentanaShell, Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
+                        <ContentControl.Resources>
+                            <DataTemplate DataType="{x:Type conexion:ContextoModulo}"><usuarios:UsuariosView /></DataTemplate>
+                        </ContentControl.Resources>
+                    </ContentControl>
+                    <ContentControl x:Name="ModuloPrestamos" Content="{Binding DataContext.ContenidoPrestamos, ElementName=VentanaShell}"
+                                    Visibility="{Binding DataContext.EnRutaPrestamos, ElementName=VentanaShell, Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
+                        <ContentControl.Resources>
+                            <DataTemplate DataType="{x:Type prestamos:PrestamosModulo}"><prestamos:PrestamosView /></DataTemplate>
+                        </ContentControl.Resources>
+                    </ContentControl>
+                    <ContentControl x:Name="ModuloDevoluciones" Content="{Binding DataContext.ContenidoDevoluciones, ElementName=VentanaShell}"
+                                    Visibility="{Binding DataContext.EnRutaDevoluciones, ElementName=VentanaShell, Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
+                        <ContentControl.Resources>
+                            <DataTemplate DataType="{x:Type prestamos:PrestamosModulo}"><prestamos:PrestamosView /></DataTemplate>
+                        </ContentControl.Resources>
+                    </ContentControl>
                     <StackPanel>
                         <StackPanel.Style>
                             <Style TargetType="StackPanel">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding EnInicio}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding EnProveedores}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding EnPrestamos}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding EnMovimientos}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding EnCompras}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding EnProductos}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding EnCatalogos}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding EnTrabajadores}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding EnUsuarios}" Value="True">
                                         <Setter Property="Visibility" Value="Collapsed" />
                                     </DataTrigger>
                                 </Style.Triggers>
@@ -420,6 +315,12 @@ feature/usuarios-permisos
                                         <Style TargetType="TextBlock" BasedOn="{StaticResource EstadoVacio}">
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding EnConfiguracion}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding EnAuditoria}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding EnConsulta}" Value="True">
                                                     <Setter Property="Visibility" Value="Collapsed" />
                                                 </DataTrigger>
                                             </Style.Triggers>
@@ -436,6 +337,23 @@ feature/usuarios-permisos
                                                 Style="{StaticResource BotonSecundario}" Margin="0,0,0,7" />
                                     </WrapPanel>
                                 </StackPanel>
+                                <ContentControl x:Name="ModuloAuditoria"
+                                                Content="{Binding DataContext.ContenidoAuditoria, ElementName=VentanaShell}"
+                                                Visibility="{Binding DataContext.EnAuditoria, ElementName=VentanaShell,
+                                                    Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
+                                    <ContentControl.Resources>
+                                        <DataTemplate DataType="{x:Type modelos:AuditoriaViewModel}">
+                                            <views:AuditoriaView />
+                                        </DataTemplate>
+                                    </ContentControl.Resources>
+                                </ContentControl>
+                                <ContentControl Content="{Binding DataContext.ContenidoConsulta, ElementName=VentanaShell}"
+                                                Visibility="{Binding DataContext.EnConsulta, ElementName=VentanaShell, Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
+                                    <ContentControl.Resources>
+                                        <DataTemplate DataType="{x:Type views:ConsultaModulo}"><views:ConsultaOperacionesView /></DataTemplate>
+                                    </ContentControl.Resources>
+                                </ContentControl>
+
                             </Grid>
                         </Border>
                     </StackPanel>

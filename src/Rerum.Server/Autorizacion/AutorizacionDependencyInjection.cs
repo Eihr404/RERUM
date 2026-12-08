@@ -3,15 +3,24 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Rerum.Application.Aprobaciones;
 using Rerum.Application.Bajas;
+using Rerum.Application.Catalogos;
+using Rerum.Application.Compras;
 using Rerum.Application.Configuration;
+using Rerum.Application.Exportacion;
 using Rerum.Application.Importaciones;
+using Rerum.Application.Indicadores;
+using Rerum.Application.Movimientos;
 using Rerum.Application.Operaciones;
 using Rerum.Application.Prestamos;
+using Rerum.Application.Productos;
+using Rerum.Application.Proveedores;
 using Rerum.Application.Respaldos;
 using Rerum.Application.Trabajadores;
 using Rerum.Application.Usuarios;
 using Rerum.Infrastructure.Archivos;
+using Rerum.Infrastructure.Exportacion;
 using Rerum.Infrastructure.Importaciones;
+using Rerum.Infrastructure.Indicadores;
 using Rerum.Infrastructure.Respaldos;
 using Rerum.Server.Configuration;
 
@@ -28,6 +37,19 @@ public static class AutorizacionDependencyInjection
         servicios.AddScoped<IAprobacionesService, AprobacionesService>();
         servicios.AddScoped<IUsuariosAdministracionService, UsuariosAdministracionService>();
         servicios.AddScoped<ITrabajadoresService, TrabajadoresService>();
+        servicios.AddScoped<MovimientosService>();
+        servicios.AddScoped<DocumentosOperacionesService>();
+        servicios.AddScoped<IAlmacenDocumental>(proveedor =>
+        {
+            int limite = proveedor.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>()
+                .GetValue("Archivos:MaximoDocumentoBytes", 5 * 1024 * 1024);
+            return new Rerum.Infrastructure.Archivos.AlmacenDocumental(proveedor.GetRequiredService<RutasServidor>(),
+                proveedor.GetRequiredService<IComprobadorArchivos>(), Math.Clamp(limite, 1, Rerum.Infrastructure.Archivos.AlmacenDocumental.MaximoAbsolutoBytes));
+        });
+        servicios.AddScoped<CatalogosInventarioService>();
+        servicios.AddScoped<ProductosService>();
+        servicios.AddScoped<ProveedoresService>();
+        servicios.AddScoped<ComprasService>();
 
         servicios.AddSingleton(proveedor => ZonaHorariaRerum.Desde(
             proveedor.GetRequiredService<IConfiguration>()[ZonaHorariaRerum.ClaveConfiguracion]));
@@ -55,8 +77,11 @@ public static class AutorizacionDependencyInjection
             .Get<RespaldosOptions>() ?? new RespaldosOptions());
         servicios.AddSingleton<IHerramientasRespaldo>(proveedor => new HerramientasRespaldoPostgres(
             proveedor.GetRequiredService<IConfiguration>().GetConnectionString("Rerum"),
-            proveedor.GetRequiredService<RespaldosOptions>()));
+            proveedor.GetRequiredService<RespaldosOptions>(),
+            proveedor.GetRequiredService<IConfiguration>().GetConnectionString("RerumMantenimiento")));
         servicios.AddScoped<IRespaldosService, RespaldosService>();
+        servicios.AddScoped<IIndicadoresService, IndicadoresService>();
+        servicios.AddSingleton<IExportadorExcel, ExportadorExcelClosedXml>();
 
         return servicios;
     }

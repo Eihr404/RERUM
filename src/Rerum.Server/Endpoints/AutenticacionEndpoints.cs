@@ -8,6 +8,7 @@ using Rerum.Domain.Comun;
 using Rerum.Domain.Entidades;
 using Rerum.Domain.Enums;
 using Rerum.Server.Autenticacion;
+using Rerum.Server.Errores;
 
 namespace Rerum.Server.Endpoints;
 
@@ -191,13 +192,21 @@ public static class AutenticacionEndpoints
             return Error(StatusCodes.Status401Unauthorized, "no_autenticado", MensajeNoAutenticado);
         }
 
-        int revocadas = await sesiones.RevocarSesionesUsuarioAsync(
+        int revocadas;
+        try
+        {
+            revocadas = await sesiones.RevocarSesionesUsuarioAsync(
                 idUsuario,
                 idAdministrador,
                 OrigenAuditoria.AcotarEquipo(contexto.Request.Headers.UserAgent.ToString()),
                 contexto.Connection.RemoteIpAddress?.ToString(),
                 cancellationToken)
             .ConfigureAwait(false);
+        }
+        catch (Rerum.Application.Operaciones.AccesoOperacionDenegadoException)
+        {
+            return Error(StatusCodes.Status403Forbidden, "acceso_denegado", "Los permisos de la cuenta cambiaron.");
+        }
 
         return Results.Ok(new
         {
@@ -235,13 +244,7 @@ public static class AutenticacionEndpoints
     }
 
     private static IResult Error(int codigo, string codigoError, string mensaje)
-        => Results.Json(
-            new RespuestaError
-            {
-                Codigo = codigoError,
-                Mensaje = mensaje
-            },
-            statusCode: codigo);
+        => ErrorApi.Resultado(codigo, codigoError, mensaje);
 
     private static UsuarioDto MapearUsuario(Usuario usuario) => new()
     {

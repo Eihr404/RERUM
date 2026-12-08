@@ -17,6 +17,7 @@ public static class PoliticasRerum
     public const string PuedeComprar = "PuedeComprar";
     public const string PuedeDarBaja = "PuedeDarBaja";
     public const string PuedeGestionarUsuarios = "PuedeGestionarUsuarios";
+    public const string PuedeConsultarAuditoria = "PuedeConsultarAuditoria";
     public const string PuedeGestionarCatalogos = "PuedeGestionarCatalogos";
     public const string PuedeGestionarProveedores = "PuedeGestionarProveedores";
     public const string PuedeGestionarRespaldos = "PuedeGestionarRespaldos";
@@ -49,6 +50,8 @@ public static class PoliticasRerum
         opciones.AddPolicy(PuedeComprar, politica => AgregarAdministradorConEscritura(politica));
         opciones.AddPolicy(PuedeDarBaja, politica => AgregarAdministradorConEscritura(politica));
         opciones.AddPolicy(PuedeGestionarUsuarios, politica => AgregarAdministradorConEscritura(politica));
+        opciones.AddPolicy(PuedeConsultarAuditoria, politica => politica.RequireAuthenticatedUser()
+            .RequireRole("r_admin").RequireAssertion(contexto => UsuarioEnPeticion(contexto) is { Activo: true }));
         opciones.AddPolicy(PuedeGestionarCatalogos, politica => AgregarAdministradorConEscritura(politica));
         opciones.AddPolicy(PuedeGestionarProveedores, politica => AgregarAdministradorConEscritura(politica));
         opciones.AddPolicy(PuedeGestionarRespaldos, politica => AgregarAdministradorConEscritura(politica));

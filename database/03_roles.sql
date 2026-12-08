@@ -10,7 +10,13 @@
 -- Ejecutar después de 01_schema.sql y 02_seed.sql.
 -- ============================================================
 
+\set ON_ERROR_STOP on
 SET client_encoding = 'UTF8';
+
+\if :{?rol_ejecucion}
+\else
+  \set rol_ejecucion rerum_app
+\endif
 
 BEGIN;
 
@@ -68,11 +74,20 @@ GRANT UPDATE (cantidad_actual, estado) ON producto TO r_asistente;
 
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO r_asistente;
 
+-- El login de la API hereda las operaciones ordinarias, sin asumir el grupo.
+GRANT r_admin TO :"rol_ejecucion" WITH INHERIT TRUE;
+GRANT r_admin TO :"rol_ejecucion" WITH SET FALSE;
+GRANT r_admin TO :"rol_ejecucion" WITH ADMIN FALSE;
+
 -- Permisos para tablas y secuencias creadas en el futuro por el
 -- usuario que ejecuta este script.
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
     GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO r_admin;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
     GRANT USAGE, SELECT ON SEQUENCES TO r_admin;
+
+SELECT set_config('rerum.base_objetivo', current_database(), true),
+       set_config('rerum.rol_ejecucion', :'rol_ejecucion', true);
+\ir privilegios_auditoria.sql
 
 COMMIT;

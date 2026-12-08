@@ -108,6 +108,10 @@ public sealed class UsuariosPostgresTests
                 {
                     return false;
                 }
+                catch (Rerum.Application.Operaciones.AccesoOperacionDenegadoException)
+                {
+                    return false;
+                }
             }
 
             bool[] resultados = await Task.WhenAll(
@@ -117,6 +121,78 @@ public sealed class UsuariosPostgresTests
             Assert.Single(resultados, resultado => resultado);
             await using RerumDbContext final = fixture.CrearContexto();
             Assert.Equal(1, await final.Usuarios.CountAsync(usuario => usuario.Rol == RolUsuario.Admin && usuario.Activo));
+        }
+        finally
+        {
+            await fixture.DisposeAsync();
+        }
+    }
+
+    [PruebaPostgresFact]
+    public async Task LoginConcurrenteConRestablecimientoNoDejaActivaLaSesionAnterior()
+    {
+        var fixture = new BaseDatosFixture();
+        await fixture.InitializeAsync();
+        try
+        {
+            var passwords = new ServicioPassword();
+            const string anterior = "ClaveAnterior2026!";
+            const string temporal = "ClaveTemporal2026!";
+            int idAdministrador;
+            int idObjetivo;
+            await using (var inicial = fixture.CrearContexto())
+            {
+                var administrador = CrearAdministrador();
+                var objetivo = CrearAdministrador("asistente.carrera", "0102030406");
+                objetivo.Rol = RolUsuario.Asistente;
+                objetivo.EsPresidente = false;
+                objetivo.PasswordHash = passwords.Generar(anterior);
+                inicial.Usuarios.AddRange(administrador, objetivo);
+                await inicial.SaveChangesAsync();
+                idAdministrador = administrador.Id;
+                idObjetivo = objetivo.Id;
+            }
+
+            async Task LoginAsync()
+            {
+                await using var contexto = fixture.CrearContexto();
+                await using var unidad = new UnidadDeTrabajo(contexto);
+                var autenticacion = new Rerum.Application.Autenticacion.ServicioAutenticacion(unidad, passwords,
+                    new GeneradorTokenSesion(), new Rerum.Application.Configuration.AuthOptions());
+                try
+                {
+                    await autenticacion.IniciarSesionAsync(new Rerum.Application.Autenticacion.SolicitudLogin
+                    {
+                        Usuario = "asistente.carrera",
+                        Password = anterior
+                    });
+                }
+                catch (Rerum.Application.Autenticacion.AutenticacionFallidaException)
+                {
+                    // El restablecimiento puede haber confirmado antes del intento.
+                }
+            }
+
+            async Task RestablecerAsync()
+            {
+                await using var contexto = fixture.CrearContexto();
+                await using var unidad = new UnidadDeTrabajo(contexto);
+                var identidad = new ContextoUsuario();
+                identidad.Establecer(await contexto.Usuarios.AsNoTracking().SingleAsync(u => u.Id == idAdministrador));
+                var usuarios = new UsuariosAdministracionService(unidad, identidad, passwords, TimeProvider.System);
+                await usuarios.RestablecerPasswordAsync(idObjetivo, temporal);
+            }
+
+            await Task.WhenAll(LoginAsync(), RestablecerAsync());
+            await using var final = fixture.CrearContexto();
+            var cuenta = await final.Usuarios.SingleAsync(u => u.Id == idObjetivo);
+            Assert.True(cuenta.DebeCambiarPassword);
+            Assert.True(passwords.Verificar(temporal, cuenta.PasswordHash).EsValida);
+            Assert.False(await final.Sesiones.AnyAsync(s => s.IdUsuario == idObjetivo && s.Estado == EstadoSesion.Activa));
+            if (await final.Sesiones.AnyAsync(s => s.IdUsuario == idObjetivo))
+            {
+                Assert.True(await final.Auditorias.AnyAsync(a => a.Accion == "SESION_REVOCADA" && a.IdUsuario == idAdministrador));
+            }
         }
         finally
         {

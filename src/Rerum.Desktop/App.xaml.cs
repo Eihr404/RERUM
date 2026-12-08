@@ -64,8 +64,10 @@ public sealed partial class App : Application, IDisposable
 
             SesionFinalizadaEventArgs? salida;
             using (var sesion = new MainWindowViewModel(almacen, gestor))
+            using (var auditoria = new AuditoriaViewModel(_clienteApi, almacen, gestor))
             {
-                var shell = new MainWindow(conexion, sesion);
+                var modulos = new ContextoModulo(new ClienteModuloApi(_clienteApi, conexion.ObtenerTokenDestino, almacen, gestor), almacen);
+                var shell = new MainWindow(conexion, sesion, auditoria, modulos);
                 MainWindow = shell;
                 shell.ShowDialog();
                 salida = shell.MotivoSalida;

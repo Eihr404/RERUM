@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Rerum.Application.Abstractions;
+using Rerum.Application.Compras;
+using Rerum.Application.Productos;
 using Rerum.Domain.Entidades;
 using Rerum.Domain.Enums;
 
@@ -22,16 +24,19 @@ public sealed class ProductoRepositorio : Repositorio<Producto, string>, IProduc
         EstadoProducto? estado,
         int pagina,
         int tamanoPagina,
+        EstadoOperativoProducto? estadoOperativo = null,
         CancellationToken cancellationToken = default)
     {
-        IQueryable<Producto> consulta = Consultar();
+        IQueryable<Producto> consulta = Consultar().AsNoTracking().Include(producto => producto.Categoria);
 
         if (!string.IsNullOrWhiteSpace(buscar))
         {
-            string patron = $"%{buscar.Trim()}%";
+            string patron = "%" + buscar.Trim().Replace(@"\", @"\\", StringComparison.Ordinal).Replace("%", @"\%", StringComparison.Ordinal).Replace("_", @"\_", StringComparison.Ordinal) + "%";
             consulta = consulta.Where(producto =>
                 EF.Functions.ILike(producto.Nombre, patron)
-                || EF.Functions.ILike(producto.CodigoBarras, patron));
+                || EF.Functions.ILike(producto.CodigoBarras, patron)
+                || Contexto.CodigosProveedorProducto.Any(alterno => alterno.CodigoBarras == producto.CodigoBarras
+                    && EF.Functions.ILike(alterno.CodigoProveedor, patron)));
         }
 
         if (idCategoria is > 0)
@@ -51,9 +56,14 @@ public sealed class ProductoRepositorio : Repositorio<Producto, string>, IProduc
             consulta = consulta.Where(producto => producto.Estado == valorEstado);
         }
 
+        if (estadoOperativo is { } condicion)
+        {
+            consulta = consulta.Where(producto => producto.EstadoOperativo == condicion);
+        }
+
         int total = await consulta.CountAsync(cancellationToken).ConfigureAwait(false);
-        int paginaNormalizada = Math.Max(pagina, 1);
         int tamanoNormalizado = Math.Clamp(tamanoPagina, 1, TamanoPaginaMaximo);
+        int paginaNormalizada = Math.Clamp(pagina, 1, int.MaxValue / tamanoNormalizado);
 
         List<Producto> elementos = await consulta
             .OrderBy(producto => producto.Nombre)
@@ -64,6 +74,87 @@ public sealed class ProductoRepositorio : Repositorio<Producto, string>, IProduc
             .ConfigureAwait(false);
 
         return (elementos, total);
+    }
+
+    public void ActualizarEstado(Producto producto)
+        => Contexto.Entry(producto).Property(item => item.Estado).IsModified = true;
+
+    public async Task AplicarSaldoTallaAsync(string codigo, int idTalla, int cantidad, CancellationToken ct)
+    {
+        var vigente = await Contexto.TallasProducto.FindAsync([idTalla, codigo], ct).ConfigureAwait(false);
+        if (cantidad == 0)
+        {
+            if (vigente is not null)
+            {
+                Contexto.TallasProducto.Remove(vigente);
+            }
+
+            return;
+        }
+
+        if (vigente is null)
+        {
+            await Contexto.TallasProducto.AddAsync(new()
+            {
+                IdTalla = idTalla,
+                CodigoBarras = codigo,
+                CantidadTalla = cantidad
+            }, ct).ConfigureAwait(false);
+        }
+        else
+        {
+            vigente.CantidadTalla = cantidad;
+        }
+    }
+
+    public async Task RegistrarDatosAdquisicionAsync(Producto producto, DateOnly fecha, string? codigoAlternativo,
+        int? medida, IReadOnlyList<CantidadPorTalla> tallas, CancellationToken ct)
+    {
+        await Contexto.FechasProducto.AddAsync(new() { Producto = producto, Adquisicion = fecha }, ct).ConfigureAwait(false);
+        if (codigoAlternativo is not null)
+        {
+            await Contexto.CodigosProveedorProducto.AddAsync(new()
+            { Producto = producto, CodigoProveedor = codigoAlternativo }, ct).ConfigureAwait(false);
+        }
+
+        if (medida is int idMedida)
+        {
+            await Contexto.MedidasProducto.AddAsync(new()
+            { Producto = producto, IdMedida = idMedida }, ct).ConfigureAwait(false);
+        }
+
+        foreach (var talla in tallas)
+        {
+            await Contexto.TallasProducto.AddAsync(new()
+            { Producto = producto, IdTalla = talla.IdTalla, CantidadTalla = talla.Cantidad }, ct).ConfigureAwait(false);
+        }
+    }
+
+    public Task<bool> CodigoEsAmbiguoAsync(string codigo, CancellationToken ct)
+        => Contexto.CodigosProveedorProducto.AnyAsync(item => item.CodigoProveedor == codigo && item.CodigoBarras != codigo
+            && Contexto.Productos.Any(producto => producto.CodigoBarras == codigo), ct);
+
+    public async Task<DetalleProducto?> ObtenerDetalleAsync(string codigo, CancellationToken ct)
+    {
+        var consulta = Consultar().AsNoTracking().Include(item => item.Categoria);
+        Producto? producto = await consulta.SingleOrDefaultAsync(item => item.CodigoBarras == codigo, ct).ConfigureAwait(false)
+            ?? await consulta.SingleOrDefaultAsync(item => Contexto.CodigosProveedorProducto.Any(alterno =>
+                alterno.CodigoProveedor == codigo && alterno.CodigoBarras == item.CodigoBarras), ct).ConfigureAwait(false);
+        if (producto is null)
+        {
+            return null;
+        }
+
+        string clave = producto.CodigoBarras;
+        var codigos = await Contexto.CodigosProveedorProducto.Where(item => item.CodigoBarras == clave)
+            .OrderBy(item => item.CodigoProveedor).Select(item => item.CodigoProveedor).ToListAsync(ct).ConfigureAwait(false);
+        var medidas = await Contexto.MedidasProducto.Where(item => item.CodigoBarras == clave && item.Medida != null)
+            .Select(item => item.Medida!).OrderBy(item => item.Nombre).AsNoTracking().ToListAsync(ct).ConfigureAwait(false);
+        var tallas = await Contexto.TallasProducto.AsNoTracking().Include(item => item.Talla)
+            .Where(item => item.CodigoBarras == clave).OrderBy(item => item.IdTalla).ToListAsync(ct).ConfigureAwait(false);
+        var fechas = await Contexto.FechasProducto.AsNoTracking().Where(item => item.CodigoBarras == clave)
+            .OrderBy(item => item.Adquisicion).ThenBy(item => item.Id).ToListAsync(ct).ConfigureAwait(false);
+        return new(producto, codigos, medidas, tallas, fechas);
     }
 
     public async Task<bool> ExisteAsync(
@@ -118,6 +209,9 @@ public sealed class CategoriaAreaRepositorio : Repositorio<CategoriaArea, int>, 
     {
     }
 
+    public Task<int> EditarCatalogoAsync(int id, string nombre, string prefijo, CancellationToken ct)
+        => Consultar().Where(item => item.Id == id).ExecuteUpdateAsync(cambio => cambio.SetProperty(item => item.NombreArea, nombre).SetProperty(item => item.CodigoPrefijo, prefijo), ct);
+
     public async Task<bool> ExisteAsync(
         string nombreArea,
         string codigoPrefijo,
@@ -142,6 +236,9 @@ public sealed class ProveedorRepositorio : Repositorio<Proveedor, int>, IProveed
         : base(contexto)
     {
     }
+
+    protected override IQueryable<Proveedor> ConsultaPaginada
+        => Consultar().AsNoTracking().Include(item => item.AreaProveedor);
 
     public async Task<bool> ExisteCodigoAsync(
         string codigo,
@@ -182,6 +279,9 @@ public sealed class MedidaRepositorio : Repositorio<Medida, int>, IMedidaReposit
         : base(contexto)
     {
     }
+
+    public Task<int> EditarCatalogoAsync(int id, string nombre, CancellationToken ct)
+        => Consultar().Where(item => item.Id == id).ExecuteUpdateAsync(cambio => cambio.SetProperty(item => item.Nombre, nombre), ct);
 }
 
 /// <summary>Repositorio de tallas.</summary>
@@ -191,6 +291,9 @@ public sealed class TallaRepositorio : Repositorio<Talla, int>, ITallaRepositori
         : base(contexto)
     {
     }
+
+    public Task<int> EditarCatalogoAsync(int id, string nombre, CancellationToken ct)
+        => Consultar().Where(item => item.Id == id).ExecuteUpdateAsync(cambio => cambio.SetProperty(item => item.Nombre, nombre), ct);
 }
 
 /// <summary>Repositorio de áreas de proveedor.</summary>

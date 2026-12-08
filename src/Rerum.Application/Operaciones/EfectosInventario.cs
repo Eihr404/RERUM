@@ -11,7 +11,7 @@ internal static class EfectosInventario
     public const string MotivoCierrePorPerdida = "Cerrado por pérdida";
 
     public static Task BloquearActivosAsync(IUnidadDeTrabajo unidad, CancellationToken cancellationToken)
-        => unidad.BloquearAprobacionAsync(ClaveBloqueoActivos, 1, cancellationToken);
+        => unidad.BloquearOperacionAsync(ClaveBloqueoActivos, 1, cancellationToken);
 
     public static async Task<EstadoPrestamo> ObtenerEstadoAsync(
         IUnidadDeTrabajo unidad,
@@ -42,7 +42,7 @@ internal static class EfectosInventario
             }
 
             producto.MarcarPrestado();
-            unidad.Productos.Actualizar(producto);
+            unidad.Productos.ActualizarEstado(producto);
         }
     }
 
@@ -59,7 +59,7 @@ internal static class EfectosInventario
             if (producto is { Estado: EstadoProducto.Prestado })
             {
                 producto.MarcarDisponible();
-                unidad.Productos.Actualizar(producto);
+                unidad.Productos.ActualizarEstado(producto);
             }
         }
     }
