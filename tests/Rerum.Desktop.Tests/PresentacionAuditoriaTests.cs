@@ -495,6 +495,29 @@ public sealed class PresentacionAuditoriaTests
         var ventana = new MainWindow(conexion, sesion, auditoria, new ContextoModulo(new ClienteModuloApi(cliente), almacen));
         ventana.Measure(new Size(1000, 700));
         var shell = Assert.IsType<ShellViewModel>(ventana.DataContext);
+        var inicio = Assert.IsType<DashboardView>(ventana.FindName("ModuloInicio"));
+        var rutasInicio = new Dictionary<string, ContentControl>
+        {
+            ["Productos"] = Assert.IsType<ContentControl>(ventana.FindName("ModuloProductos")),
+            ["Categorías y áreas"] = Assert.IsType<ContentControl>(ventana.FindName("ModuloCatalogos")),
+            ["Alertas de stock"] = Assert.IsType<ContentControl>(ventana.FindName("ModuloAlertasStock")),
+            ["Reportes"] = Assert.IsType<ContentControl>(ventana.FindName("ModuloReportes")),
+            ["Compras"] = Assert.IsType<ContentControl>(ventana.FindName("ModuloCompras")),
+            ["Movimientos"] = Assert.IsType<ContentControl>(ventana.FindName("ModuloMovimientos")),
+            ["Préstamos"] = Assert.IsType<ContentControl>(ventana.FindName("ModuloPrestamos")),
+            ["Devoluciones"] = Assert.IsType<ContentControl>(ventana.FindName("ModuloDevoluciones"))
+        };
+        foreach ((string titulo, ContentControl vista) in rutasInicio)
+        {
+            shell.Ruta = Assert.Single(shell.Rutas, ruta => ruta.Titulo == titulo);
+            Assert.Equal(Visibility.Collapsed, inicio.Visibility);
+            Assert.Equal(Visibility.Visible, vista.Visibility);
+            Assert.All(rutasInicio.Where(par => par.Key != titulo), par => Assert.Equal(Visibility.Collapsed, par.Value.Visibility));
+        }
+
+        shell.Ruta = Assert.Single(shell.Rutas, ruta => ruta.Titulo == "Inicio");
+        Assert.Equal(Visibility.Visible, inicio.Visibility);
+        Assert.All(rutasInicio.Values, vista => Assert.Equal(Visibility.Collapsed, vista.Visibility));
         var modulo = Assert.IsType<ContentControl>(ventana.FindName("ModuloAuditoria"));
         var prestamos = Assert.IsType<ContentControl>(ventana.FindName("ModuloPrestamos"));
         var devoluciones = Assert.IsType<ContentControl>(ventana.FindName("ModuloDevoluciones"));
@@ -509,6 +532,12 @@ public sealed class PresentacionAuditoriaTests
             Assert.Equal("Devoluciones", Assert.IsType<PrestamosModulo>(devoluciones.Content).Ruta);
             Assert.Null(prestamos.Content);
         }
+        shell.NavegarA("Pr\u00E9stamos", "ATRASADO");
+        Assert.Equal("ATRASADO", Assert.IsType<PrestamosModulo>(prestamos.Content).EstadoInicial);
+        shell.NavegarA("Inicio");
+        shell.NavegarA("Pr\u00E9stamos");
+        Assert.Null(Assert.IsType<PrestamosModulo>(prestamos.Content).EstadoInicial);
+
         var rutaAuditoria = Assert.Single(shell.Rutas, r => r.Titulo == "Historial y auditoría");
         foreach (string ruta in new[] { "Inicio", "Compras", "Reportes", "Productos", "Configuración" })
         {

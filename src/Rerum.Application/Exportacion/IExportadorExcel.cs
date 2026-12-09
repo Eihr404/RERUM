@@ -4,4 +4,7 @@ namespace Rerum.Application.Exportacion;
 public interface IExportadorExcel
 {
     byte[] ExportarTabla(string nombreHoja, IReadOnlyList<string> encabezados, IReadOnlyList<IReadOnlyList<string>> filas);
+
+    byte[] ExportarTablaConTipos(string nombreHoja, IReadOnlyList<string> encabezados,
+        IReadOnlyList<IReadOnlyList<object?>> filas);
 }

@@ -9,6 +9,10 @@
     <SolidColorBrush x:Key="TextoSeleccion" Color="#78E2BF" />
     <SolidColorBrush x:Key="FondoError" Color="#382128" />
     <SolidColorBrush x:Key="Error" Color="#FFABB4" />
+    <SolidColorBrush x:Key="FondoAviso" Color="#3C3018" />
+    <SolidColorBrush x:Key="Aviso" Color="#F4D16F" />
+    <SolidColorBrush x:Key="FondoInformacion" Color="#1C3452" />
+    <SolidColorBrush x:Key="Informacion" Color="#9CCBFF" />
     <SolidColorBrush x:Key="Foco" Color="#6CDEB6" />
     <SolidColorBrush x:Key="SecundarioMarca" Color="#9AA9BB" />
     <SolidColorBrush x:Key="Desplazamiento" Color="#647791" />

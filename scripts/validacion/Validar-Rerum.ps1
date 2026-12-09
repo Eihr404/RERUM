@@ -1,6 +1,6 @@
 ﻿[CmdletBinding()]
 param(
-    [ValidateSet('Completa','F2Focalizado','Usuarios','Inventario','Compras','Movimientos','Prestamos','Bajas','Importacion','WPF')]
+    [ValidateSet('Completa','F2Focalizado','F3Focalizado','Usuarios','Inventario','Compras','Movimientos','Prestamos','Bajas','Importacion','WPF')]
     [string]$Modo = 'Completa',
     [switch]$SinPostgreSQL
 )
@@ -109,11 +109,13 @@ try {
 
     $proyectos = switch ($Modo) {
         'WPF' { @('tests/Rerum.Desktop.Tests/Rerum.Desktop.Tests.csproj') }
+        'F3Focalizado' { @('tests/Rerum.IntegrationTests/Rerum.IntegrationTests.csproj') }
         'F2Focalizado' { @('tests/Rerum.UnitTests/Rerum.UnitTests.csproj','tests/Rerum.Desktop.Tests/Rerum.Desktop.Tests.csproj','tests/Rerum.IntegrationTests/Rerum.IntegrationTests.csproj') }
         default { @('tests/Rerum.UnitTests/Rerum.UnitTests.csproj','tests/Rerum.Desktop.Tests/Rerum.Desktop.Tests.csproj','tests/Rerum.IntegrationTests/Rerum.IntegrationTests.csproj') }
     }
     $filtro = switch ($Modo) {
         'F2Focalizado' { $null }
+        'F3Focalizado' { 'FullyQualifiedName=Rerum.IntegrationTests.IndicadoresTests.ResumenCuentaOperacionesPorPeriodoYEstado|FullyQualifiedName~Rerum.IntegrationTests.HealthCheckApiTests' }
         'Usuarios' { 'FullyQualifiedName~Usuarios|FullyQualifiedName~AutenticacionFlujoApi' }
         'Inventario' { 'FullyQualifiedName~Movimientos|FullyQualifiedName~Productos|FullyQualifiedName~Compras|FullyQualifiedName~Bajas|FullyQualifiedName~Aprobaciones' }
         'Compras' { 'FullyQualifiedName~Compras|FullyQualifiedName~Adquisiciones|FullyQualifiedName~Aprobaciones' }

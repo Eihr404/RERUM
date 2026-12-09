@@ -42,6 +42,73 @@ public sealed class ClienteApi : IDisposable
         CancellationToken cancellationToken = default)
         => EjecutarAsync<T>(servidor, metodo, ruta, datos, autorizacion, comprobarSalud: false, cancellationToken);
 
+    public async Task<ResultadoApi<byte[]>> DescargarAsync(ConfiguracionServidor servidor, string ruta,
+        AuthenticationHeaderValue autorizacion, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(servidor);
+        cancellationToken.ThrowIfCancellationRequested();
+        Uri baseUrl = servidor.DireccionBase;
+        if (ruta is not { Length: > 0 } || ruta[0] != '/' || ruta.StartsWith("//", StringComparison.Ordinal)
+            || ruta.Contains('\\') || !Uri.TryCreate(baseUrl, ruta, out Uri? destino) || destino.Fragment.Length != 0
+            || !string.Equals(destino.GetLeftPart(UriPartial.Authority), baseUrl.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase)
+            || baseUrl.Scheme != Uri.UriSchemeHttps)
+        {
+            return new(EstadoRespuestaApi.ConfiguracionInvalida);
+        }
+
+        using var solicitud = new HttpRequestMessage(HttpMethod.Get, destino);
+        solicitud.Headers.Authorization = autorizacion;
+        using var tiempo = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        tiempo.CancelAfter(_tiempoMaximo);
+        try
+        {
+            using HttpResponseMessage respuesta = await _http.SendAsync(solicitud,
+                HttpCompletionOption.ResponseHeadersRead, tiempo.Token).ConfigureAwait(false);
+            if (!respuesta.IsSuccessStatusCode)
+            {
+                RespuestaError? error = null;
+                if (respuesta.Content.Headers.ContentType?.MediaType is "application/json" or "application/problem+json")
+                {
+                    try { error = await respuesta.Content.ReadFromJsonAsync<RespuestaError>(Opciones, tiempo.Token).ConfigureAwait(false); }
+                    catch (JsonException) { }
+                }
+                return new(EstadoRespuestaApi.ErrorHttp, respuesta.StatusCode, Error: error);
+            }
+
+            const int limiteBytes = 25 * 1024 * 1024;
+            if (respuesta.Content.Headers.ContentLength is > limiteBytes)
+            {
+                return new(EstadoRespuestaApi.RespuestaInvalida, respuesta.StatusCode);
+            }
+
+            await using Stream entrada = await respuesta.Content.ReadAsStreamAsync(tiempo.Token).ConfigureAwait(false);
+            using var salida = new MemoryStream();
+            byte[] bloque = new byte[81920];
+            int leidos;
+            while ((leidos = await entrada.ReadAsync(bloque, tiempo.Token).ConfigureAwait(false)) > 0)
+            {
+                if (salida.Length + leidos > limiteBytes)
+                {
+                    return new(EstadoRespuestaApi.RespuestaInvalida, respuesta.StatusCode);
+                }
+                await salida.WriteAsync(bloque.AsMemory(0, leidos), tiempo.Token).ConfigureAwait(false);
+            }
+            return new(EstadoRespuestaApi.Correcta, respuesta.StatusCode, salida.ToArray());
+        }
+        catch (HttpRequestException ex) when (ex.HttpRequestError == HttpRequestError.SecureConnectionError)
+        {
+            return new(EstadoRespuestaApi.IdentidadNoConfiable);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException)
+        {
+            return new(EstadoRespuestaApi.Inaccesible);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return new(EstadoRespuestaApi.TiempoAgotado);
+        }
+    }
+
     internal Task<ResultadoApi<InformeSalud>> ConsultarSaludAsync(
         ConfiguracionServidor servidor, bool comprobarDisponibilidad, CancellationToken cancellationToken)
         => EjecutarAsync<InformeSalud>(servidor, HttpMethod.Get, comprobarDisponibilidad ? Disponibilidad : Salud,
