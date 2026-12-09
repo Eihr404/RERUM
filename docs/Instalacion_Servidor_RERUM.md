@@ -97,3 +97,7 @@ Esto no elimina PostgreSQL ni `C:\Rerum`; preserve configuración, certificado, 
 ## Pendiente de cierre de despliegue
 
 La instalación local de desarrollo del instalador no sustituye una prueba LAN del conjunto. Faltan comprobar en sitio: certificado/CA y DNS, permisos de la carpeta UNC desde LocalSystem, reglas reales del firewall, reinicio automático de API y PostgreSQL, conexión simultánea de dos clientes, respaldo externo, recuperación a otro equipo y publicación del cliente WPF de A. El descubrimiento y la recuperación sin IP fija siguen pendientes del proyecto.
+
+### F.4 — Procedimiento para pérdida del servidor
+
+Preservar la copia original en un medio protegido y elegir un ZIP con manifiesto e integridad verificados. Preparar el destino nuevo, recuperar PostgreSQL, imágenes y documentos en raíces separadas, reprovisionar permisos granulares, credenciales y TLS y verificar inventario, operaciones y archivos desde un cliente autenticado. Cambiar DNS o la conexión guardada solo tras autorización y comprobación de identidad del servidor. Los paneles de recuperación y las pruebas auditan un ensayo aislado y no habilitan sustitución operativa. Para configurar el ensayo, consultar la [guía F.4](Aceptacion_F4_Respaldos_Y_Recuperacion.md#ensayo-aislado-y-recuperación), que precisa el control aislado y deja sin efecto el uso de una conexión de mantenimiento genérica para esta prueba.

@@ -2,12 +2,15 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ClosedXML.Excel;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Rerum.Application.Abstractions;
 using Rerum.Application.Auditorias;
 using Rerum.Application.Configuration;
+using Rerum.Application.Exportacion;
+using Rerum.Application.Indicadores;
 using Rerum.Application.Seguridad;
 using Rerum.Contracts.Aprobaciones;
 using Rerum.Contracts.Catalogos;
@@ -17,6 +20,7 @@ using Rerum.Contracts.Usuarios;
 using Rerum.Domain.Entidades;
 using Rerum.Domain.Enums;
 using Rerum.Infrastructure.Autenticacion;
+using Rerum.Infrastructure.Exportacion;
 using Rerum.Infrastructure.Persistence;
 using Rerum.Server.Autenticacion;
 using Rerum.Server.Autorizacion;
@@ -94,6 +98,40 @@ public sealed class AutenticacionFlujoApiTests
         Assert.Equal(HttpStatusCode.Unauthorized, sesionAnterior.StatusCode);
         using var nuevoPermiso = await entorno.EnviarConTokenAsync(HttpMethod.Post, "/api/hora-limite", sesionAdministrador.Token);
         Assert.Equal(HttpStatusCode.NoContent, nuevoPermiso.StatusCode);
+    }
+
+    [Fact]
+    public async Task InicioOperativoEsAutorizadoParaAsistenteYReportesAdministrativosSeDeniegan()
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        Usuario administrador = entorno.SembrarUsuario("admin.indicadores", RolUsuario.Admin, PasswordBase);
+        Usuario asistente = entorno.SembrarUsuario("asistente.indicadores", RolUsuario.Asistente, PasswordBase);
+        LoginResponse? loginAdmin = await entorno.LoginOkAsync(administrador.Username, PasswordBase);
+        LoginResponse? loginAsistente = await entorno.LoginOkAsync(asistente.Username, PasswordBase);
+        Assert.NotNull(loginAdmin);
+        Assert.NotNull(loginAsistente);
+
+        using HttpResponseMessage inicio = await entorno.EnviarConTokenAsync(HttpMethod.Get,
+            "/indicadores/inicio?desde=2026-12-01&hasta=2026-12-07", loginAsistente.Token);
+        using HttpResponseMessage alertas = await entorno.EnviarConTokenAsync(HttpMethod.Get,
+            "/indicadores/alertas/stock", loginAsistente.Token);
+        using HttpResponseMessage reportesAsistente = await entorno.EnviarConTokenAsync(HttpMethod.Get,
+            "/indicadores/reportes?desde=2026-12-01&hasta=2026-12-07", loginAsistente.Token);
+        using HttpResponseMessage reportesAdmin = await entorno.EnviarConTokenAsync(HttpMethod.Get,
+            "/indicadores/reportes?desde=2026-12-01&hasta=2026-12-07", loginAdmin.Token);
+        using HttpResponseMessage excelAsistente = await entorno.EnviarConTokenAsync(HttpMethod.Get,
+            "/indicadores/resumen/excel?desde=2026-12-01&hasta=2026-12-07", loginAsistente.Token);
+        using HttpResponseMessage excelAdmin = await entorno.EnviarConTokenAsync(HttpMethod.Get,
+            "/indicadores/resumen/excel?desde=2026-12-01&hasta=2026-12-07", loginAdmin.Token);
+
+        Assert.Equal(HttpStatusCode.OK, inicio.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, alertas.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, reportesAsistente.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, reportesAdmin.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, excelAsistente.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, excelAdmin.StatusCode);
+        using var libro = new XLWorkbook(new MemoryStream(await excelAdmin.Content.ReadAsByteArrayAsync()));
+        Assert.Equal(0, libro.Worksheet("ResumenIndicadores").Cell(2, 2).GetValue<int>());
     }
 
     [Theory]
@@ -995,6 +1033,7 @@ public sealed class AutenticacionFlujoApiTests
             builder.Services.AddProblemDetails();
             builder.Services.AgregarAutenticacion(authOpciones);
             builder.Services.AddSingleton<TimeProvider>(reloj);
+            builder.Services.AddSingleton(ZonaHorariaRerum.Desde("America/Guayaquil"));
             builder.Services.AddSingleton<IUnidadDeTrabajo>(unidad);
             builder.Services.AddScoped<IContextoAuditoria>(proveedor => proveedor.GetRequiredService<ContextoAuditoria>());
             builder.Services.AddScoped<ContextoAuditoria>();
@@ -1003,6 +1042,8 @@ public sealed class AutenticacionFlujoApiTests
             builder.Services.AddSingleton<IConsultaAuditoria, ConsultaAuditoriaPruebas>();
             builder.Services.AgregarAutenticacionWeb();
             builder.Services.AgregarAutorizacionRerum();
+            builder.Services.AddSingleton<IIndicadoresService, IndicadoresVacios>();
+            builder.Services.AddSingleton<IExportadorExcel, ExportadorExcelClosedXml>();
             builder.Services.AddSingleton(new RutasAlmacenamiento(Path.GetTempPath(), Path.GetTempPath(), Path.GetTempPath()));
 
             WebApplication app = builder.Build();
@@ -1020,6 +1061,7 @@ public sealed class AutenticacionFlujoApiTests
             app.MapAdquisicionesEndpoints();
             app.MapMovimientosEndpoints();
             app.MapDocumentosOperacionesEndpoints();
+            app.MapIndicadoresEndpoints();
             app.MapRespaldosEndpoints();
             app.MapGet("/api/protegido", static () => Results.Ok(new { ok = true }))
                 .RequireAuthorization();
@@ -1107,6 +1149,22 @@ public sealed class AutenticacionFlujoApiTests
             await _app.StopAsync();
             await _app.DisposeAsync();
         }
+    }
+
+    private sealed class IndicadoresVacios : IIndicadoresService
+    {
+        public Task<IndicadoresResumen> ObtenerResumenAsync(DateOnly desde, DateOnly hasta, CancellationToken cancellationToken = default)
+            => Task.FromResult(new IndicadoresResumen(desde, hasta, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+
+        public Task<InicioIndicadores> ObtenerInicioAsync(DateOnly desde, DateOnly hasta, int idUsuario, bool administrador,
+            int? limiteAlertas = 8, CancellationToken cancellationToken = default)
+            => Task.FromResult(new InicioIndicadores(desde, hasta, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                Enumerable.Range(0, hasta.DayNumber - desde.DayNumber + 1)
+                    .Select(offset => new PuntoActividad(desde.AddDays(offset), 0, 0)).ToArray(),
+                [], [], [], []));
+
+        public Task<ReportesIndicadores> ObtenerReportesAsync(DateOnly desde, DateOnly hasta, CancellationToken cancellationToken = default)
+            => Task.FromResult(new ReportesIndicadores(desde, hasta, [], [], [], [], [], [], [], [], [], []));
     }
 
     private sealed class RelojControlado(DateTimeOffset inicial) : TimeProvider

@@ -104,3 +104,27 @@ La solución está compilada y pasó restore/formato y las pruebas sin base (315
 La jerarquía presidencial quedó implementada y validada con unitarias, API y PostgreSQL aislado: 494 aprobadas, 0 fallidas y 3 omitidas en la regresión completa. El permiso preparado para persistir cambio de rol es únicamente `GRANT UPDATE (rol_db) ON TABLE public.administracion TO r_admin;`; requiere aprobación antes de aplicarse a bases existentes. No se ejecutó ningún script de permisos. La falla de health check encontrada en regresión se corrigió creando un scope por comprobación. Aceptación visual interactiva WPF pendiente solo si el protocolo institucional la requiere. F.3 no iniciado.
 
 La reanudación detectó que esa completa posterior reportó código 1 pese a no tener aserciones fallidas: el fixture PostgreSQL agotó el timeout predeterminado al eliminar su base temporal marcada. Se amplió a 120 s el timeout del helper SQL privado del fixture, compartido por aprovisionamiento y limpieza. La focalizada sin PostgreSQL posterior, con restore/build/formato correctos: 56 aprobadas, 0 fallidas, 9 omitidas (TRX `%TEMP%\rerum-validacion-resultados\20261208-160750-460`). La regresión completa que confirme la limpieza corregida sigue pendiente, porque el diálogo Get-Credential no está disponible en el host de ejecución. Por ello, la validación PostgreSQL previa es evidencia histórica, no resultado posterior a este último cambio. No aplicar privilegios manuales ni iniciar F.3 antes de cerrar F.2.
+
+### F.3 — Identificación de inventario por talla
+
+El esquema vigente identifica el inventario por talla por sus relaciones actuales. Si se pierden todas, el Dashboard carece de evidencia suficiente para distinguir un consumible que antes usaba tallas de uno que nunca las usó. La alerta requiere al menos una relación actual de talla y excluye consumibles con unidad de medida. Los registros históricos sin modalidad o con relaciones simultáneas requieren revisión autorizada antes de una eventual conciliación.
+
+### F.4 — Evidencia y decisiones pendientes
+
+DT-08, DT-09, DT-10 y DT-16 cuentan con implementación local de paquete, diagnóstico, historial WPF y controles de destino. Quedan por ejecutar las pruebas PostgreSQL expresamente autorizadas y el recorrido integral con roles reales. Para UNC se requiere un mecanismo verificable de congelación o una captura coordinada con la autoridad del recurso compartido. Acordar exportación cifrada y autenticada, provisión de credencial automática, edición de política por el procedimiento presidencial y activación del programador y de retención. La recuperación en otro equipo y la promoción requieren aprobación separada. [Aceptación F.4](Aceptacion_F4_Respaldos_Y_Recuperacion.md).
+
+### Pendientes tras la aceptación de F.4
+
+- Autorizar y activar respaldos automáticos y retención efectiva.
+- Aprobar exportación externa con cifrado autenticado y custodia de claves.
+- Validar congelación de recursos UNC.
+- Ensayar recuperación física, reprovisionar y comprobar permisos efectivos en el servidor recuperado.
+- Cotejar documentación institucional firmada y autorizar la limpieza del residuo anterior de F.1.
+
+### Pendientes para F.6
+
+- Mostrar tamaños en KB, MB o GB, ajustar la distribución de columnas y mejorar la presentación del último respaldo.
+- Usar estados visuales de integridad.
+- Deshabilitar el botón de ensayo cuando el servidor no permite restauraciones y sustituir «No configurado» por un mensaje descriptivo.
+- Diferenciar política propuesta y programación activa.
+- Revisar la conectividad del indicador superior detectada durante F.3.

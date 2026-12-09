@@ -126,6 +126,8 @@ public partial class Program
         app.UsarSoloLectura();
         MiddlewarePasswordObligatoria.UsarPasswordObligatoria(app);
         app.UseAuthorization();
+        var ventanaRespaldo = new VentanaRespaldo();
+        app.Use(ventanaRespaldo.EjecutarAsync);
 
         app.MapHealthChecks("/health", new HealthCheckOptions
         {

@@ -1,0 +1,46 @@
+<UserControl x:Class="Rerum.Desktop.Views.AlertasStockView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <DockPanel Margin="0,0,0,12">
+            <StackPanel>
+                <TextBlock Text="Alertas de stock bajo" Style="{StaticResource TituloPagina}" />
+                <TextBlock Text="Existencias actuales de consumibles activos al nivel mínimo o por debajo." Style="{StaticResource TextoAuxiliar}" />
+            </StackPanel>
+            <Button DockPanel.Dock="Right" Content="Actualizar" Click="Actualizar" Style="{StaticResource BotonSecundario}" />
+        </DockPanel>
+        <TextBlock x:Name="Estado" Style="{StaticResource TextoAuxiliar}" Margin="0,0,0,8" />
+        <WrapPanel x:Name="ResumenAlertas" Margin="0,0,0,8">
+            <Button x:Name="Vencidos" Tag="Pr&#xE9;stamos" Click="IrModulo" Style="{StaticResource BotonSecundario}" Margin="0,0,8,6" />
+            <Button x:Name="Caducados" Tag="Productos" Click="IrModulo" Style="{StaticResource BotonSecundario}" Margin="0,0,8,6" />
+            <Button x:Name="PorCaducar" Tag="Productos" Click="IrModulo" Style="{StaticResource BotonSecundario}" Margin="0,0,8,6" />
+            <Button x:Name="Pendientes" Tag="Aprobaciones" Click="IrModulo" Style="{StaticResource BotonSecundario}" Margin="0,0,8,6" />
+            <Button x:Name="Inconsistencias" Tag="Productos" Click="IrModulo" Style="{StaticResource BotonSecundario}" Margin="0,0,8,6" />
+        </WrapPanel>
+        <DataGrid x:Name="Tabla" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                  CanUserDeleteRows="False" SelectionMode="Single" MinHeight="120" MaxHeight="520"
+                  AutomationProperties.Name="Listado completo de alertas de stock">
+            <DataGrid.Columns>
+                <DataGridTemplateColumn Header="Imagen" Width="54">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate><Image Width="36" Height="36" Stretch="Uniform" Loaded="CargarMiniatura"
+                                             AutomationProperties.Name="Imagen del producto" /></DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Producto" Binding="{Binding Nombre}" Width="*" />
+                <DataGridTextColumn Header="Código" Binding="{Binding Codigo}" Width="160" />
+                <DataGridTextColumn Header="Área / categoría" Binding="{Binding Categoria}" Width="180" />
+                <DataGridTextColumn Header="Actual" Binding="{Binding Actual, StringFormat=N2}" Width="95" />
+                <DataGridTextColumn Header="Mínimo" Binding="{Binding Minimo, StringFormat=N2}" Width="95" />
+                <DataGridTextColumn Header="Unidad" Binding="{Binding Unidad}" Width="120" />
+                <DataGridTextColumn Header="Estado" Binding="{Binding Estado}" Width="100" />
+                <DataGridTemplateColumn Header="Acción" Width="75">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate><Button Content="Ver" Tag="{Binding Codigo}" Click="VerProducto" Style="{StaticResource BotonSecundario}" Padding="8,3" /></DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+            </DataGrid.Columns>
+        </DataGrid>
+        <TextBlock x:Name="Vacio" Text="No hay consumibles activos bajo mínimo." Style="{StaticResource EstadoVacio}" Visibility="Collapsed" />
+    </StackPanel>
+</UserControl>

@@ -8,6 +8,7 @@ using Rerum.Infrastructure.Persistence;
 
 namespace Rerum.IntegrationTests;
 
+[Collection(nameof(HealthCheckApiTests))]
 public sealed class HealthCheckApiTests
 {
     private static readonly string[] PropiedadesRespuesta = ["checks", "duracionMs", "status"];
@@ -109,3 +110,6 @@ public sealed class HealthCheckApiTests
         }
     }
 }
+
+[CollectionDefinition(nameof(HealthCheckApiTests), DisableParallelization = true)]
+public sealed class ColeccionHealthCheckApi;

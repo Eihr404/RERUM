@@ -2,15 +2,25 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Loaded="AlCargar" Unloaded="AlDescargar" DataContextChanged="AlCambiarModulo">
-  <StackPanel>
-    <Button Content="_Actualizar" Style="{StaticResource BotonSecundario}" Click="Actualizar"
-            HorizontalAlignment="Left" Margin="0,0,0,8" />
-    <TextBlock x:Name="Estado" AutomationProperties.LiveSetting="Polite" Style="{StaticResource TextoAuxiliar}" Margin="0,0,0,8" />
-    <DataGrid x:Name="Tabla" IsReadOnly="True" MaxHeight="480" AutomationProperties.Name="Registros del módulo">
+  <StackPanel x:Name="Panel">
+    <TextBlock Text="{Binding Ultimo}" Style="{StaticResource TextoAuxiliar}" Margin="0,0,0,8" />
+    <WrapPanel x:Name="Acciones" Margin="0,0,0,8">
+      <Button Content="_Actualizar" Style="{StaticResource BotonSecundario}" Click="Actualizar" Margin="0,0,8,0" />
+      <Button x:Name="Crear" Content="_Crear respaldo integral" Style="{StaticResource BotonPrimario}" Click="Generar" Margin="0,0,8,0" />
+      <Button x:Name="Verificar" Content="_Verificar" Style="{StaticResource BotonSecundario}" Click="Comprobar" Margin="0,0,8,0" />
+      <Button x:Name="Ensayar" Content="_Ensayar restauración aislada" Style="{StaticResource BotonSecundario}" Click="Restaurar" Margin="0,0,8,0" />
+      <Button x:Name="Politica" Content="_Política" Style="{StaticResource BotonSecundario}" Click="MostrarPolitica" />
+    </WrapPanel>
+    <ProgressBar Height="3" IsIndeterminate="True" Visibility="{Binding Ocupado, Converter={StaticResource VisibleSi}}" />
+    <TextBlock Text="{Binding Estado}" AutomationProperties.LiveSetting="Polite" Style="{StaticResource TextoAuxiliar}"
+               TextWrapping="Wrap" Margin="0,0,0,8" />
+    <DataGrid x:Name="Tabla" IsReadOnly="True" ItemsSource="{Binding Filas}" MaxHeight="480"
+              SelectionChanged="AlSeleccionar" AutomationProperties.Name="Historial de respaldos">
       <DataGrid.Columns>
-        <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="Auto" />
         <DataGridTextColumn Header="Fecha y hora local" Binding="{Binding Fecha}" Width="Auto" />
-        <DataGridTextColumn Header="Descripción" Binding="{Binding Descripcion}" Width="*" />
+        <DataGridTextColumn Header="Archivo" Binding="{Binding Descripcion}" Width="*" />
+        <DataGridTextColumn Header="Tipo" Binding="{Binding Tipo}" Width="Auto" />
+        <DataGridTextColumn Header="Bytes" Binding="{Binding Tamano, StringFormat=N0}" Width="Auto" />
         <DataGridTextColumn Header="Estado" Binding="{Binding Estado}" Width="Auto" />
       </DataGrid.Columns>
     </DataGrid>

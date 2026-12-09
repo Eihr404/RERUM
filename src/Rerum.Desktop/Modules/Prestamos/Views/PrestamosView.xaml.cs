@@ -20,7 +20,7 @@ using Rerum.Desktop.ViewModels;
 
 namespace Rerum.Desktop.Modules.Prestamos.Views;
 
-internal sealed record PrestamosModulo(ContextoModulo Contexto, string Ruta);
+internal sealed record PrestamosModulo(ContextoModulo Contexto, string Ruta, string? EstadoInicial = null);
 
 public partial class PrestamosView : UserControl, IDisposable
 {
@@ -79,6 +79,10 @@ public partial class PrestamosView : UserControl, IDisposable
             _contexto = modulo.Contexto;
             _sesion = modulo.Contexto.Sesion;
             _rutaModulo = modulo.Ruta;
+            if (modulo.EstadoInicial == "ATRASADO")
+            {
+                FiltroEstado.SelectedIndex = 2;
+            }
             ConfigurarHora.Visibility = _sesion.UsuarioActual?.EsPresidente == true
                 ? Visibility.Visible : Visibility.Collapsed;
             bool soloLectura = _sesion.UsuarioActual?.SoloLectura == true;

@@ -185,8 +185,18 @@
                     <WrapPanel HorizontalAlignment="Right" VerticalAlignment="Center">
                         <Button Content="&#xE8FE;" Style="{StaticResource BotonIcono}" IsEnabled="False" Margin="0,3,6,3"
                                 AutomationProperties.Name="Escáner de productos" ToolTip="Escáner de productos pendiente de integración" />
-                        <Button Content="&#xEA8F;" Style="{StaticResource BotonIcono}" IsEnabled="False" Margin="0,3,6,3"
-                                AutomationProperties.Name="Notificaciones" ToolTip="Notificaciones pendientes de conexión" />
+                        <Button Command="{Binding IrAlertas}" Style="{StaticResource BotonIcono}" Margin="0,3,6,3"
+                                AutomationProperties.Name="Ver alertas" ToolTip="Alertas vigentes de inventario y operaciones">
+                            <Grid>
+                                <TextBlock Text="&#xEA8F;" Style="{StaticResource IconoLineal}" />
+                                <Border Background="{DynamicResource FondoError}" CornerRadius="8" MinWidth="16" Height="16"
+                                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-5,-5,0"
+                                        Visibility="{Binding Dashboard.HayNotificaciones, Converter={StaticResource VisibleSi}}">
+                                    <TextBlock Text="{Binding Dashboard.ContadorAlertas}" FontSize="9" FontWeight="Bold"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                            </Grid>
+                        </Button>
                         <ToggleButton Style="{StaticResource BotonTema}" IsChecked="{Binding Oscuro}" Margin="0,3,6,3"
                                       AutomationProperties.Name="Alternar tema claro u oscuro" ToolTip="Alternar tema" />
                         <Button Content="&#xE713;" Style="{StaticResource BotonIcono}" Command="{Binding IrConfiguracion}"
@@ -217,33 +227,42 @@
             </Border>
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <Grid Margin="{StaticResource PaddingPagina}">
-                    <views:DashboardView Visibility="{Binding EnInicio, Converter={StaticResource VisibleSi}}" />
+                    <views:DashboardView x:Name="ModuloInicio" DataContext="{Binding Dashboard}"
+                                         Visibility="{Binding DataContext.EnInicio, ElementName=VentanaShell, Converter={StaticResource VisibleSi}}" />
+                    <ContentControl x:Name="ModuloAlertasStock" Content="{Binding DataContext.ContenidoAlertasStock, ElementName=VentanaShell}"
+                                    Visibility="{Binding DataContext.EnAlertasStock, ElementName=VentanaShell, Converter={StaticResource VisibleSi}}">
+                        <ContentControl.Resources><DataTemplate DataType="{x:Type conexion:ContextoModulo}"><views:AlertasStockView /></DataTemplate></ContentControl.Resources>
+                    </ContentControl>
+                    <ContentControl x:Name="ModuloReportes" Content="{Binding DataContext.ContenidoReportes, ElementName=VentanaShell}"
+                                    Visibility="{Binding DataContext.EnReportes, ElementName=VentanaShell, Converter={StaticResource VisibleSi}}">
+                        <ContentControl.Resources><DataTemplate DataType="{x:Type conexion:ContextoModulo}"><views:ReportesView /></DataTemplate></ContentControl.Resources>
+                    </ContentControl>
                     <ContentControl Content="{Binding DataContext.ContenidoProveedores, ElementName=VentanaShell}"
                                     Visibility="{Binding DataContext.EnProveedores, ElementName=VentanaShell, Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
                         <ContentControl.Resources>
                             <DataTemplate DataType="{x:Type conexion:ContextoModulo}"><adquisiciones:ProveedoresView /></DataTemplate>
                         </ContentControl.Resources>
                     </ContentControl>
-                    <ContentControl Content="{Binding DataContext.ContenidoMovimientos, ElementName=VentanaShell}"
+                    <ContentControl x:Name="ModuloMovimientos" Content="{Binding DataContext.ContenidoMovimientos, ElementName=VentanaShell}"
                                     Visibility="{Binding DataContext.EnMovimientos, ElementName=VentanaShell, Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
                         <ContentControl.ContentTemplate>
                             <DataTemplate DataType="{x:Type conexion:ContextoModulo}"><movimientos:MovimientosView /></DataTemplate>
                         </ContentControl.ContentTemplate>
                     </ContentControl>
 
-                    <ContentControl Content="{Binding DataContext.ContenidoCompras, ElementName=VentanaShell}"
+                    <ContentControl x:Name="ModuloCompras" Content="{Binding DataContext.ContenidoCompras, ElementName=VentanaShell}"
                                     Visibility="{Binding DataContext.EnCompras, ElementName=VentanaShell, Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
                         <ContentControl.Resources>
                             <DataTemplate DataType="{x:Type conexion:ContextoModulo}"><adquisiciones:ComprasView /></DataTemplate>
                         </ContentControl.Resources>
                     </ContentControl>
-                    <ContentControl Content="{Binding DataContext.ContenidoProductos, ElementName=VentanaShell}"
+                    <ContentControl x:Name="ModuloProductos" Content="{Binding DataContext.ContenidoProductos, ElementName=VentanaShell}"
                                     Visibility="{Binding DataContext.EnProductos, ElementName=VentanaShell, Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
                         <ContentControl.Resources>
                             <DataTemplate DataType="{x:Type conexion:ContextoModulo}"><productos:ProductosView /></DataTemplate>
                         </ContentControl.Resources>
                     </ContentControl>
-                    <ContentControl Content="{Binding DataContext.ContenidoCatalogos, ElementName=VentanaShell}"
+                    <ContentControl x:Name="ModuloCatalogos" Content="{Binding DataContext.ContenidoCatalogos, ElementName=VentanaShell}"
                                     Visibility="{Binding DataContext.EnCatalogos, ElementName=VentanaShell, Converter={StaticResource VisibleSi}, FallbackValue=Collapsed}">
                         <ContentControl.Resources>
                             <DataTemplate DataType="{x:Type conexion:ContextoModulo}"><catalogos:CatalogosInventarioView /></DataTemplate>
@@ -331,6 +350,8 @@
                                     <DataTrigger Binding="{Binding EnAprobaciones}" Value="True">
                                         <Setter Property="Visibility" Value="Collapsed" />
                                     </DataTrigger>
+                                    <DataTrigger Binding="{Binding EnAlertasStock}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                    <DataTrigger Binding="{Binding EnReportes}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </StackPanel.Style>

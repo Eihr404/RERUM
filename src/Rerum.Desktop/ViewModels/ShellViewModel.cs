@@ -17,6 +17,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     private bool _oscuro = TemaVisual.EsOscuro;
     private RutaVisual? _ruta;
     private string _busqueda = string.Empty;
+    private string? _filtroPrestamoInicial;
 
     public ShellViewModel(ConexionViewModel conexion, Action abrirConfiguracionConexion, MainWindowViewModel? sesion = null,
         AuditoriaViewModel? auditoria = null, ContextoModulo? modulos = null)
@@ -25,6 +26,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
         Sesion = sesion;
         Auditoria = auditoria;
         Modulos = modulos;
+        Dashboard = modulos is null ? null : new DashboardViewModel(modulos, NavegarA);
         AbrirConfiguracionConexion = new ComandoVisual(abrirConfiguracionConexion);
         _ruta = Inicio;
         if (sesion is not null)
@@ -46,6 +48,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
         }
         AlternarMenu = new ComandoVisual(() => Expandido = !Expandido);
         IrConfiguracion = new ComandoVisual(() => Ruta = RutasDisponibles[^1]);
+        IrAlertas = new ComandoVisual(() => NavegarA("Alertas de stock"));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -72,7 +75,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
         new("Directorio", "Proveedores", "", SoloAdministrador: true),
         new("Administración", "Usuarios", "", SoloAdministrador: true),
         new("Administración", "Aprobaciones", "", SoloAdministrador: true),
-        new("Administración", "Reportes", ""),
+        new("Administración", "Reportes", "", SoloAdministrador: true),
         RutaAuditoria,
         new("Administración", "Importación", "", SoloAdministrador: true),
         new("Administración", "Respaldos", "", SoloAdministrador: true),
@@ -85,6 +88,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     private AuditoriaViewModel? Auditoria { get; }
     public AuditoriaViewModel? ContenidoAuditoria => EnAuditoria ? Auditoria : null;
     private ContextoModulo? Modulos { get; }
+    public DashboardViewModel? Dashboard { get; }
     public bool EnCatalogos => Ruta?.Titulo == "Categorías y áreas" && Modulos is
     { Sesion.EstaAutenticado: true, Sesion.UsuarioActual.Rol: "r_admin" };
     public ContextoModulo? ContenidoCatalogos => EnCatalogos ? Modulos : null;
@@ -108,7 +112,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     public ConsultaModulo? ContenidoConsulta => Modulos is { Sesion.EstaAutenticado: true } contexto
         && RutaConsulta is { } ruta ? new(contexto, ruta) : null;
     public PrestamosModulo? ContenidoPrestamos => Modulos is { Sesion.EstaAutenticado: true } contexto
-        && Ruta?.Titulo == "Préstamos" ? new(contexto, "Préstamos") : null;
+        && Ruta?.Titulo == "Préstamos" ? new(contexto, "Préstamos", FiltroPrestamoInicial) : null;
 
     public PrestamosModulo? ContenidoDevoluciones => Modulos is { Sesion.EstaAutenticado: true } contexto
         && Ruta?.Titulo == "Devoluciones" ? new(contexto, "Devoluciones") : null;
@@ -119,6 +123,11 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     public bool EnBajas => Ruta?.Titulo == "Bajas" && Modulos is
     { Sesion.EstaAutenticado: true, Sesion.UsuarioActual.Rol: "r_admin" };
     public ContextoModulo? ContenidoBajas => EnBajas ? Modulos : null;
+    public bool EnAlertasStock => Ruta?.Titulo == "Alertas de stock" && Modulos?.Sesion.EstaAutenticado == true;
+    public bool EnReportes => Ruta?.Titulo == "Reportes" && Modulos is
+    { Sesion.EstaAutenticado: true, Sesion.UsuarioActual.Rol: "r_admin" };
+    public ContextoModulo? ContenidoAlertasStock => EnAlertasStock ? Modulos : null;
+    public ContextoModulo? ContenidoReportes => EnReportes ? Modulos : null;
     public bool EnAprobaciones => Ruta?.Titulo == "Aprobaciones" && Modulos is
     { Sesion.EstaAutenticado: true, Sesion.UsuarioActual.Rol: "r_admin", Sesion.UsuarioActual.SoloLectura: false };
     public ContextoModulo? ContenidoAprobaciones => EnAprobaciones ? Modulos : null;
@@ -132,6 +141,24 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     public ICommand AbrirConfiguracionConexion { get; }
     public ICommand AlternarMenu { get; }
     public ICommand IrConfiguracion { get; }
+    public ICommand IrAlertas { get; }
+
+    public void NavegarA(string titulo, string? filtroPrestamo = null)
+    {
+        RutaVisual? destino = Rutas.FirstOrDefault(ruta => string.Equals(ruta.Titulo, titulo, StringComparison.Ordinal));
+        if (destino is not null)
+        {
+            FiltroPrestamoInicial = titulo == "Préstamos" ? filtroPrestamo : null;
+            Ruta = destino;
+            Notificar(nameof(ContenidoPrestamos));
+        }
+    }
+
+    public string? FiltroPrestamoInicial
+    {
+        get => _filtroPrestamoInicial;
+        private set => Cambiar(ref _filtroPrestamoInicial, value);
+    }
 
     public bool Expandido
     {
@@ -212,6 +239,10 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
         Notificar(nameof(ContenidoImportacion));
         Notificar(nameof(EnBajas));
         Notificar(nameof(ContenidoBajas));
+        Notificar(nameof(EnAlertasStock));
+        Notificar(nameof(ContenidoAlertasStock));
+        Notificar(nameof(EnReportes));
+        Notificar(nameof(ContenidoReportes));
         Notificar(nameof(EnAprobaciones));
         Notificar(nameof(ContenidoAprobaciones));
         Notificar(nameof(ContenidoPrestamos));

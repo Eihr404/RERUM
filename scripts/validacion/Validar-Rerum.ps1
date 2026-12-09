@@ -1,8 +1,11 @@
 ﻿[CmdletBinding()]
 param(
-    [ValidateSet('Completa','F2Focalizado','Usuarios','Inventario','Compras','Movimientos','Prestamos','Bajas','Importacion','WPF')]
+    [ValidateSet('Completa','F2Focalizado','F3Focalizado','F4Focalizado','Usuarios','Inventario','Compras','Movimientos','Prestamos','Bajas','Importacion','WPF')]
     [string]$Modo = 'Completa',
-    [switch]$SinPostgreSQL
+    [switch]$SinPostgreSQL,
+    [switch]$EnsayoRestauracionAutorizado,
+    [switch]$ZipIntegral,
+    [string]$IdentidadControlF4
 )
 
 $ErrorActionPreference = 'Stop'
@@ -61,7 +64,8 @@ function Synchronize-TestSqlFiles([string]$DirectorioSalida) {
     $evidencia | Set-Content -LiteralPath (Join-Path $resultados 'SqlCopiados.sha256.txt') -Encoding utf8
 }
 
-$envs = @('RERUM_TEST_CONNECTION','RERUM_TEST_OPERATIVA','RERUM_TEST_AUTORIZAR_TEMPORALES')
+$envs = @('RERUM_TEST_CONNECTION','RERUM_TEST_OPERATIVA','RERUM_TEST_AUTORIZAR_TEMPORALES',
+    'RERUM_TEST_AUTORIZAR_RESTAURACION','RERUM_TEST_IDENTIDAD_CONTROL','RERUM_INVENTARIO_XLSX')
 $previos = @{}
 foreach ($nombre in $envs) { $previos[$nombre] = [Environment]::GetEnvironmentVariable($nombre,'Process') }
 $fallo = $false
@@ -69,7 +73,18 @@ try {
     Set-Location $raiz
     if (-not (Test-Path 'Rerum.sln')) { throw 'Ejecute el validador desde una copia completa de RERUM.' }
 
-    $requierePostgres = -not $SinPostgreSQL -and $Modo -ne 'WPF'
+    if ($ZipIntegral -and -not $EnsayoRestauracionAutorizado) {
+        throw 'El ensayo ZIP requiere autorización de restauración aislada.'
+    }
+
+    if ($EnsayoRestauracionAutorizado -and ($Modo -ne 'F4Focalizado' -or $SinPostgreSQL -or
+        [string]::IsNullOrWhiteSpace($IdentidadControlF4))) {
+        throw 'El ensayo exige F4Focalizado, la identidad de control previamente autorizada y PostgreSQL aislado.'
+    }
+    $requierePostgres = -not $SinPostgreSQL -and $Modo -ne 'WPF' -and ($Modo -ne 'F4Focalizado' -or $EnsayoRestauracionAutorizado)
+    if ($Modo -eq 'F4Focalizado' -and -not $EnsayoRestauracionAutorizado) {
+        foreach ($nombre in $envs) { Remove-Item "Env:$nombre" -ErrorAction SilentlyContinue }
+    }
     if ($requierePostgres) {
         $verificadorPuerto = [System.Net.Sockets.TcpClient]::new()
         try {
@@ -89,6 +104,10 @@ try {
         $env:RERUM_TEST_OPERATIVA = New-ConnectionString $operador
         $env:RERUM_TEST_AUTORIZAR_TEMPORALES = 'SI'
         Remove-Item Env:RERUM_TEST_AUTORIZAR_RESTAURACION,Env:RERUM_INVENTARIO_XLSX -ErrorAction SilentlyContinue
+        if ($EnsayoRestauracionAutorizado) {
+            $env:RERUM_TEST_IDENTIDAD_CONTROL = $IdentidadControlF4
+            $env:RERUM_TEST_AUTORIZAR_RESTAURACION = 'SI'
+        }
         $mantenedor = $null; $operador = $null
     }
 
@@ -109,11 +128,13 @@ try {
 
     $proyectos = switch ($Modo) {
         'WPF' { @('tests/Rerum.Desktop.Tests/Rerum.Desktop.Tests.csproj') }
+        'F3Focalizado' { @('tests/Rerum.IntegrationTests/Rerum.IntegrationTests.csproj') }
         'F2Focalizado' { @('tests/Rerum.UnitTests/Rerum.UnitTests.csproj','tests/Rerum.Desktop.Tests/Rerum.Desktop.Tests.csproj','tests/Rerum.IntegrationTests/Rerum.IntegrationTests.csproj') }
         default { @('tests/Rerum.UnitTests/Rerum.UnitTests.csproj','tests/Rerum.Desktop.Tests/Rerum.Desktop.Tests.csproj','tests/Rerum.IntegrationTests/Rerum.IntegrationTests.csproj') }
     }
     $filtro = switch ($Modo) {
         'F2Focalizado' { $null }
+        'F3Focalizado' { 'FullyQualifiedName=Rerum.IntegrationTests.IndicadoresTests.ResumenCuentaOperacionesPorPeriodoYEstado|FullyQualifiedName~Rerum.IntegrationTests.HealthCheckApiTests' }
         'Usuarios' { 'FullyQualifiedName~Usuarios|FullyQualifiedName~AutenticacionFlujoApi' }
         'Inventario' { 'FullyQualifiedName~Movimientos|FullyQualifiedName~Productos|FullyQualifiedName~Compras|FullyQualifiedName~Bajas|FullyQualifiedName~Aprobaciones' }
         'Compras' { 'FullyQualifiedName~Compras|FullyQualifiedName~Adquisiciones|FullyQualifiedName~Aprobaciones' }
@@ -129,6 +150,9 @@ try {
             $salidaIntegracion = Join-Path $artefactos 'bin/Rerum.IntegrationTests/debug'
             Synchronize-TestSqlFiles $salidaIntegracion
         }
+        if ($EnsayoRestauracionAutorizado) {
+            $proyectos = @('tests/Rerum.IntegrationTests/Rerum.IntegrationTests.csproj')
+        }
         foreach ($proyecto in $proyectos) {
             $nombre = [IO.Path]::GetFileNameWithoutExtension($proyecto)
             $filtroProyecto = $filtro
@@ -137,6 +161,17 @@ try {
                     'Rerum.UnitTests' { 'FullyQualifiedName~UsuariosAdministracionServiceTests' }
                     'Rerum.Desktop.Tests' { 'FullyQualifiedName~PresentacionAuditoriaTests|FullyQualifiedName~ModulosOperativosF2Tests' }
                     'Rerum.IntegrationTests' { 'FullyQualifiedName~UsuariosPostgresTests|FullyQualifiedName~AutenticacionFlujoApiTests|FullyQualifiedName~HealthCheckApiTests' }
+                }
+            }
+            if ($Modo -eq 'F4Focalizado') {
+                $filtroProyecto = switch ($nombre) {
+                    'Rerum.UnitTests' { 'FullyQualifiedName~RespaldosServiceTests|FullyQualifiedName~RespaldosPresentacionTests' }
+                    'Rerum.Desktop.Tests' { 'FullyQualifiedName~UnaEtiquetaExistenteAdoptaElTemaSinRecrearse' }
+                    'Rerum.IntegrationTests' {
+                        if ($ZipIntegral) { 'FullyQualifiedName=Rerum.IntegrationTests.RespaldoZipHttpsTests.CapturaVerificaYRestauraUnZipPorHttps' }
+                        elseif ($EnsayoRestauracionAutorizado) { 'FullyQualifiedName~RespaldosPostgresTests' }
+                        else { 'FullyQualifiedName~CapturaF4Tests|FullyQualifiedName~PaqueteRespaldoTests|FullyQualifiedName~HerramientasRespaldoPostgresTests|FullyQualifiedName~RestauracionDeRespaldoPorApi|FullyQualifiedName~RestauracionSobreLaBaseVigente|FullyQualifiedName~RespaldosSinToken' }
+                    }
                 }
             }
             $trx = Join-Path $resultados "$nombre-$Modo.trx"

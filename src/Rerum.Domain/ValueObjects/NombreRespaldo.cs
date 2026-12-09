@@ -19,7 +19,7 @@ public sealed partial record NombreRespaldo
     public string Valor { get; }
 
     /// <summary>Genera un nombre como respaldo001-04-12-2026-22-15.dump.</summary>
-    public static NombreRespaldo Crear(int numero, DateTimeOffset fecha)
+    public static NombreRespaldo Crear(int numero, DateTimeOffset fecha, bool integral = false)
     {
         if (numero <= 0)
         {
@@ -32,7 +32,7 @@ public sealed partial record NombreRespaldo
             numero,
             fecha);
 
-        return new NombreRespaldo(valor);
+        return new NombreRespaldo(integral ? Path.ChangeExtension(valor, ".zip") : valor);
     }
 
     /// <summary>Valida un nombre de respaldo existente.</summary>
@@ -45,13 +45,13 @@ public sealed partial record NombreRespaldo
         if (!Patron().IsMatch(recortado))
         {
             throw new ReglaNegocioException(
-                "El nombre del respaldo debe tener el formato respaldoNNN-DD-MM-YYYY-HH-MM.dump.");
+                "El nombre del respaldo debe tener el formato respaldoNNN-DD-MM-YYYY-HH-MM con extensión .dump o .zip.");
         }
 
         return new NombreRespaldo(recortado);
     }
 
-    [GeneratedRegex(@"^respaldo\d{3,}-\d{2}-\d{2}-\d{4}-\d{2}-\d{2}\.dump$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^respaldo\d{3,}-\d{2}-\d{2}-\d{4}-\d{2}-\d{2}\.(dump|zip)\z", RegexOptions.CultureInvariant)]
     private static partial Regex Patron();
 
     public override string ToString() => Valor;
