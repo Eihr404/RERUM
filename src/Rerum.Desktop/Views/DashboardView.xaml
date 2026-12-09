@@ -64,7 +64,7 @@
         <WrapPanel Margin="0,0,0,8">
             <Button Command="{Binding VerPrestamosVencidos}" Style="{StaticResource BotonAlertaCritica}" Margin="0,0,8,6"
                     Tag="{Binding Datos.PrestamosAtrasados, FallbackValue=0, TargetNullValue=0}">
-                <TextBlock Text="{Binding Datos.PrestamosAtrasados, StringFormat=Pr?stamos vencidos: {0}, FallbackValue='Pr?stamos vencidos: 0', TargetNullValue='Pr?stamos vencidos: 0'}" />
+                <TextBlock Text="{Binding Datos.PrestamosAtrasados, StringFormat=Préstamos vencidos: {0}, FallbackValue='Préstamos vencidos: 0', TargetNullValue='Préstamos vencidos: 0'}" />
             </Button>
             <Button Click="VerCaducidades" Style="{StaticResource BotonAlertaCritica}" Margin="0,0,8,6"
                     Tag="{Binding Datos.ProductosCaducados, FallbackValue=0, TargetNullValue=0}">
@@ -72,7 +72,7 @@
             </Button>
             <Button Click="VerCaducidades" Style="{StaticResource BotonAlertaCaducidad}" Margin="0,0,8,6"
                     Tag="{Binding Datos.ProductosPorCaducar, FallbackValue=0, TargetNullValue=0}">
-                <TextBlock Text="{Binding Datos.ProductosPorCaducar, StringFormat=Caducan en 30 d?as: {0}, FallbackValue='Caducan en 30 d?as: 0', TargetNullValue='Caducan en 30 d?as: 0'}" />
+                <TextBlock Text="{Binding Datos.ProductosPorCaducar, StringFormat=Caducan en 30 días: {0}, FallbackValue='Caducan en 30 días: 0', TargetNullValue='Caducan en 30 días: 0'}" />
             </Button>
             <Button Command="{Binding VerAprobaciones}" Style="{StaticResource BotonAlertaPendiente}" Margin="0,0,8,6"
                     Tag="{Binding Datos.SolicitudesPendientes, FallbackValue=0, TargetNullValue=0}"
