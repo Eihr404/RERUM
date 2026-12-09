@@ -38,6 +38,25 @@ GRANT USAGE ON SCHEMA public TO r_admin, r_asistente;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO r_admin;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO r_admin;
 
+-- La API conserva los permisos operativos del administrador, pero la
+-- designación presidencial solo se cambia mediante el flujo autorizado.
+-- Sustituir el UPDATE de tabla heredado por permisos acotados a columnas.
+REVOKE UPDATE ON TABLE administracion FROM r_admin;
+GRANT UPDATE (
+    nombres_admin,
+    telefono_admin,
+    cargo,
+    password_hash,
+    estado_admin,
+    ultimo_acceso,
+    debe_cambiar_password,
+    intentos_fallidos,
+    bloqueado_hasta,
+    es_presidente,
+    solo_lectura,
+    rol_db
+) ON TABLE administracion TO r_admin;
+
 -- Asistente: consulta de catálogos y operación de movimientos,
 -- reposiciones, préstamos y documentos. Sin usuarios, compras,
 -- bajas, respaldos, importación, auditoría ni configuración.

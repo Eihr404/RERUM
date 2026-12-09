@@ -67,7 +67,8 @@ internal sealed partial class ManejadorErrorApi(ILogger<ManejadorErrorApi> logge
         {
             var postgres = exception as PostgresException ?? exception.InnerException as PostgresException;
             RegistrarFallo(logger, httpContext.TraceIdentifier, exception.GetType().Name,
-                postgres?.SqlState, postgres?.TableName, postgres?.ConstraintName);
+                postgres?.SqlState, postgres?.TableName, postgres?.ColumnName, postgres?.ConstraintName,
+                ObjetoPermisoDenegado(postgres));
         }
 
         await ErrorApi.Estado(estado).ExecuteAsync(httpContext).ConfigureAwait(false);
@@ -75,7 +76,23 @@ internal sealed partial class ManejadorErrorApi(ILogger<ManejadorErrorApi> logge
     }
 
     [LoggerMessage(EventId = 5101, Level = LogLevel.Error,
-        Message = "Fallo de API. Correlacion={Correlacion} Tipo={Tipo} SqlState={SqlState} Tabla={Tabla} Restriccion={Restriccion}")]
+        Message = "Fallo de API. Correlacion={Correlacion} Tipo={Tipo} SqlState={SqlState} Tabla={Tabla} Columna={Columna} Restriccion={Restriccion} ObjetoPermiso={ObjetoPermiso}")]
     private static partial void RegistrarFallo(ILogger logger, string correlacion, string tipo, string? sqlState,
-        string? tabla, string? restriccion);
+        string? tabla, string? columna, string? restriccion, string? objetoPermiso);
+
+    private static string? ObjetoPermisoDenegado(PostgresException? error)
+    {
+        const string prefijo = "permission denied for ";
+        if (error?.SqlState != PostgresErrorCodes.InsufficientPrivilege
+            || !error.MessageText.StartsWith(prefijo, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        string objeto = error.MessageText[prefijo.Length..].Trim();
+        return objeto.Length is > 0 and <= 120
+            && objeto.All(caracter => char.IsAsciiLetterOrDigit(caracter) || caracter is '_' or '"' or '.' or ' ')
+                ? objeto
+                : null;
+    }
 }

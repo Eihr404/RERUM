@@ -168,7 +168,7 @@ internal sealed class MovimientosView : UserControl, IDisposable
     {
         var ventana = new VentanaAdquisiciones(owner, "Nuevo movimiento");
         var panel = ventana.Cuerpo;
-        var tipo = Campo(panel, "Operación", new ComboBox { ItemsSource = Tipos.Skip(1), SelectedIndex = 0 });
+        panel.Children.Add(new TextBlock { Text = "Tipo de operación: salida de consumibles" });
         var modalidad = admin ? null : Campo(panel, "Autorización", new ComboBox { ItemsSource = Modalidades, SelectedIndex = 1 });
         var directorio = new SelectorTrabajadores(contexto, ct);
         panel.Children.Add(directorio);
@@ -232,7 +232,7 @@ internal sealed class MovimientosView : UserControl, IDisposable
             await EnviarAsync<MovimientoDto>(contexto, HttpMethod.Post, "/api/movimientos", new CrearMovimientoRequest
             {
                 IdTrabajador = persona.Id,
-                Tipo = (string)tipo.SelectedItem,
+                Tipo = "SALIDA",
                 AutorizarAhora = directa,
                 Archivo = await documento.LeerAsync(ct),
                 Detalles = lineas.Select(item => item.Solicitud).ToArray()
@@ -244,10 +244,9 @@ internal sealed class MovimientosView : UserControl, IDisposable
         void Actualizar()
         {
             tabla.ItemsSource = lineas.ToArray();
-            tipo.IsEnabled = lineas.Count == 0;
             if (modalidad is not null)
             {
-                modalidad.IsEnabled = tipo.IsEnabled;
+                modalidad.IsEnabled = true;
             }
             total.Text = $"Productos seleccionados: {lineas.Count}";
         }
@@ -266,11 +265,11 @@ internal sealed class MovimientosView : UserControl, IDisposable
             {
                 var detalle = await new ClienteProductosApi(contexto).DetalleAsync(codigo, ct);
                 ct.ThrowIfCancellationRequested();
-                bool salida = (string?)tipo.SelectedItem == "SALIDA";
+                bool salida = true;
                 bool directa = admin || modalidad?.SelectedIndex == 0;
                 if (detalle.Tallas.Count > 0 && salida && !directa)
                 {
-                    ventana.MostrarError("Tallas", "Las solicitudes por talla requieren un procedimiento que conserve el desglose.");
+                    ventana.MostrarError("Tallas", "No se puede enviar esta salida por talla a aprobación porque no se pueden conservar las tallas elegidas. Si su cuenta puede autorizarla ahora, use esa opción. No se registró ninguna salida.");
                     return;
                 }
 
@@ -370,7 +369,7 @@ internal sealed class MovimientosView : UserControl, IDisposable
         }
     }
 
-    private static bool MostrarDetalle(Window owner, ContextoModulo contexto, MovimientoDto detalle,
+    internal static bool MostrarDetalle(Window owner, ContextoModulo contexto, MovimientoDto detalle,
         IReadOnlyList<DocumentoDto> documentos, bool admin, CancellationToken ct)
     {
         var ventana = new VentanaAdquisiciones(owner, $"Movimiento {detalle.Id}");

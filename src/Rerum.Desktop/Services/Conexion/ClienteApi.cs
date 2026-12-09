@@ -76,7 +76,9 @@ public sealed class ClienteApi : IDisposable
         solicitud.Headers.Authorization = autorizacion;
         if (datos is not null)
         {
-            solicitud.Content = JsonContent.Create(datos, datos.GetType(), options: Opciones);
+            solicitud.Content = datos is HttpContent contenido
+                ? contenido
+                : JsonContent.Create(datos, datos.GetType(), options: Opciones);
         }
 
         using var tiempo = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

@@ -30,6 +30,72 @@ public sealed class AutenticacionFlujoApiTests
     private const string PasswordBase = "ClaveSegura2026!";
     private static readonly JsonSerializerOptions OpcionesJson = new(JsonSerializerDefaults.Web);
 
+    [Fact]
+    public async Task TransferenciaPresidencialSoloPermitePresidenteYActualizaPermisosYSesionEnLaApi()
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        Usuario presidente = entorno.SembrarUsuario("presidente.transferencia", RolUsuario.Admin, PasswordBase, esPresidente: true);
+        Usuario administrador = entorno.SembrarUsuario("admin.transferencia", RolUsuario.Admin, PasswordBase);
+        Usuario asistente = entorno.SembrarUsuario("asistente.transferencia", RolUsuario.Asistente, PasswordBase);
+        LoginResponse? sesionPresidente = await entorno.LoginOkAsync(presidente.Username, PasswordBase);
+        LoginResponse? sesionAdministrador = await entorno.LoginOkAsync(administrador.Username, PasswordBase);
+        LoginResponse? sesionAsistente = await entorno.LoginOkAsync(asistente.Username, PasswordBase);
+        Assert.NotNull(sesionPresidente);
+        Assert.NotNull(sesionAdministrador);
+        Assert.NotNull(sesionAsistente);
+
+        var solicitud = new TransferirPresidenciaRequest
+        {
+            IdDestinatario = administrador.Id,
+            PasswordActual = PasswordBase
+        };
+        using var adminProhibido = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post, "/usuarios/transferir-presidencia", sesionAdministrador.Token, solicitud);
+        Assert.Equal(HttpStatusCode.Conflict, adminProhibido.StatusCode);
+        using var asistenteProhibido = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post, "/usuarios/transferir-presidencia", sesionAsistente.Token, solicitud);
+        Assert.Equal(HttpStatusCode.Forbidden, asistenteProhibido.StatusCode);
+        using var horaAntes = await entorno.EnviarConTokenAsync(HttpMethod.Post, "/api/hora-limite", sesionAdministrador.Token);
+        Assert.Equal(HttpStatusCode.Forbidden, horaAntes.StatusCode);
+        using var destinoAsistente = await entorno.EnviarConTokenAsync(HttpMethod.Post,
+            "/usuarios/transferir-presidencia", sesionPresidente.Token,
+            solicitud with { IdDestinatario = asistente.Id });
+        Assert.Equal(HttpStatusCode.Conflict, destinoAsistente.StatusCode);
+        using var destinoActual = await entorno.EnviarConTokenAsync(HttpMethod.Post,
+            "/usuarios/transferir-presidencia", sesionPresidente.Token,
+            solicitud with { IdDestinatario = presidente.Id });
+        Assert.Equal(HttpStatusCode.Conflict, destinoActual.StatusCode);
+
+        using var passwordIncorrecta = await entorno.EnviarConTokenAsync(HttpMethod.Post,
+            "/usuarios/transferir-presidencia", sesionPresidente.Token,
+            solicitud with { PasswordActual = "Contraseña incorrecta" });
+        Assert.Equal(HttpStatusCode.Conflict, passwordIncorrecta.StatusCode);
+        RespuestaError? errorConfirmacion = await passwordIncorrecta.Content.ReadFromJsonAsync<RespuestaError>(OpcionesJson);
+        Assert.Equal("confirmacion_fallida", errorConfirmacion?.Codigo);
+        using var sesionPresidencialVigente = await entorno.EnviarConTokenAsync(
+            HttpMethod.Get, "/auth/me", sesionPresidente.Token);
+        Assert.Equal(HttpStatusCode.OK, sesionPresidencialVigente.StatusCode);
+        using var sesionInvalida = await entorno.EnviarConTokenAsync(
+            HttpMethod.Get, "/auth/me", "token-presidencial-invalido");
+        Assert.Equal(HttpStatusCode.Unauthorized, sesionInvalida.StatusCode);
+        Assert.Equal(1, presidente.IntentosFallidos);
+        Auditoria falloAutenticacion = Assert.Single(await entorno.Unidad.Auditoria.ListarAsync(),
+            item => item.Accion == "TRANSFERENCIA_PRESIDENCIA_FALLIDA");
+        Assert.DoesNotContain("Contraseña incorrecta", falloAutenticacion.DatosDespues, StringComparison.Ordinal);
+
+        using var transferencia = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post, "/usuarios/transferir-presidencia", sesionPresidente.Token, solicitud);
+        Assert.Equal(HttpStatusCode.OK, transferencia.StatusCode);
+        Assert.False(presidente.EsPresidente);
+        Assert.Equal(0, presidente.IntentosFallidos);
+        Assert.True(administrador.EsPresidente);
+        Assert.Single(await entorno.Unidad.Auditoria.ListarAsync(), item => item.Accion == "PRESIDENCIA_TRANSFERIDA");
+        using var sesionAnterior = await entorno.EnviarConTokenAsync(HttpMethod.Post, "/api/hora-limite", sesionPresidente.Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, sesionAnterior.StatusCode);
+        using var nuevoPermiso = await entorno.EnviarConTokenAsync(HttpMethod.Post, "/api/hora-limite", sesionAdministrador.Token);
+        Assert.Equal(HttpStatusCode.NoContent, nuevoPermiso.StatusCode);
+    }
+
     [Theory]
     [InlineData("restaurar")]
     public async Task RestauracionSobreLaBaseVigentePermaneceBloqueadaInclusoParaAdministrador(string operacion)
@@ -447,6 +513,112 @@ public sealed class AutenticacionFlujoApiTests
     }
 
     [Fact]
+    public async Task JerarquiaPresidencialLimitaAltasYCambioDeRolRevocaSesionYAplicaPermisosNuevos()
+    {
+        await using var entorno = await EntornoAuthApi.CrearAsync();
+        Usuario presidente = entorno.SembrarUsuario("presidente.jerarquia", RolUsuario.Admin, PasswordBase, esPresidente: true);
+        Usuario administrador = entorno.SembrarUsuario("admin.jerarquia", RolUsuario.Admin, PasswordBase);
+        Usuario asistente = entorno.SembrarUsuario(
+            "asistente.jerarquia", RolUsuario.Asistente, PasswordBase, debeCambiarPassword: true);
+        LoginResponse? sesionPresidente = await entorno.LoginOkAsync(presidente.Username, PasswordBase);
+        LoginResponse? sesionAdmin = await entorno.LoginOkAsync(administrador.Username, PasswordBase);
+        LoginResponse? sesionAsistente = await entorno.LoginOkAsync(asistente.Username, PasswordBase);
+        Assert.NotNull(sesionPresidente);
+        Assert.NotNull(sesionAdmin);
+        Assert.NotNull(sesionAsistente);
+
+        CrearUsuarioRequest nuevaCuenta = new()
+        {
+            Cedula = "0102030491",
+            Nombres = "Administrador nuevo",
+            Rol = "r_admin",
+            Usuario = "admin.nuevo.jerarquia",
+            PasswordTemporal = "ClaveTemporal2026!"
+        };
+        using HttpResponseMessage altaProhibida = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post, "/usuarios", sesionAdmin.Token, nuevaCuenta);
+        Assert.Equal(HttpStatusCode.Forbidden, altaProhibida.StatusCode);
+
+        using HttpResponseMessage altaPresidencial = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post, "/usuarios", sesionPresidente.Token, nuevaCuenta);
+        Assert.Equal(HttpStatusCode.Created, altaPresidencial.StatusCode);
+
+        using HttpResponseMessage cambioDenegado = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post, $"/usuarios/{asistente.Id}/cambiar-rol", sesionAdmin.Token,
+            new CambiarRolUsuarioRequest { Rol = "r_admin", PasswordActual = PasswordBase });
+        Assert.Equal(HttpStatusCode.Forbidden, cambioDenegado.StatusCode);
+        using HttpResponseMessage cambioAsistenteDenegado = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post, $"/usuarios/{asistente.Id}/cambiar-rol", sesionAsistente.Token,
+            new CambiarRolUsuarioRequest { Rol = "r_admin", PasswordActual = PasswordBase });
+        Assert.Equal(HttpStatusCode.Forbidden, cambioAsistenteDenegado.StatusCode);
+
+        using HttpResponseMessage passwordIncorrecta = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post, $"/usuarios/{asistente.Id}/cambiar-rol", sesionPresidente.Token,
+            new CambiarRolUsuarioRequest { Rol = "r_admin", PasswordActual = "Incorrecta2026!" });
+        Assert.Equal(HttpStatusCode.Conflict, passwordIncorrecta.StatusCode);
+        RespuestaError? errorConfirmacion = await passwordIncorrecta.Content.ReadFromJsonAsync<RespuestaError>(OpcionesJson);
+        Assert.Equal("confirmacion_fallida", errorConfirmacion?.Codigo);
+        Assert.Equal(RolUsuario.Asistente, asistente.Rol);
+        using HttpResponseMessage sesionPresidencialVigente = await entorno.EnviarConTokenAsync(
+            HttpMethod.Get, "/auth/me", sesionPresidente.Token);
+        Assert.Equal(HttpStatusCode.OK, sesionPresidencialVigente.StatusCode);
+        using HttpResponseMessage sesionObjetivoVigente = await entorno.EnviarConTokenAsync(
+            HttpMethod.Get, "/auth/me", sesionAsistente.Token);
+        Assert.Equal(HttpStatusCode.OK, sesionObjetivoVigente.StatusCode);
+
+        using HttpResponseMessage propioProhibido = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post, $"/usuarios/{presidente.Id}/cambiar-rol", sesionPresidente.Token,
+            new CambiarRolUsuarioRequest { Rol = "r_asistente", PasswordActual = PasswordBase });
+        Assert.Equal(HttpStatusCode.Conflict, propioProhibido.StatusCode);
+
+        using HttpResponseMessage ascenso = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post, $"/usuarios/{asistente.Id}/cambiar-rol", sesionPresidente.Token,
+            new CambiarRolUsuarioRequest { Rol = "r_admin", PasswordActual = PasswordBase });
+        Assert.Equal(HttpStatusCode.OK, ascenso.StatusCode);
+        Assert.Equal(RolUsuario.Admin, asistente.Rol);
+        Assert.Contains(await entorno.Unidad.Auditoria.ListarAsync(), registro => registro.Accion == "ROL_USUARIO_CAMBIADO"
+            && (registro.DatosAntes ?? string.Empty).Contains("r_asistente", StringComparison.Ordinal)
+            && (registro.DatosDespues ?? string.Empty).Contains("r_admin", StringComparison.Ordinal));
+
+        using HttpResponseMessage sesionAnterior = await entorno.EnviarConTokenAsync(
+            HttpMethod.Get, "/usuarios", sesionAsistente.Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, sesionAnterior.StatusCode);
+        LoginResponse? nuevaSesion = await entorno.LoginOkAsync(asistente.Username, PasswordBase);
+        Assert.NotNull(nuevaSesion);
+        Assert.True(nuevaSesion.DebeCambiarPassword);
+        using HttpResponseMessage nuevosPermisos = await entorno.EnviarConTokenAsync(
+            HttpMethod.Get, "/usuarios", nuevaSesion.Token);
+        Assert.Equal(HttpStatusCode.Forbidden, nuevosPermisos.StatusCode);
+
+        const string passwordNueva = "ClaveNuevaJerarquia2026!";
+        using HttpResponseMessage cambioPassword = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post, "/auth/change-password", nuevaSesion.Token,
+            new CambiarPasswordRequest { PasswordActual = PasswordBase, PasswordNueva = passwordNueva });
+        Assert.Equal(HttpStatusCode.NoContent, cambioPassword.StatusCode);
+        using HttpResponseMessage permisosTrasCambio = await entorno.EnviarConTokenAsync(
+            HttpMethod.Get, "/usuarios", nuevaSesion.Token);
+        Assert.Equal(HttpStatusCode.OK, permisosTrasCambio.StatusCode);
+
+        using HttpResponseMessage degradacion = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post, $"/usuarios/{asistente.Id}/cambiar-rol", sesionPresidente.Token,
+            new CambiarRolUsuarioRequest { Rol = "r_asistente", SoloLectura = true, PasswordActual = PasswordBase });
+        Assert.Equal(HttpStatusCode.OK, degradacion.StatusCode);
+        Assert.Equal(RolUsuario.Asistente, asistente.Rol);
+        Assert.True(asistente.SoloLectura);
+        using HttpResponseMessage sesionAdminRevocada = await entorno.EnviarConTokenAsync(
+            HttpMethod.Get, "/usuarios", nuevaSesion.Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, sesionAdminRevocada.StatusCode);
+        LoginResponse? sesionDegradada = await entorno.LoginOkAsync(asistente.Username, passwordNueva);
+        Assert.NotNull(sesionDegradada);
+        using HttpResponseMessage adminDenegado = await entorno.EnviarConTokenAsync(
+            HttpMethod.Get, "/usuarios", sesionDegradada.Token);
+        Assert.Equal(HttpStatusCode.Forbidden, adminDenegado.StatusCode);
+        using HttpResponseMessage escrituraDenegada = await entorno.EnviarConTokenAsync(
+            HttpMethod.Post, "/api/protegido", sesionDegradada.Token);
+        Assert.Equal(HttpStatusCode.Forbidden, escrituraDenegada.StatusCode);
+    }
+
+    [Fact]
     public async Task AsistentePuedeConsultarTrabajadoresPeroNoModificarlos()
     {
         await using var entorno = await EntornoAuthApi.CrearAsync();
@@ -809,6 +981,8 @@ public sealed class AutenticacionFlujoApiTests
         }
 
         public RelojControlado Reloj { get; }
+
+        public UnidadDeTrabajoEnMemoria Unidad => _unidad;
 
         public static async Task<EntornoAuthApi> CrearAsync(AuthOptions? opciones = null)
         {

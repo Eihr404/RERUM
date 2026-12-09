@@ -12,7 +12,7 @@ public sealed class RespaldosPostgresTests : IClassFixture<BaseDatosFixture>
 
     public RespaldosPostgresTests(BaseDatosFixture fixture) => _fixture = fixture;
 
-    [PruebaPostgresFact]
+    [RestauracionTemporalFact]
     public async Task GeneraVerificaYRestauraEnUnaBaseTemporalQueLuegoElimina()
     {
         await using var contexto = _fixture.CrearContexto();
@@ -27,7 +27,7 @@ public sealed class RespaldosPostgresTests : IClassFixture<BaseDatosFixture>
                 RutaPgDump = RutaHerramienta("pg_dump"),
                 RutaPgRestore = RutaHerramienta("pg_restore")
             },
-            origen);
+            _fixture.CadenaMantenimientoPrueba);
 
         try
         {
@@ -55,7 +55,7 @@ public sealed class RespaldosPostgresTests : IClassFixture<BaseDatosFixture>
         }
     }
 
-    [PruebaPostgresFact]
+    [RestauracionTemporalFact]
     public async Task ArchivoInvalidoNoDejaLaBaseTemporalDeRestauracion()
     {
         string carpeta = Path.Combine(Path.GetTempPath(), $"rerum-respaldo-invalido-{Guid.NewGuid():N}");
@@ -65,7 +65,7 @@ public sealed class RespaldosPostgresTests : IClassFixture<BaseDatosFixture>
         HerramientasRespaldoPostgres herramientas = new(
             _fixture.CadenaConexionPrueba,
             new RespaldosOptions { RutaPgRestore = RutaHerramienta("pg_restore") },
-            _fixture.CadenaConexionPrueba);
+            _fixture.CadenaMantenimientoPrueba);
 
         try
         {
@@ -87,10 +87,7 @@ public sealed class RespaldosPostgresTests : IClassFixture<BaseDatosFixture>
 
     private async Task AfirmarBaseEliminadaAsync(string nombre)
     {
-        NpgsqlConnectionStringBuilder mantenimiento = new(_fixture.CadenaConexionPrueba)
-        {
-            Database = "postgres"
-        };
+        NpgsqlConnectionStringBuilder mantenimiento = new(_fixture.CadenaMantenimientoPrueba);
         await using NpgsqlConnection conexion = new(mantenimiento.ConnectionString);
         await conexion.OpenAsync();
         await using NpgsqlCommand consultar = new(
@@ -106,5 +103,16 @@ public sealed class RespaldosPostgresTests : IClassFixture<BaseDatosFixture>
         string rutaInstalada = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PostgreSQL", "19", "bin", ejecutable);
         return File.Exists(rutaInstalada) ? rutaInstalada : ejecutable;
+    }
+}
+
+internal sealed class RestauracionTemporalFactAttribute : FactAttribute
+{
+    public RestauracionTemporalFactAttribute()
+    {
+        if (!BaseDatosFixture.Habilitado || Environment.GetEnvironmentVariable("RERUM_TEST_AUTORIZAR_RESTAURACION") != "SI")
+        {
+            Skip = "Requiere autorización separada para restaurar un respaldo sintético en otra base temporal.";
+        }
     }
 }

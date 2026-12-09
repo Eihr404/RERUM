@@ -1,0 +1,54 @@
+<UserControl x:Class="Rerum.Desktop.Views.ImportacionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Loaded="AlCargar" Unloaded="AlDescargar">
+    <StackPanel>
+        <HeaderedContentControl Header="Importación" Style="{StaticResource EncabezadoPagina}" />
+        <TextBlock Text="Valide un libro de activos individuales antes de aplicar la importación."
+                   Style="{StaticResource TextoAuxiliar}" TextWrapping="Wrap" />
+        <WrapPanel Margin="0,12,0,8">
+            <Button Content="_Descargar plantilla Excel" Click="DescargarPlantilla" Style="{StaticResource BotonSecundario}" Margin="0,0,8,0" />
+            <Button Content="_Seleccionar Excel" Click="Seleccionar" Style="{StaticResource BotonSecundario}" />
+            <Button x:Name="VistaPrevia" Content="_Previsualizar" Click="Previsualizar" IsEnabled="False"
+                    Style="{StaticResource BotonSecundario}" Margin="8,0,0,0" />
+            <Button x:Name="Aplicar" Content="_Aplicar" Click="Confirmar" IsEnabled="False"
+                    Style="{StaticResource BotonPrimario}" Margin="8,0,0,0" />
+            <Button Content="_Cancelar selección" Click="Cancelar" Style="{StaticResource BotonSecundario}" Margin="8,0,0,0" />
+        </WrapPanel>
+        <TextBlock x:Name="Archivo" TextWrapping="Wrap" />
+        <TextBlock x:Name="Estado" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap"
+                   Style="{StaticResource TextoAuxiliar}" Margin="0,6,0,6" />
+        <ItemsControl x:Name="Advertencias" />
+        <Expander Header="Filas válidas" Margin="0,0,0,6">
+            <DataGrid x:Name="Validas" IsReadOnly="True" AutoGenerateColumns="False" MaxHeight="180"
+                      AutomationProperties.Name="Filas válidas">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Fila" Binding="{Binding Fila}" />
+                    <DataGridTextColumn Header="Código" Binding="{Binding Codigo}" />
+                    <DataGridTextColumn Header="Producto" Binding="{Binding Descripcion}" Width="*" />
+                    <DataGridTextColumn Header="Área" Binding="{Binding Area}" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </Expander>
+        <DataGrid x:Name="Errores" IsReadOnly="True" AutoGenerateColumns="False" MaxHeight="240"
+                  AutomationProperties.Name="Errores por fila">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Fila" Binding="{Binding Fila}" />
+                <DataGridTextColumn Header="Columna" Binding="{Binding Columna}" />
+                <DataGridTextColumn Header="Error" Binding="{Binding Mensaje}" Width="*" />
+            </DataGrid.Columns>
+        </DataGrid>
+        <TextBlock Text="Historial" Style="{StaticResource TituloSeccion}" Margin="0,16,0,4" />
+        <Button Content="Actualizar _historial" Click="Actualizar" Style="{StaticResource BotonSecundario}"
+                HorizontalAlignment="Left" Margin="0,0,0,8" />
+        <DataGrid x:Name="Historial" IsReadOnly="True" AutoGenerateColumns="False" MaxHeight="250"
+                  SelectionChanged="SeleccionarHistorial" AutomationProperties.Name="Historial de importaciones">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Archivo" Binding="{Binding NombreArchivo}" Width="*" />
+                <DataGridTextColumn Header="Fecha local" Binding="{Binding Fecha}" />
+                <DataGridTextColumn Header="Válidas" Binding="{Binding FilasOk}" />
+                <DataGridTextColumn Header="Inválidas" Binding="{Binding FilasError}" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </StackPanel>
+</UserControl>

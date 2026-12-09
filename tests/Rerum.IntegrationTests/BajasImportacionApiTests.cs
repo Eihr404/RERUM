@@ -102,14 +102,11 @@ public sealed class BajasImportacionApiTests
         Assert.Equal("SL1-ADM-0001", fila.Codigo);
     }
 
-    [Fact]
+    [ExcelInstitucionalFact]
     public void LectorExcelLeeElLibroRealCuandoSeConfiguraSuRuta()
     {
-        string? ruta = Environment.GetEnvironmentVariable("RERUM_INVENTARIO_XLSX");
-        if (string.IsNullOrWhiteSpace(ruta) || !File.Exists(ruta))
-        {
-            throw Xunit.Sdk.SkipException.ForSkip("Configure RERUM_INVENTARIO_XLSX con la ruta local del inventario real.");
-        }
+        string ruta = Environment.GetEnvironmentVariable("RERUM_INVENTARIO_XLSX")!;
+        Assert.True(File.Exists(ruta), "La ruta autorizada del Excel institucional debe existir.");
 
         using FileStream archivo = File.OpenRead(ruta);
         IReadOnlyList<FilaInventarioExcel> filas = new Rerum.Infrastructure.Importaciones.LectorInventarioExcel()
@@ -310,5 +307,16 @@ public sealed class BajasImportacionApiTests
             string? confirmacion,
             CancellationToken cancellationToken = default)
             => throw new NotSupportedException();
+    }
+}
+
+internal sealed class ExcelInstitucionalFactAttribute : FactAttribute
+{
+    public ExcelInstitucionalFactAttribute()
+    {
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("RERUM_INVENTARIO_XLSX")))
+        {
+            Skip = "Aceptación externa: requiere RERUM_INVENTARIO_XLSX con un archivo autorizado.";
+        }
     }
 }

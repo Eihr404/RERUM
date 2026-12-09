@@ -66,6 +66,8 @@ Reglas adicionales:
 - El script de roles no contiene contraseñas reales.
 - No se crea un tercer rol de base de datos. El “solo ver” se implementa con la bandera de aplicación `SOLO_LECTURA`, validada en la API.
 
+La autoridad sobre cuentas distingue al presidente del administrador ordinario aunque ambos usan `r_admin`. El presidente activo es el único que crea/edita otras cuentas administrativas, cambia roles, cambia su estado o restablece sus contraseñas. Un administrador ordinario administra asistentes y solo edita su propio nombre, teléfono y cargo. Se bloquea la edición de una cuenta presidencial por cualquier CRUD, el cambio de rol propio y cualquier cambio de estado/permisos de la cuenta propia. La falta de presidente no bloquea la administración de asistentes.
+
 ### 2.3 Verificación obligatoria en el servidor
 
 Cada endpoint debe validar:
@@ -530,3 +532,15 @@ Confirmar el transporte de la LAN antes del despliegue con cuentas reales. El co
 | Hora de préstamo | Resuelto: 17:30 | Configurable solo por `ES_PRESIDENTE`; actualizar RF-22. |
 | Retención de respaldos | POR CONFIRMAR | Días o número de copias. |
 | Análisis de malware en documentos compartidos | POR CONFIRMAR | Solo se abren extensiones seguras; no se ejecutan. |
+
+### Transferencia y recuperación presidencial (F.2)
+
+La presidencia no es un rol independiente. La API revalida que el actor de la sesión sea el presidente activo bajo el bloqueo transaccional compartido de administración de cuentas; verifica la contraseña actual con el servicio PBKDF2 existente y aplica el umbral y la duración de bloqueo de `AuthOptions` ante fallos repetidos. Nunca incluye la contraseña en auditoría. Una transferencia retira el cargo anterior, lo asigna a otro administrador activo elegible, revoca las sesiones del anterior y persiste el evento de auditoría en la misma transacción. La identidad de autorización se obtiene de la sesión, no del cuerpo de WPF.
+
+El rol operativo PostgreSQL necesita `UPDATE` únicamente en `administracion.es_presidente` para que la API pueda persistir la transferencia. Como la cuenta de servicio técnicamente puede escribir esa columna, la política presidencial se impone en la API y la edición CRUD ordinaria sigue rechazando cualquier cambio de designación. Los scripts que contienen esa concesión se preparan para pruebas y revisión, pero no se ejecutan sobre bases instaladas sin aprobación.
+
+La designación inicial o recuperación cuando no existe presidente se hace fuera de la aplicación mediante el script manual, después de identificar base, actor autorizante y administrador destinatario. El script bloquea concurrentes, valida estados, actualiza la columna e inserta auditoría en una transacción. No se asigna automáticamente a la primera cuenta ni a `manual_admin`.
+
+El cambio de rol usa `POST /usuarios/{id}/cambiar-rol`; requiere actor presidencial vigente y contraseña actual, valida que el objetivo esté activo y habilitado, bloquea junto con la transferencia presidencial y persiste rol, modo solo lectura, revocación de sesiones y auditoría en una transacción. La auditoría registra `ROL_USUARIO_CAMBIADO`, roles anterior/nuevo y sesiones revocadas, nunca la contraseña. La promoción a administrador limpia solo lectura; la degradación permite elegir el modo de solo lectura. El objetivo debe iniciar sesión de nuevo para obtener permisos del nuevo rol.
+
+Para persistir el rol, la cuenta de aplicación necesita únicamente `UPDATE (rol_db)` en `administracion`. Se mantiene revocado `UPDATE` de tabla y no se concede `UPDATE` sobre `id_admin`, `cedula` ni `username`. Como la cuenta operativa es compartida, la separación presidencial es obligatoria en la API. El permiso se preparó en `database/03_roles.sql`, `scripts/pruebas-postgresql/PrivilegiosPruebas.sql` y `scripts/f2-manual/Privilegios.sql`; ninguno se aplicó sobre bases instaladas. Cambio propuesto para el rol de despliegue: `GRANT UPDATE (rol_db) ON TABLE public.administracion TO r_admin;`. El script manual configura una matriz completa para el login directo `rerum_manual_app`; el permiso columnar equivalente, si se aprueba y después de revisar privilegios efectivos, es `GRANT UPDATE (rol_db) ON TABLE public.administracion TO rerum_manual_app;`. Ninguna de esas concesiones se aplicó. El cambio preserva `DebeCambiarPassword` del usuario objetivo, revoca sus sesiones y no habilita rutas protegidas mientras deba cambiar la contraseña.

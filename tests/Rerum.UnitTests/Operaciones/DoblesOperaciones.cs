@@ -85,6 +85,9 @@ internal sealed class ProductosMemoria : RepositorioMemoria<Producto, string>, I
 
     public List<(string Codigo, DateOnly Fecha, string? Alternativo)> Adquisiciones { get; } = [];
 
+    public Task<IReadOnlyList<string>> ListarCodigosAlternosAsync(CancellationToken ct)
+        => Task.FromResult<IReadOnlyList<string>>(Adquisiciones.Select(item => item.Alternativo).OfType<string>().ToArray());
+
     public Dictionary<string, Medida> Unidades { get; } = new(StringComparer.Ordinal);
     public Dictionary<string, IReadOnlyList<CantidadPorTalla>> TallasProducto { get; } = new(StringComparer.Ordinal);
 
@@ -121,8 +124,8 @@ internal sealed class ProductosMemoria : RepositorioMemoria<Producto, string>, I
         return Task.CompletedTask;
     }
 
-    public Task<bool> TieneRelacionesAsync(string codigoBarras, CancellationToken cancellationToken = default)
-        => Task.FromResult(ConRelaciones.Contains(codigoBarras));
+    public Task<string?> ObtenerMotivoRelacionBajaFisicaAsync(string codigoBarras, CancellationToken cancellationToken = default)
+        => Task.FromResult(ConRelaciones.Contains(codigoBarras) ? "Tiene una compra asociada que debe conservarse." : null);
 }
 
 internal sealed class PrestamosMemoria : RepositorioMemoria<Prestamo, int>, IPrestamoRepositorio

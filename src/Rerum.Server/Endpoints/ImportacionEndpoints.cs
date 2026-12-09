@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Rerum.Application.Configuration;
 using Rerum.Application.Importaciones;
 using Rerum.Contracts.Importaciones;
+using Rerum.Infrastructure.Importaciones;
 using Rerum.Server.Autorizacion;
 
 namespace Rerum.Server.Endpoints;
@@ -21,6 +24,8 @@ public static class ImportacionEndpoints
         grupo.MapPost("/confirmar", ConfirmarAsync)
             .DisableAntiforgery();
         grupo.MapGet("/historial", HistorialAsync);
+        grupo.MapGet("/plantilla", ([FromServices] ImportacionOptions opciones) =>
+            Results.Ok(new PlantillaImportacionDto(PlantillaInventarioExcel.Generar(opciones.Hoja))));
 
         return rutas;
     }
@@ -48,6 +53,11 @@ public static class ImportacionEndpoints
         {
             return error;
         }
+        catch (InvalidDataException)
+        {
+            return ErroresOperaciones.Error(StatusCodes.Status400BadRequest, "archivo_invalido",
+                "El archivo está dañado o no contiene un libro Excel .xlsx válido.");
+        }
     }
 
     private static async Task<IResult> ConfirmarAsync(
@@ -72,6 +82,11 @@ public static class ImportacionEndpoints
         catch (Exception ex) when (ErroresOperaciones.Traducir(ex) is { } error)
         {
             return error;
+        }
+        catch (InvalidDataException)
+        {
+            return ErroresOperaciones.Error(StatusCodes.Status400BadRequest, "archivo_invalido",
+                "El archivo está dañado o no contiene un libro Excel .xlsx válido.");
         }
     }
 
@@ -141,6 +156,8 @@ public static class ImportacionEndpoints
                 })
                 .ToArray()
         },
-        Advertencias = resultado.Advertencias
+        Advertencias = resultado.Advertencias,
+        FilasValidas = resultado.FilasValidas
+            .Select(fila => new FilaImportableDto(fila.Fila, fila.Codigo, fila.Descripcion, fila.Area)).ToArray()
     };
 }

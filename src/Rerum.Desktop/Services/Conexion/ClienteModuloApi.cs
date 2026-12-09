@@ -3,7 +3,7 @@ using System.Net.Http;
 
 namespace Rerum.Desktop.Services.Conexion;
 
-internal sealed record ContextoModulo(ClienteModuloApi Cliente, IAlmacenSesion Sesion);
+internal sealed record ContextoModulo(ClienteModuloApi Cliente, IAlmacenSesion Sesion, IGestorSesionCliente? GestorSesion = null);
 
 internal sealed class ClienteModuloApi(
     ClienteApi cliente, Func<Uri, CancellationToken>? tokenDestino = null,

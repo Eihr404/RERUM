@@ -220,7 +220,7 @@ public sealed class TrabajadoresService : ITrabajadoresService
             if (trabajadores.Any(trabajador => trabajador.IdAreaTrabajo == idArea))
             {
                 throw new ReglaTrabajadoresException(
-                    "No se puede eliminar el área porque tiene trabajadores asociados. Reasígnelos primero.");
+                    "No se puede eliminar esta área porque tiene trabajadores asociados. Reasigne los trabajadores a otra área antes de eliminarla.");
             }
 
             _unidad.AreasTrabajo.Eliminar(area);

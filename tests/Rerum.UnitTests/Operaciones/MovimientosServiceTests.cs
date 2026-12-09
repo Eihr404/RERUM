@@ -1,5 +1,6 @@
 using Rerum.Application.Aprobaciones;
 using Rerum.Application.Catalogos;
+using Rerum.Application.Compras;
 using Rerum.Application.Movimientos;
 using Rerum.Application.Operaciones;
 using Rerum.Domain.Comun;
@@ -11,7 +12,6 @@ namespace Rerum.UnitTests.Operaciones;
 public sealed class MovimientosServiceTests
 {
     [Theory]
-    [InlineData(TipoMovimiento.Reposicion, 15)]
     [InlineData(TipoMovimiento.Salida, 5)]
     public async Task SolicitudDelAsistenteAplicaSoloAlAprobar(TipoMovimiento tipo, int saldo)
     {
@@ -67,6 +67,25 @@ public sealed class MovimientosServiceTests
         Assert.Contains("\"cantidadTalla\":0", evento.DatosDespues, StringComparison.Ordinal);
         await Assert.ThrowsAsync<CampoCatalogoInvalidoException>(() =>
             servicio.RegistrarAsync(1, TipoMovimiento.Salida, [new("M-1", 7, [new(2, 7)])], null, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task InconsistenciaPorTallaIdentificaProductoYDesfaseSinAplicarMovimiento()
+    {
+        var (unidad, _, servicio) = Crear(RolUsuario.Admin);
+        unidad.Productos.Unidades.Remove("M-1");
+        unidad.Productos.TallasProducto["M-1"] = [new(1, 5)];
+
+        var error = await Assert.ThrowsAsync<ControlExistenciasCompraException>(() =>
+            servicio.RegistrarAsync(1, TipoMovimiento.Salida,
+                [new("M-1", 1, [new(1, 1)])], null, CancellationToken.None));
+
+        Assert.Equal("control_existencias_inconsistente", error.Codigo);
+        Assert.Contains("M-1", error.Message, StringComparison.Ordinal);
+        Assert.Contains("diferencia: 5", error.Message, StringComparison.Ordinal);
+        Assert.Empty(unidad.Movimientos.Elementos);
+        Assert.Empty(unidad.Auditoria.Elementos);
+        Assert.Equal(10m, unidad.Productos.Elementos.Single().CantidadActual);
     }
 
     [Theory]
@@ -195,42 +214,29 @@ public sealed class MovimientosServiceTests
     }
 
     [Fact]
-    public async Task ReposicionPorTallaPendienteExigeDistribucionAlAprobar()
+    public async Task ReposicionNuevaDesdeMovimientosSeRechazaSinCambiarExistencias()
     {
         var (unidad, identidad, servicio) = Crear(RolUsuario.Asistente);
         unidad.Productos.Unidades.Remove("M-1");
         unidad.Productos.TallasProducto["M-1"] = [new(1, 10)];
         unidad.Tallas.Sembrar(new() { Id = 2, Nombre = "M" });
-        var movimiento = await servicio.RegistrarAsync(1, TipoMovimiento.Reposicion,
-            [new("M-1", 3, [])], null, CancellationToken.None, autorizarAhora: false);
-        Assert.Equal(EstadoAprobacion.Pendiente, movimiento.EstadoAprobacion);
+        var conflicto = await Assert.ThrowsAsync<ConflictoOperacionException>(() => servicio.RegistrarAsync(1,
+            TipoMovimiento.Reposicion, [new("M-1", 3, [])], null, CancellationToken.None, autorizarAhora: false));
+        Assert.Equal("reposicion_movimientos_retirada", conflicto.Codigo);
+        Assert.Contains("Compras", conflicto.Message, StringComparison.Ordinal);
         Assert.Equal(10m, Assert.Single(unidad.Productos.Elementos).CantidadActual);
-        var aprobaciones = new AprobacionesService(unidad, identidad, TimeProvider.System);
-        await Assert.ThrowsAsync<ReglaNegocioException>(() =>
-            aprobaciones.ResolverAsync(TipoSolicitudAprobacion.Movimiento, movimiento.Id, true));
-        identidad.Establecer(unidad.Usuarios.Elementos.Single(item => item.Rol == RolUsuario.Admin));
-        await Assert.ThrowsAsync<CampoCatalogoInvalidoException>(() =>
-            aprobaciones.ResolverAsync(TipoSolicitudAprobacion.Movimiento, movimiento.Id, true));
-
-        await aprobaciones.AprobarMovimientoAsync(movimiento.Id,
-            new Dictionary<string, IReadOnlyList<Rerum.Application.Compras.CantidadPorTalla>>(StringComparer.Ordinal)
-            {
-                ["M-1"] = [new(2, 3)]
-            });
-        Assert.Equal(EstadoAprobacion.Aprobada, movimiento.EstadoAprobacion);
-        Assert.Equal(13m, Assert.Single(unidad.Productos.Elementos).CantidadActual);
-        Assert.Equal(13, unidad.Productos.TallasProducto["M-1"].Sum(talla => talla.Cantidad));
+        Assert.Empty(unidad.Movimientos.Elementos);
+        Assert.Empty(unidad.Auditoria.Elementos);
     }
 
     [Fact]
-    public async Task AdministradorAplicaReposicionAunqueElDtoSolicitePendiente()
+    public async Task AdministradorTampocoPuedeRegistrarReposicionDesdeMovimientos()
     {
         var (unidad, identidad, servicio) = Crear(RolUsuario.Admin);
-        var movimiento = await servicio.RegistrarAsync(1, TipoMovimiento.Reposicion,
-            [new("M-1", 2, [])], null, CancellationToken.None, autorizarAhora: false);
-        Assert.Equal(EstadoAprobacion.Aprobada, movimiento.EstadoAprobacion);
-        Assert.Equal(identidad.Usuario!.Id, movimiento.IdAutoriza);
-        Assert.Equal(12m, Assert.Single(unidad.Productos.Elementos).CantidadActual);
+        await Assert.ThrowsAsync<ConflictoOperacionException>(() => servicio.RegistrarAsync(1,
+            TipoMovimiento.Reposicion, [new("M-1", 2, [])], null, CancellationToken.None, autorizarAhora: false));
+        Assert.Equal(10m, Assert.Single(unidad.Productos.Elementos).CantidadActual);
+        Assert.Empty(unidad.Movimientos.Elementos);
     }
 
     private static (UnidadDeTrabajoOperaciones, ContextoUsuarioPrueba, MovimientosService) Crear(RolUsuario rol)

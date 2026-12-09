@@ -156,7 +156,7 @@ internal sealed class ComprasView : UserControl, IDisposable
         }
     }
 
-    private static bool MostrarDetalle(Window owner, CompraDto compra, bool escritura, ContextoModulo contexto, ClienteAdquisiciones cliente, CancellationToken ct)
+    internal static bool MostrarDetalle(Window owner, CompraDto compra, bool escritura, ContextoModulo contexto, ClienteAdquisiciones cliente, CancellationToken ct)
     {
         var ventana = new VentanaAdquisiciones(owner, string.Create(CultureInfo.CurrentCulture, $"Compra {compra.Id}"));
         ventana.Cuerpo.Children.Add(new TextBlock

@@ -1,0 +1,21 @@
+<Window x:Class="Rerum.Desktop.Modules.Usuarios.Views.TransferirPresidenciaDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Transferir presidencia" Width="560" Height="450"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Background="{DynamicResource Fondo}" Foreground="{DynamicResource Texto}">
+  <StackPanel Margin="28">
+    <TextBlock Text="Transferir presidencia" Style="{StaticResource TituloPagina}" Margin="0,0,0,12" />
+    <TextBlock x:Name="PresidenteActual" Style="{StaticResource TextoAuxiliar}" TextWrapping="Wrap" Margin="0,0,0,12" />
+    <TextBlock Text="Administrador destinatario" Margin="0,0,0,6" />
+    <ComboBox x:Name="Destinatarios" DisplayMemberPath="Nombres" AutomationProperties.Name="Administrador destinatario" />
+    <TextBlock x:Name="CuentaDestino" Style="{StaticResource TextoAuxiliar}" Margin="0,4,0,14" />
+    <TextBlock Text="Para confirmar, ingrese su contraseña actual." Margin="0,0,0,6" />
+    <PasswordBox x:Name="Password" MaxLength="128" AutomationProperties.Name="Contraseña actual del presidente" />
+    <TextBlock x:Name="Error" Foreground="{DynamicResource Error}" Margin="0,8,0,0" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+      <Button Content="Cancelar" IsCancel="True" Style="{StaticResource BotonSecundario}" Margin="0,0,8,0" />
+      <Button Content="Continuar" Click="Continuar_Click" IsDefault="True" Style="{StaticResource BotonPrimario}" />
+    </StackPanel>
+  </StackPanel>
+</Window>

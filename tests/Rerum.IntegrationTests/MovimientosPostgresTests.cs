@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Rerum.Application.Aprobaciones;
 using Rerum.Application.Catalogos;
+using Rerum.Application.Compras;
 using Rerum.Application.Movimientos;
 using Rerum.Domain.Comun;
 using Rerum.Domain.Entidades;
@@ -13,6 +14,95 @@ namespace Rerum.IntegrationTests;
 
 public sealed class MovimientosPostgresTests(BaseDatosFixture fixture) : IClassFixture<BaseDatosFixture>
 {
+    [PruebaPostgresFact]
+    public async Task RechazaMovimientoDeDosProductosSiElPrimeroTieneDesfaseDeTallaSinCambiarNingunSaldo()
+    {
+        string codigoDesfasado;
+        string codigoConsistente;
+        int adminId;
+        int trabajadorId;
+        int talla1;
+        int talla2;
+        int talla3;
+        await using (RerumDbContext inicial = fixture.CrearContextoSemillas())
+        {
+            string sufijo = Guid.NewGuid().ToString("N")[..10];
+            codigoDesfasado = $"CAD-ADM-9001-{sufijo}";
+            codigoConsistente = $"CAD-ADM-4C0BFF4371BE-{sufijo}";
+            Usuario admin = CrearCuenta($"admin.conciliacion.{sufijo}", $"{Random.Shared.Next(100000000, 999999999)}", RolUsuario.Admin);
+            var area = new AreaTrabajo { Nombre = $"Conciliación {sufijo}" };
+            var trabajador = new Trabajador { AreaTrabajo = area, Identificacion = $"17{sufijo}", Nombres = "Trabajador de prueba", Contacto = "0999999999" };
+            var categoria = new CategoriaArea { NombreArea = $"Conciliación {sufijo}", CodigoPrefijo = $"C{sufijo[..8]}" };
+            var productoDesfasado = new Producto
+            {
+                Categoria = categoria,
+                CodigoBarras = codigoDesfasado,
+                Nombre = "Guantes de protección de prueba",
+                Tipo = TipoProducto.Consumible,
+                CantidadActual = 75
+            };
+            var productoConsistente = new Producto
+            {
+                Categoria = categoria,
+                CodigoBarras = codigoConsistente,
+                Nombre = "Guantes industriales de prueba",
+                Tipo = TipoProducto.Consumible,
+                CantidadActual = 93
+            };
+            var tallaS = new Talla { Nombre = $"S-{sufijo}" };
+            var tallaM = new Talla { Nombre = $"M-{sufijo}" };
+            var tallaL = new Talla { Nombre = $"L-{sufijo}" };
+            inicial.Usuarios.Add(admin);
+            inicial.Set<Trabajador>().Add(trabajador);
+            inicial.Set<Producto>().AddRange(productoDesfasado, productoConsistente);
+            inicial.Set<Talla>().AddRange(tallaS, tallaM, tallaL);
+            await inicial.SaveChangesAsync();
+            adminId = admin.Id;
+            trabajadorId = trabajador.Id;
+            talla1 = tallaS.Id;
+            talla2 = tallaM.Id;
+            talla3 = tallaL.Id;
+            inicial.TallasProducto.AddRange(
+                new TallaProducto { CodigoBarras = codigoDesfasado, IdTalla = talla1, CantidadTalla = 50 },
+                new TallaProducto { CodigoBarras = codigoConsistente, IdTalla = talla2, CantidadTalla = 50 },
+                new TallaProducto { CodigoBarras = codigoConsistente, IdTalla = talla3, CantidadTalla = 43 });
+            await inicial.SaveChangesAsync();
+        }
+
+        fixture.ContextoAuditoria.IdUsuario = adminId;
+        await using (RerumDbContext contexto = fixture.CrearContexto())
+        {
+            Usuario actor = await contexto.Usuarios.SingleAsync(usuario => usuario.Id == adminId);
+            ContextoUsuario identidad = new();
+            identidad.Establecer(actor);
+            var servicio = new MovimientosService(new UnidadDeTrabajo(contexto), identidad, TimeProvider.System,
+                new("", ""), new ComprobadorArchivosSistema());
+
+            var error = await Assert.ThrowsAsync<ControlExistenciasCompraException>(() => servicio.RegistrarAsync(
+                trabajadorId, TipoMovimiento.Salida,
+                [new(codigoDesfasado, 1, [new(talla1, 1)]), new(codigoConsistente, 1, [new(talla2, 1)])],
+                null, CancellationToken.None));
+            Assert.Equal("control_existencias_inconsistente", error.Codigo);
+            Assert.Contains(codigoDesfasado, error.Message, StringComparison.Ordinal);
+            Assert.Contains("75", error.Message, StringComparison.Ordinal);
+            Assert.Contains("50", error.Message, StringComparison.Ordinal);
+            Assert.Contains("diferencia: 25", error.Message, StringComparison.Ordinal);
+        }
+
+        await using RerumDbContext verificacion = fixture.CrearContextoSemillas();
+        Assert.Equal(75m, await verificacion.Set<Producto>().Where(producto => producto.CodigoBarras == codigoDesfasado)
+            .Select(producto => producto.CantidadActual).SingleAsync());
+        Assert.Equal(93m, await verificacion.Set<Producto>().Where(producto => producto.CodigoBarras == codigoConsistente)
+            .Select(producto => producto.CantidadActual).SingleAsync());
+        Assert.Equal(50, await verificacion.TallasProducto.Where(talla => talla.CodigoBarras == codigoDesfasado)
+            .Select(talla => talla.CantidadTalla).SingleAsync());
+        Assert.Equal(93, await verificacion.TallasProducto.Where(talla => talla.CodigoBarras == codigoConsistente)
+            .SumAsync(talla => talla.CantidadTalla));
+        Assert.Empty(await verificacion.Set<Movimiento>().Where(movimiento => movimiento.IdTrabajador == trabajadorId).ToListAsync());
+        Assert.False(await verificacion.Auditorias.AnyAsync(auditoria => auditoria.IdUsuario == adminId
+            && (auditoria.IdEntidad == codigoDesfasado || auditoria.IdEntidad == codigoConsistente)));
+    }
+
     [PruebaPostgresFact]
     public async Task AprobacionConcurrenteDeSalidaPersisteUnSoloEfecto()
     {
@@ -123,6 +213,35 @@ public sealed class MovimientosPostgresTests(BaseDatosFixture fixture) : IClassF
         Assert.Equal(4m, (await resultado.Set<Producto>().SingleAsync(item => item.CodigoBarras == Codigo)).CantidadActual);
         Assert.Equal(4m, (await resultado.Set<Producto>().SingleAsync(item => item.CodigoBarras == CodigoTalla)).CantidadActual);
         Assert.Equal(4, (await resultado.TallasProducto.SingleAsync(item => item.CodigoBarras == CodigoTalla)).CantidadTalla);
+
+        async Task<bool> IntentarSalidaAsync(string codigo, bool porTalla)
+        {
+            await using var contexto = fixture.CrearContexto();
+            await using var unidad = new UnidadDeTrabajo(contexto);
+            var servicio = new MovimientosService(unidad, await IdentidadAsync(contexto, adminId),
+                TimeProvider.System, new("", ""), almacen);
+            try
+            {
+                await servicio.RegistrarAsync(trabajadorId, TipoMovimiento.Salida,
+                    [new(codigo, 3, porTalla ? [new(talla, 3)] : [])], null, CancellationToken.None);
+                return true;
+            }
+            catch (CampoCatalogoInvalidoException)
+            {
+                return false;
+            }
+        }
+
+        Assert.Single(await Task.WhenAll(IntentarSalidaAsync(Codigo, false), IntentarSalidaAsync(Codigo, false)),
+            aplicada => aplicada);
+        Assert.Single(await Task.WhenAll(IntentarSalidaAsync(CodigoTalla, true), IntentarSalidaAsync(CodigoTalla, true)),
+            aplicada => aplicada);
+        await using var saldos = fixture.CrearContexto();
+        Assert.Equal(4, await saldos.Set<Movimiento>().CountAsync());
+        Assert.Equal(5, await saldos.Set<DetalleMovimiento>().CountAsync());
+        Assert.Equal(1m, (await saldos.Set<Producto>().SingleAsync(item => item.CodigoBarras == Codigo)).CantidadActual);
+        Assert.Equal(1m, (await saldos.Set<Producto>().SingleAsync(item => item.CodigoBarras == CodigoTalla)).CantidadActual);
+        Assert.Equal(1, (await saldos.TallasProducto.SingleAsync(item => item.CodigoBarras == CodigoTalla)).CantidadTalla);
     }
 
     private static Usuario CrearCuenta(string usuario, string cedula, RolUsuario rol) => new()

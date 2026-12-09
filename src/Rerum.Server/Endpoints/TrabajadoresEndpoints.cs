@@ -215,7 +215,7 @@ public static class TrabajadoresEndpoints
         TrabajadorNoEncontradoException => Error(StatusCodes.Status404NotFound, "trabajador_no_encontrado", "No se encontró el trabajador."),
         AreaTrabajoNoEncontradaException => Error(StatusCodes.Status404NotFound, "area_no_encontrada", "No se encontró el área."),
         TrabajadorDuplicadoException => Error(StatusCodes.Status409Conflict, "duplicado", "Ya existe un registro con esos datos."),
-        ReglaTrabajadoresException => Error(StatusCodes.Status409Conflict, "regla_trabajadores", "La operación entra en conflicto con el estado actual."),
+        ReglaTrabajadoresException error => Error(StatusCodes.Status409Conflict, "regla_trabajadores", error.Message),
         TrabajadoresAccesoDenegadoException => Error(StatusCodes.Status403Forbidden, "acceso_denegado", "No tienes permiso para esta operación."),
         ReglaNegocioException => Error(StatusCodes.Status400BadRequest, "datos_invalidos", "Revisa los datos ingresados."),
         ArgumentException => Error(StatusCodes.Status400BadRequest, "datos_invalidos", "Revisa los datos ingresados."),

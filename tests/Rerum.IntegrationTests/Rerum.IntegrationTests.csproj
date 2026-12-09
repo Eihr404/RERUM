@@ -16,7 +16,10 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <None Include="..\..\database\01_schema.sql" Link="01_schema.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\database\privilegios_auditoria.sql" Link="privilegios_auditoria.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\scripts\pruebas-postgresql\*.sql" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\docs\fixtures\Inventario_F2_Sintetico.xlsx" Link="Inventario_F2_Sintetico.xlsx" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

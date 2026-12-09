@@ -1,4 +1,5 @@
 using Rerum.Application.Abstractions;
+using Rerum.Application.Configuration;
 using Rerum.Application.Seguridad;
 using Rerum.Domain.Comun;
 using Rerum.Domain.Entidades;
@@ -12,12 +13,16 @@ public sealed class UsuariosAdministracionService : IUsuariosAdministracionServi
     private readonly IContextoUsuario _identidad;
     private readonly IServicioPassword _passwords;
     private readonly TimeProvider _reloj;
+    private readonly AuthOptions _opcionesAutenticacion;
+    private readonly IContextoAuditoria? _contextoAuditoria;
 
     public UsuariosAdministracionService(
         IUnidadDeTrabajo unidad,
         IContextoUsuario identidad,
         IServicioPassword passwords,
-        TimeProvider reloj)
+        TimeProvider reloj,
+        AuthOptions? opcionesAutenticacion = null,
+        IContextoAuditoria? contextoAuditoria = null)
     {
         ArgumentNullException.ThrowIfNull(unidad);
         ArgumentNullException.ThrowIfNull(identidad);
@@ -28,6 +33,8 @@ public sealed class UsuariosAdministracionService : IUsuariosAdministracionServi
         _identidad = identidad;
         _passwords = passwords;
         _reloj = reloj;
+        _opcionesAutenticacion = opcionesAutenticacion ?? new AuthOptions();
+        _contextoAuditoria = contextoAuditoria;
     }
 
     public async Task<IReadOnlyList<UsuarioAdministrado>> ListarAsync(
@@ -78,6 +85,11 @@ public sealed class UsuariosAdministracionService : IUsuariosAdministracionServi
     {
         ArgumentNullException.ThrowIfNull(solicitud);
         ValidarAdministrador();
+        if (solicitud.EsPresidente)
+        {
+            throw new ReglaAdministracionUsuariosException(
+                "La designación presidencial no puede asignarse al crear una cuenta mientras la transferencia siga pendiente de decisión.");
+        }
 
         Usuario? creado = null;
         await EjecutarCambioAsync(async () =>
@@ -88,6 +100,12 @@ public sealed class UsuariosAdministracionService : IUsuariosAdministracionServi
             string telefono = NormalizarOpcional(solicitud.Telefono) ?? string.Empty;
             string cargo = NormalizarOpcional(solicitud.Cargo) ?? string.Empty;
             RolUsuario rol = ParsearRol(solicitud.Rol);
+
+            Usuario actor = await ObtenerActorVigenteAsync(cancellationToken).ConfigureAwait(false);
+            if (rol == RolUsuario.Admin && !actor.EsPresidente)
+            {
+                throw new Rerum.Application.Operaciones.AccesoOperacionDenegadoException("Solo el presidente activo puede crear administradores.");
+            }
 
             await ValidarUnicidadAsync(cedula, username, cancellationToken).ConfigureAwait(false);
             _passwords.ValidarPolitica(solicitud.PasswordTemporal);
@@ -106,25 +124,7 @@ public sealed class UsuariosAdministracionService : IUsuariosAdministracionServi
                 SoloLectura = false
             };
 
-            if (solicitud.EsPresidente && rol != RolUsuario.Admin)
-            {
-                throw new ReglaAdministracionUsuariosException(
-                    "Solo una cuenta Administrador puede ser presidente.");
-            }
-
             await _unidad.Usuarios.AgregarAsync(creado, cancellationToken).ConfigureAwait(false);
-            IReadOnlyList<Usuario> cuentas = await _unidad.Usuarios.ListarAsync(cancellationToken)
-                .ConfigureAwait(false);
-
-            if (solicitud.EsPresidente)
-            {
-                await EstablecerPresidenteAsync(cuentas, creado, cancellationToken).ConfigureAwait(false);
-            }
-            else
-            {
-                await AsegurarPresidenteActivoAsync(cuentas, cancellationToken).ConfigureAwait(false);
-            }
-
             creado.Validar();
         }, cancellationToken).ConfigureAwait(false);
 
@@ -149,6 +149,31 @@ public sealed class UsuariosAdministracionService : IUsuariosAdministracionServi
 
             IReadOnlyList<Usuario> cuentas = await _unidad.Usuarios.ListarAsync(cancellationToken)
                 .ConfigureAwait(false);
+            Usuario actor = await ObtenerActorVigenteAsync(cancellationToken).ConfigureAwait(false);
+
+            if (actualizado.EsPresidente && actualizado.Id != actor.Id)
+            {
+                throw new ReglaAdministracionUsuariosException("La cuenta presidencial se administra mediante transferencia de presidencia.");
+            }
+
+            if (actualizado.Id == actor.Id)
+            {
+                if (solicitud.Activo != actualizado.Activo || solicitud.SoloLectura != actualizado.SoloLectura)
+                {
+                    throw new ReglaAdministracionUsuariosException("Solo se permite editar el perfil propio; el estado y los permisos requieren otra cuenta autorizada.");
+                }
+            }
+            else if (actualizado.Rol == RolUsuario.Admin && !actor.EsPresidente)
+            {
+                throw new Rerum.Application.Operaciones.AccesoOperacionDenegadoException("Solo el presidente puede modificar cuentas administrativas.");
+            }
+
+            if (actualizado.EsPresidente && !solicitud.Activo
+                || solicitud.EsPresidente is { } designacion && designacion != actualizado.EsPresidente)
+            {
+                throw new ReglaAdministracionUsuariosException(
+                    "La transferencia presidencial sigue pendiente de decisión y no se puede cambiar desde Usuarios.");
+            }
 
             if (actualizado.Rol == RolUsuario.Admin
                 && actualizado.Activo
@@ -157,46 +182,6 @@ public sealed class UsuariosAdministracionService : IUsuariosAdministracionServi
             {
                 throw new ReglaAdministracionUsuariosException(
                     "No se puede desactivar al último Administrador activo.");
-            }
-
-            if (actualizado.Rol == RolUsuario.Admin && actualizado.EsPresidente && !solicitud.Activo)
-            {
-                Usuario? reemplazo = cuentas
-                    .Where(cuenta => cuenta.Id != idUsuario && cuenta.Rol == RolUsuario.Admin && cuenta.Activo)
-                    .OrderBy(cuenta => cuenta.Id)
-                    .FirstOrDefault();
-                if (reemplazo is null)
-                {
-                    throw new ReglaAdministracionUsuariosException(
-                        "Asigne otro Administrador activo como presidente antes de desactivar esta cuenta.");
-                }
-
-                await EstablecerPresidenteAsync(cuentas, reemplazo, cancellationToken).ConfigureAwait(false);
-            }
-
-            if (solicitud.EsPresidente == true)
-            {
-                if (actualizado.Rol != RolUsuario.Admin || !solicitud.Activo)
-                {
-                    throw new ReglaAdministracionUsuariosException(
-                        "El presidente debe ser una cuenta Administrador activa.");
-                }
-
-                await EstablecerPresidenteAsync(cuentas, actualizado, cancellationToken).ConfigureAwait(false);
-            }
-            else if (solicitud.EsPresidente == false && actualizado.EsPresidente)
-            {
-                Usuario? reemplazo = cuentas
-                    .Where(cuenta => cuenta.Id != idUsuario && cuenta.Rol == RolUsuario.Admin && cuenta.Activo)
-                    .OrderBy(cuenta => cuenta.Id)
-                    .FirstOrDefault();
-                if (reemplazo is null)
-                {
-                    throw new ReglaAdministracionUsuariosException(
-                        "Debe quedar un Administrador activo como presidente.");
-                }
-
-                await EstablecerPresidenteAsync(cuentas, reemplazo, cancellationToken).ConfigureAwait(false);
             }
 
             if (actualizado.Rol == RolUsuario.Asistente && solicitud.SoloLectura == false)
@@ -225,7 +210,6 @@ public sealed class UsuariosAdministracionService : IUsuariosAdministracionServi
             actualizado.Activo = solicitud.Activo;
             actualizado.Validar();
             _unidad.Usuarios.Actualizar(actualizado);
-            await AsegurarPresidenteActivoAsync(cuentas, cancellationToken).ConfigureAwait(false);
         }, cancellationToken).ConfigureAwait(false);
 
         return Mapear(actualizado!);
@@ -245,6 +229,17 @@ public sealed class UsuariosAdministracionService : IUsuariosAdministracionServi
                 .ConfigureAwait(false)
                 ?? throw new UsuarioAdministracionNoEncontradoException(idUsuario);
 
+            Usuario actor = await ObtenerActorVigenteAsync(cancellationToken).ConfigureAwait(false);
+            if (usuario.EsPresidente || usuario.Id == actor.Id)
+            {
+                throw new ReglaAdministracionUsuariosException("No se puede restablecer la contraseña presidencial ni la propia desde este flujo.");
+            }
+
+            if (usuario.Rol == RolUsuario.Admin && !actor.EsPresidente)
+            {
+                throw new Rerum.Application.Operaciones.AccesoOperacionDenegadoException("Solo el presidente puede restablecer contraseñas de administradores.");
+            }
+
             _passwords.ValidarPolitica(passwordTemporal);
             usuario.PasswordHash = _passwords.Generar(passwordTemporal);
             usuario.DebeCambiarPassword = true;
@@ -253,6 +248,245 @@ public sealed class UsuariosAdministracionService : IUsuariosAdministracionServi
             _unidad.Usuarios.Actualizar(usuario);
             await RevocarSesionesAsync(idUsuario, cancellationToken).ConfigureAwait(false);
         }, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<UsuarioAdministrado> CambiarRolAsync(
+        int idUsuario,
+        CambioRolUsuario solicitud,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(idUsuario);
+        ArgumentNullException.ThrowIfNull(solicitud);
+        ValidarAdministrador();
+        int idActor = _identidad.Usuario!.Id;
+        DateTimeOffset ahora = _reloj.GetUtcNow();
+        bool passwordIncorrecta = false;
+        Usuario? objetivo = null;
+
+        await _unidad.IniciarTransaccionAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await _unidad.BloquearGestionUsuariosAsync(cancellationToken).ConfigureAwait(false);
+            Usuario actor = await ObtenerActorVigenteAsync(cancellationToken).ConfigureAwait(false);
+            if (!actor.EsPresidente)
+            {
+                throw new Rerum.Application.Operaciones.AccesoOperacionDenegadoException("Solo el presidente activo puede cambiar roles.");
+            }
+            if (actor.BloqueadoHasta is { } bloqueo && bloqueo > ahora)
+            {
+                throw new ReglaAdministracionUsuariosException("La cuenta está bloqueada temporalmente.");
+            }
+            if (!_passwords.Verificar(solicitud.PasswordActual, actor.PasswordHash).EsValida)
+            {
+                RegistrarIntentoFallido(actor, ahora);
+                _unidad.Usuarios.Actualizar(actor);
+                await _unidad.Auditoria.AgregarAsync(new Auditoria
+                {
+                    IdUsuario = actor.Id,
+                    Accion = "CAMBIO_ROL_FALLIDO",
+                    Entidad = "ADMINISTRACION",
+                    IdEntidad = actor.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    DatosDespues = System.Text.Json.JsonSerializer.Serialize(new { resultado = "rechazado", motivo = "reautenticacion_fallida" }),
+                    FechaHora = ahora,
+                    DireccionIp = _contextoAuditoria?.DireccionIp,
+                    Equipo = _contextoAuditoria?.Equipo
+                }, cancellationToken).ConfigureAwait(false);
+                await _unidad.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
+                await _unidad.ConfirmarTransaccionAsync(cancellationToken).ConfigureAwait(false);
+                passwordIncorrecta = true;
+            }
+            else
+            {
+                if (idUsuario == idActor)
+                {
+                    throw new ReglaAdministracionUsuariosException("El presidente no puede cambiar su propio rol.");
+                }
+
+                objetivo = await _unidad.Usuarios.ObtenerPorIdAsync(idUsuario, cancellationToken).ConfigureAwait(false)
+                    ?? throw new UsuarioAdministracionNoEncontradoException(idUsuario);
+                if (!objetivo.Activo || objetivo.EsPresidente
+                    || objetivo.BloqueadoHasta is { } bloqueoObjetivo && bloqueoObjetivo > ahora)
+                {
+                    throw new ReglaAdministracionUsuariosException("La cuenta debe estar activa, desbloqueada y no ser presidencial.");
+                }
+
+                RolUsuario rolAnterior = objetivo.Rol;
+                bool soloLecturaAnterior = objetivo.SoloLectura;
+                RolUsuario rolNuevo = ParsearRol(solicitud.Rol);
+                if (rolAnterior == rolNuevo)
+                {
+                    throw new ReglaAdministracionUsuariosException("Seleccione un rol distinto al actual.");
+                }
+                if (rolNuevo == RolUsuario.Admin && solicitud.SoloLectura)
+                {
+                    throw new ReglaAdministracionUsuariosException("Una cuenta administradora no puede quedar en modo solo lectura.");
+                }
+                objetivo.Rol = rolNuevo;
+                objetivo.SoloLectura = rolNuevo == RolUsuario.Asistente && solicitud.SoloLectura;
+                _unidad.Usuarios.Actualizar(objetivo);
+                int sesionesRevocadas = await _unidad.Sesiones.RevocarActivasAsync(idUsuario, ahora, cancellationToken).ConfigureAwait(false);
+                await _unidad.Auditoria.AgregarAsync(new Auditoria
+                {
+                    IdUsuario = actor.Id,
+                    Accion = "ROL_USUARIO_CAMBIADO",
+                    Entidad = "ADMINISTRACION",
+                    IdEntidad = idUsuario.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    DatosAntes = System.Text.Json.JsonSerializer.Serialize(new { rol = rolAnterior.ACodigo(), soloLectura = soloLecturaAnterior }),
+                    DatosDespues = System.Text.Json.JsonSerializer.Serialize(new
+                    {
+                        rol = rolNuevo.ACodigo(),
+                        soloLectura = objetivo.SoloLectura,
+                        sesionesRevocadas
+                    }),
+                    FechaHora = ahora,
+                    DireccionIp = _contextoAuditoria?.DireccionIp,
+                    Equipo = _contextoAuditoria?.Equipo
+                }, cancellationToken).ConfigureAwait(false);
+                await _unidad.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
+                await _unidad.ConfirmarTransaccionAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch
+        {
+            await _unidad.RevertirTransaccionAsync(CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+
+        if (passwordIncorrecta)
+        {
+            throw new ConfirmacionPresidencialFallidaException();
+        }
+
+        return Mapear(objetivo!);
+    }
+
+    public async Task<UsuarioAdministrado> TransferirPresidenciaAsync(
+        TransferenciaPresidencia solicitud,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(solicitud);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(solicitud.IdDestinatario);
+        ValidarAdministrador();
+        int idActor = _identidad.Usuario!.Id;
+        DateTimeOffset ahora = _reloj.GetUtcNow();
+        bool passwordIncorrecta = false;
+        Usuario? destinatario = null;
+
+        await _unidad.IniciarTransaccionAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await _unidad.BloquearGestionUsuariosAsync(cancellationToken).ConfigureAwait(false);
+            Usuario? actor = await _unidad.Usuarios.ObtenerPorIdAsync(idActor, cancellationToken).ConfigureAwait(false);
+            if (actor is not
+                {
+                    Activo: true, Rol: RolUsuario.Admin, EsPresidente: true,
+                    SoloLectura: false, DebeCambiarPassword: false
+                })
+            {
+                throw new ReglaAdministracionUsuariosException("Solo el presidente activo autenticado puede transferir la presidencia.");
+            }
+
+            if (actor.BloqueadoHasta is { } bloqueo && bloqueo > ahora)
+            {
+                throw new ReglaAdministracionUsuariosException("La cuenta está bloqueada temporalmente.");
+            }
+
+            if (!_passwords.Verificar(solicitud.PasswordActual, actor.PasswordHash).EsValida)
+            {
+                RegistrarIntentoFallido(actor, ahora);
+                _unidad.Usuarios.Actualizar(actor);
+                await _unidad.Auditoria.AgregarAsync(new Auditoria
+                {
+                    IdUsuario = actor.Id,
+                    Accion = "TRANSFERENCIA_PRESIDENCIA_FALLIDA",
+                    Entidad = "ADMINISTRACION",
+                    IdEntidad = actor.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    DatosDespues = System.Text.Json.JsonSerializer.Serialize(new { resultado = "rechazada", motivo = "reautenticacion_fallida" }),
+                    FechaHora = ahora,
+                    DireccionIp = _contextoAuditoria?.DireccionIp,
+                    Equipo = _contextoAuditoria?.Equipo
+                }, cancellationToken).ConfigureAwait(false);
+                await _unidad.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
+                await _unidad.ConfirmarTransaccionAsync(cancellationToken).ConfigureAwait(false);
+                passwordIncorrecta = true;
+            }
+            else
+            {
+                if (solicitud.IdDestinatario == actor.Id)
+                {
+                    throw new ReglaAdministracionUsuariosException("Seleccione otro administrador como destinatario.");
+                }
+
+                destinatario = await _unidad.Usuarios.ObtenerPorIdAsync(solicitud.IdDestinatario, cancellationToken)
+                    .ConfigureAwait(false);
+                if (destinatario is not
+                    {
+                        Activo: true, Rol: RolUsuario.Admin, EsPresidente: false,
+                        SoloLectura: false, DebeCambiarPassword: false
+                    }
+                    || destinatario.BloqueadoHasta is { } bloqueoDestinatario && bloqueoDestinatario > ahora)
+                {
+                    throw new ReglaAdministracionUsuariosException("El destinatario debe ser otro administrador activo que cumpla las restricciones de seguridad.");
+                }
+
+                Usuario? presidente = await _unidad.Usuarios.ObtenerPresidenteAsync(cancellationToken).ConfigureAwait(false);
+                if (presidente?.Id != actor.Id)
+                {
+                    throw new ReglaAdministracionUsuariosException("La presidencia cambió. Actualice la lista y vuelva a iniciar sesión.");
+                }
+
+                actor.EsPresidente = false;
+                destinatario.EsPresidente = true;
+                actor.IntentosFallidos = 0;
+                actor.BloqueadoHasta = null;
+                _unidad.Usuarios.Actualizar(actor);
+                _unidad.Usuarios.Actualizar(destinatario);
+                int sesionesRevocadas = await _unidad.Sesiones.RevocarActivasAsync(actor.Id, ahora, cancellationToken)
+                    .ConfigureAwait(false);
+                await _unidad.Auditoria.AgregarAsync(new Auditoria
+                {
+                    IdUsuario = actor.Id,
+                    Accion = "PRESIDENCIA_TRANSFERIDA",
+                    Entidad = "ADMINISTRACION",
+                    IdEntidad = destinatario.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    DatosAntes = System.Text.Json.JsonSerializer.Serialize(new { idPresidente = actor.Id, esPresidente = true }),
+                    DatosDespues = System.Text.Json.JsonSerializer.Serialize(new
+                    {
+                        idPresidenteAnterior = actor.Id,
+                        idNuevoPresidente = destinatario.Id,
+                        esPresidente = true,
+                        sesionesAnterioresRevocadas = sesionesRevocadas
+                    }),
+                    FechaHora = ahora,
+                    DireccionIp = _contextoAuditoria?.DireccionIp,
+                    Equipo = _contextoAuditoria?.Equipo
+                }, cancellationToken).ConfigureAwait(false);
+                await _unidad.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
+                await _unidad.ConfirmarTransaccionAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch
+        {
+            await _unidad.RevertirTransaccionAsync(CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+
+        if (passwordIncorrecta)
+        {
+            throw new ConfirmacionPresidencialFallidaException();
+        }
+
+        return Mapear(destinatario!);
+    }
+
+    private void RegistrarIntentoFallido(Usuario cuenta, DateTimeOffset ahora)
+    {
+        cuenta.IntentosFallidos++;
+        if (cuenta.IntentosFallidos >= Math.Max(1, _opcionesAutenticacion.MaxIntentosFallidos))
+        {
+            cuenta.BloqueadoHasta = ahora.AddMinutes(Math.Max(1, _opcionesAutenticacion.MinutosBloqueo));
+            cuenta.IntentosFallidos = 0;
+        }
     }
 
     private async Task EjecutarCambioAsync(Func<Task> cambio, CancellationToken cancellationToken)
@@ -278,6 +512,18 @@ public sealed class UsuariosAdministracionService : IUsuariosAdministracionServi
             await _unidad.RevertirTransaccionAsync(CancellationToken.None).ConfigureAwait(false);
             throw;
         }
+    }
+
+    private async Task<Usuario> ObtenerActorVigenteAsync(CancellationToken cancellationToken)
+    {
+        int idActor = _identidad.Usuario?.Id
+            ?? throw new ReglaAdministracionUsuariosException("Se requiere una sesión administrativa activa.");
+        Usuario? actor = await _unidad.Usuarios.ObtenerVigenteAsync(idActor, cancellationToken).ConfigureAwait(false);
+        if (actor is not { Activo: true, Rol: RolUsuario.Admin, SoloLectura: false, DebeCambiarPassword: false })
+        {
+            throw new Rerum.Application.Operaciones.AccesoOperacionDenegadoException("Los permisos de la cuenta cambiaron.");
+        }
+        return actor;
     }
 
     private async Task ValidarUnicidadAsync(
@@ -317,58 +563,6 @@ public sealed class UsuariosAdministracionService : IUsuariosAdministracionServi
                 DatosDespues = System.Text.Json.JsonSerializer.Serialize(new { sesionesRevocadas = revocadas }),
                 FechaHora = ahora
             }, cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    private async Task EstablecerPresidenteAsync(
-        IReadOnlyList<Usuario> cuentas,
-        Usuario nuevoPresidente,
-        CancellationToken cancellationToken)
-    {
-        bool liberarDesignacion = cuentas.Any(
-            cuenta => cuenta.EsPresidente && !ReferenceEquals(cuenta, nuevoPresidente));
-        foreach (Usuario cuenta in cuentas)
-        {
-            if (!ReferenceEquals(cuenta, nuevoPresidente))
-            {
-                cuenta.EsPresidente = false;
-            }
-        }
-
-        // El índice parcial es inmediato. Liberar la fila anterior antes de
-        // asignar la nueva evita depender del orden de UPDATE de EF Core.
-        if (liberarDesignacion)
-        {
-            await _unidad.GuardarCambiosAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        nuevoPresidente.EsPresidente = true;
-    }
-
-    private async Task AsegurarPresidenteActivoAsync(
-        IReadOnlyList<Usuario> cuentas,
-        CancellationToken cancellationToken)
-    {
-        Usuario? presidenteActivo = cuentas.FirstOrDefault(
-            cuenta => cuenta.EsPresidente && cuenta.Activo && cuenta.Rol == RolUsuario.Admin);
-
-        if (presidenteActivo is null)
-        {
-            Usuario? electo = cuentas
-                .Where(cuenta => cuenta.Activo && cuenta.Rol == RolUsuario.Admin)
-                .OrderBy(cuenta => cuenta.Id)
-                .FirstOrDefault();
-            if (electo is not null)
-            {
-                await EstablecerPresidenteAsync(cuentas, electo, cancellationToken).ConfigureAwait(false);
-            }
-        }
-        else
-        {
-            foreach (Usuario cuenta in cuentas.Where(cuenta => cuenta.EsPresidente && cuenta != presidenteActivo))
-            {
-                cuenta.EsPresidente = false;
-            }
         }
     }
 

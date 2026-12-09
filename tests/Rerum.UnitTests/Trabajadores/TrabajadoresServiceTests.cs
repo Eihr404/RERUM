@@ -201,7 +201,8 @@ public sealed class TrabajadoresServiceTests
         unidad.Trabajadores.Sembrar(NuevoTrabajador(1, "1711111111", "Ana Ruiz", activo: false));
         TrabajadoresService servicio = CrearServicio(unidad);
 
-        await Assert.ThrowsAsync<ReglaTrabajadoresException>(() => servicio.EliminarAreaAsync(1));
+        var conflicto = await Assert.ThrowsAsync<ReglaTrabajadoresException>(() => servicio.EliminarAreaAsync(1));
+        Assert.Equal("No se puede eliminar esta área porque tiene trabajadores asociados. Reasigne los trabajadores a otra área antes de eliminarla.", conflicto.Message);
         Assert.Single(unidad.AreasTrabajo.Elementos);
     }
 

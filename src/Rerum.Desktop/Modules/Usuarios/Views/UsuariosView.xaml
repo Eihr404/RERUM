@@ -10,13 +10,18 @@
     </Grid.RowDefinitions>
 
     <DockPanel Grid.Row="0" Margin="0,0,0,20">
-      <Button Content="Crear usuario" Click="Crear_Click" Style="{StaticResource BotonPrimario}"
+        <Button x:Name="BotonCrear" Content="Crear cuenta" Click="Crear_Click" Style="{StaticResource BotonPrimario}"
               DockPanel.Dock="Right" AutomationProperties.Name="Crear una cuenta de usuario" />
       <StackPanel>
         <TextBlock Text="Usuarios y permisos" Style="{StaticResource TituloPagina}" />
         <TextBlock Text="Administre cuentas, acceso y modo de solo lectura."
                    Style="{StaticResource TextoAuxiliar}" />
+        <TextBlock x:Name="AvisoPresidencia" Style="{StaticResource TextoAuxiliar}"
+                   TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
       </StackPanel>
+      <Button x:Name="BotonTransferirPresidencia" Content="Transferir presidencia"
+              Click="TransferirPresidencia_Click" Style="{StaticResource BotonSecundario}"
+              DockPanel.Dock="Right" Visibility="Collapsed" />
     </DockPanel>
 
     <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,16">
@@ -58,11 +63,12 @@
       <TextBlock x:Name="Mensaje" VerticalAlignment="Center" TextWrapping="Wrap"
                  Foreground="{DynamicResource Error}" AutomationProperties.LiveSetting="Polite" />
       <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-        <Button Content="Editar" Click="Editar_Click" Style="{StaticResource BotonSecundario}" Margin="0,0,8,0" />
+        <Button x:Name="BotonCambiarRol" Content="Cambiar rol" Click="CambiarRol_Click" Style="{StaticResource BotonSecundario}" Margin="0,0,8,0" Visibility="Collapsed" />
+        <Button x:Name="BotonEditar" Content="Editar" Click="Editar_Click" Style="{StaticResource BotonSecundario}" Margin="0,0,8,0" />
         <Button x:Name="BotonEstado" Content="Activar / desactivar" Click="Estado_Click"
                 Style="{StaticResource BotonSecundario}" Margin="0,0,8,0" />
-        <Button Content="Revocar sesiones" Click="Revocar_Click" Style="{StaticResource BotonSecundario}" Margin="0,0,8,0" />
-        <Button Content="Restablecer contraseña" Click="Restablecer_Click" Style="{StaticResource BotonSecundario}" />
+        <Button x:Name="BotonRevocar" Content="Revocar sesiones" Click="Revocar_Click" Style="{StaticResource BotonSecundario}" Margin="0,0,8,0" />
+        <Button x:Name="BotonRestablecer" Content="Restablecer contraseña" Click="Restablecer_Click" Style="{StaticResource BotonSecundario}" />
       </StackPanel>
     </DockPanel>
   </Grid>

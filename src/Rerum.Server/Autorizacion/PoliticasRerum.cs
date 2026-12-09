@@ -61,7 +61,7 @@ public static class PoliticasRerum
             .RequireAuthenticatedUser()
             .RequireRole("r_admin")
             .RequireAssertion(contexto => UsuarioEnPeticion(contexto) is
-            { Activo: true, EsPresidente: true, SoloLectura: false }));
+            { Activo: true, EsPresidente: true, SoloLectura: false, DebeCambiarPassword: false }));
     }
 
     private static void AgregarAdministradorConEscritura(AuthorizationPolicyBuilder politica)

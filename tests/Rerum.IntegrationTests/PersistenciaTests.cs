@@ -17,7 +17,7 @@ public sealed class PersistenciaTests : IClassFixture<BaseDatosFixture>
     }
 
     [PruebaPostgresFact]
-    public async Task MigracionCreaElEsquemaAprobado()
+    public async Task ScriptSqlCreaElEsquemaAprobado()
     {
         await using RerumDbContext contexto = _fixture.CrearContexto();
 
@@ -58,22 +58,18 @@ public sealed class PersistenciaTests : IClassFixture<BaseDatosFixture>
     }
 
     [PruebaPostgresFact]
-    public async Task MigracionEsIdempotente()
+    public async Task EsquemaSqlCoincideConElMapeoDeTablasYColumnas()
     {
-        await using RerumDbContext contexto = _fixture.CrearContexto();
+        await using var contexto = _fixture.CrearContexto();
+        var modelo = contexto.Model.GetRelationalModel().Tables
+            .SelectMany(tabla => tabla.Columns.Select(columna => $"{tabla.Name}.{columna.Name}"))
+            .Order(StringComparer.Ordinal).ToArray();
+        var instalada = await contexto.Database.SqlQueryRaw<string>("""
+            SELECT table_name || '.' || column_name AS "Value"
+            FROM information_schema.columns WHERE table_schema = 'public'
+            """).ToListAsync();
 
-        Assert.Empty(await contexto.Database.GetPendingMigrationsAsync());
-
-        await contexto.Database.MigrateAsync();
-
-        Assert.Empty(await contexto.Database.GetPendingMigrationsAsync());
-        Assert.Equal(
-            27,
-            await ContarAsync(
-                contexto,
-                "SELECT COUNT(*)::int AS \"Value\" FROM information_schema.tables " +
-                "WHERE table_schema = 'public' AND table_type = 'BASE TABLE' " +
-                "AND table_name <> '__EFMigrationsHistory'"));
+        Assert.Equal(modelo, instalada.Order(StringComparer.Ordinal).ToArray());
     }
 
     [PruebaPostgresFact]
@@ -464,5 +460,27 @@ public sealed class PersistenciaTests : IClassFixture<BaseDatosFixture>
         {
             await contexto.Database.CloseConnectionAsync();
         }
+    }
+}
+
+public sealed class PersistenciaRastreoTests
+{
+    [Fact]
+    public async Task ActualizarProductoRastreadoSoloMarcaElSaldo()
+    {
+        var opciones = new DbContextOptionsBuilder<RerumDbContext>()
+            .UseNpgsql("Host=127.0.0.1;Port=1;Database=sin_conexion;Username=prueba").Options;
+        await using var contexto = new RerumDbContext(opciones);
+        await using var unidad = new UnidadDeTrabajo(contexto);
+        var producto = new Producto { CodigoBarras = "RASTREO-1", Nombre = "Sintético", CantidadActual = 2 };
+        contexto.Attach(producto);
+
+        producto.CantidadActual = 1;
+        unidad.Productos.Actualizar(producto);
+        contexto.ChangeTracker.DetectChanges();
+
+        Assert.Equal([nameof(Producto.CantidadActual)],
+            contexto.Entry(producto).Properties.Where(propiedad => propiedad.IsModified)
+                .Select(propiedad => propiedad.Metadata.Name).ToArray());
     }
 }

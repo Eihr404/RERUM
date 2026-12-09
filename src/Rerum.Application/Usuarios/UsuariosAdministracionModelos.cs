@@ -35,3 +35,7 @@ public sealed record ActualizarUsuario(
     bool Activo,
     bool SoloLectura,
     bool? EsPresidente);
+
+public sealed record TransferenciaPresidencia(int IdDestinatario, string PasswordActual);
+
+public sealed record CambioRolUsuario(string Rol, bool SoloLectura, string PasswordActual);

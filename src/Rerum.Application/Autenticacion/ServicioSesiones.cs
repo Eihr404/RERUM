@@ -167,6 +167,20 @@ public sealed class ServicioSesiones : IServicioSesiones
                 throw new Rerum.Application.Operaciones.AccesoOperacionDenegadoException("Los permisos de la cuenta cambiaron.");
             }
 
+            Usuario? objetivo = await _unidadDeTrabajo.Usuarios.ObtenerPorIdAsync(idUsuario, cancellationToken).ConfigureAwait(false);
+            if (objetivo is null)
+            {
+                throw new Rerum.Application.Usuarios.UsuarioAdministracionNoEncontradoException(idUsuario);
+            }
+            if (objetivo.EsPresidente || objetivo.Id == actor.Id)
+            {
+                throw new Rerum.Application.Operaciones.AccesoOperacionDenegadoException("No se pueden revocar sesiones presidenciales ni la sesión propia desde este flujo.");
+            }
+            if (objetivo.Rol == Rerum.Domain.Enums.RolUsuario.Admin && !actor.EsPresidente)
+            {
+                throw new Rerum.Application.Operaciones.AccesoOperacionDenegadoException("Solo el presidente puede revocar sesiones de otros administradores.");
+            }
+
             int revocadas = await _unidadDeTrabajo.Sesiones
                 .RevocarActivasAsync(idUsuario, ahora, cancellationToken)
                 .ConfigureAwait(false);

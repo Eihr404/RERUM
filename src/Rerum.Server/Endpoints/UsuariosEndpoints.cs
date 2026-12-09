@@ -79,9 +79,9 @@ public static class UsuariosEndpoints
             {
                 return Error(StatusCodes.Status403Forbidden, "acceso_denegado", "Los permisos de la cuenta cambiaron.");
             }
-            catch (ReglaAdministracionUsuariosException)
+            catch (ReglaAdministracionUsuariosException error)
             {
-                return Error(StatusCodes.Status409Conflict, "regla_usuario", "La operación no está permitida para este usuario.");
+                return Error(StatusCodes.Status409Conflict, "regla_usuario", error.Message);
             }
             catch (ReglaNegocioException)
             {
@@ -122,9 +122,9 @@ public static class UsuariosEndpoints
             {
                 return Error(StatusCodes.Status403Forbidden, "acceso_denegado", "Los permisos de la cuenta cambiaron.");
             }
-            catch (ReglaAdministracionUsuariosException)
+            catch (ReglaAdministracionUsuariosException error)
             {
-                return Error(StatusCodes.Status409Conflict, "regla_usuario", "La operación no está permitida para este usuario.");
+                return Error(StatusCodes.Status409Conflict, "regla_usuario", error.Message);
             }
             catch (ReglaNegocioException)
             {
@@ -169,6 +169,67 @@ public static class UsuariosEndpoints
                 return Error(StatusCodes.Status400BadRequest, "password_invalido", "La contraseña no cumple los requisitos.");
             }
         });
+
+        grupo.MapPost("/{id:int}/cambiar-rol", async (
+            int id,
+            CambiarRolUsuarioRequest solicitud,
+            IUsuariosAdministracionService usuarios,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                UsuarioAdministrado actualizado = await usuarios.CambiarRolAsync(id,
+                    new CambioRolUsuario(solicitud.Rol, solicitud.SoloLectura, solicitud.PasswordActual),
+                    cancellationToken).ConfigureAwait(false);
+                return Results.Ok(Mapear(actualizado));
+            }
+            catch (UsuarioAdministracionNoEncontradoException)
+            {
+                return Error(StatusCodes.Status404NotFound, "usuario_no_encontrado", "No se encontró el usuario.");
+            }
+            catch (ConfirmacionPresidencialFallidaException error)
+            {
+                return Error(StatusCodes.Status409Conflict, "confirmacion_fallida", error.Message);
+            }
+            catch (Rerum.Application.Operaciones.AccesoOperacionDenegadoException error)
+            {
+                return Error(StatusCodes.Status403Forbidden, "acceso_denegado", error.Message);
+            }
+            catch (ReglaAdministracionUsuariosException error)
+            {
+                return Error(StatusCodes.Status409Conflict, "cambio_rol_rechazado", error.Message);
+            }
+            catch (ArgumentException)
+            {
+                return Error(StatusCodes.Status400BadRequest, "rol_invalido", "Seleccione un rol válido.");
+            }
+        }).WithName("CambiarRolUsuario");
+
+        grupo.MapPost("/transferir-presidencia", async (
+            TransferirPresidenciaRequest solicitud,
+            IUsuariosAdministracionService usuarios,
+            CancellationToken cancellationToken) =>
+        {
+            try
+            {
+                UsuarioAdministrado transferido = await usuarios.TransferirPresidenciaAsync(
+                    new TransferenciaPresidencia(solicitud.IdDestinatario, solicitud.PasswordActual), cancellationToken)
+                    .ConfigureAwait(false);
+                return Results.Ok(Mapear(transferido));
+            }
+            catch (ConfirmacionPresidencialFallidaException error)
+            {
+                return Error(StatusCodes.Status409Conflict, "confirmacion_fallida", error.Message);
+            }
+            catch (ReglaAdministracionUsuariosException error)
+            {
+                return Error(StatusCodes.Status409Conflict, "transferencia_presidencial_rechazada", error.Message);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return Error(StatusCodes.Status400BadRequest, "destinatario_invalido", "Seleccione un administrador destinatario válido.");
+            }
+        }).WithName("TransferirPresidencia");
 
         return rutas;
     }

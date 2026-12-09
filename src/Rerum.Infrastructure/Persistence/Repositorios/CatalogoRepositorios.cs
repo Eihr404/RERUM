@@ -130,6 +130,10 @@ public sealed class ProductoRepositorio : Repositorio<Producto, string>, IProduc
         }
     }
 
+    public async Task<IReadOnlyList<string>> ListarCodigosAlternosAsync(CancellationToken ct)
+        => await Contexto.CodigosProveedorProducto.Select(item => item.CodigoProveedor)
+            .Distinct().ToListAsync(ct).ConfigureAwait(false);
+
     public Task<bool> CodigoEsAmbiguoAsync(string codigo, CancellationToken ct)
         => Contexto.CodigosProveedorProducto.AnyAsync(item => item.CodigoProveedor == codigo && item.CodigoBarras != codigo
             && Contexto.Productos.Any(producto => producto.CodigoBarras == codigo), ct);
@@ -168,36 +172,53 @@ public sealed class ProductoRepositorio : Repositorio<Producto, string>, IProduc
             .ConfigureAwait(false);
     }
 
-    public async Task<bool> TieneRelacionesAsync(
+    public async Task<string?> ObtenerMotivoRelacionBajaFisicaAsync(
         string codigoBarras,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(codigoBarras);
 
-        return await Contexto.DetallesCompra
-                .AnyAsync(detalle => detalle.CodigoBarras == codigoBarras, cancellationToken)
-                .ConfigureAwait(false)
-            || await Contexto.DetallesMovimiento
-                .AnyAsync(detalle => detalle.CodigoBarras == codigoBarras, cancellationToken)
-                .ConfigureAwait(false)
-            || await Contexto.DetallesPrestamo
-                .AnyAsync(detalle => detalle.CodigoBarras == codigoBarras, cancellationToken)
-                .ConfigureAwait(false)
-            || await Contexto.Bajas
-                .AnyAsync(baja => baja.CodigoBarras == codigoBarras, cancellationToken)
-                .ConfigureAwait(false)
-            || await Contexto.CodigosProveedorProducto
-                .AnyAsync(codigo => codigo.CodigoBarras == codigoBarras, cancellationToken)
-                .ConfigureAwait(false)
-            || await Contexto.FechasProducto
-                .AnyAsync(fecha => fecha.CodigoBarras == codigoBarras, cancellationToken)
-                .ConfigureAwait(false)
-            || await Contexto.MedidasProducto
-                .AnyAsync(medida => medida.CodigoBarras == codigoBarras, cancellationToken)
-                .ConfigureAwait(false)
-            || await Contexto.TallasProducto
-                .AnyAsync(talla => talla.CodigoBarras == codigoBarras, cancellationToken)
-                .ConfigureAwait(false);
+        if (await Contexto.DetallesCompra.AnyAsync(detalle => detalle.CodigoBarras == codigoBarras, cancellationToken).ConfigureAwait(false))
+        {
+            return "Tiene una compra asociada que debe conservarse.";
+        }
+
+        if (await Contexto.DetallesPrestamo.AnyAsync(detalle => detalle.CodigoBarras == codigoBarras, cancellationToken).ConfigureAwait(false))
+        {
+            return "Tiene préstamos asociados que deben conservarse.";
+        }
+
+        if (await Contexto.DetallesMovimiento.AnyAsync(detalle => detalle.CodigoBarras == codigoBarras, cancellationToken).ConfigureAwait(false))
+        {
+            return "Tiene movimientos asociados que deben conservarse.";
+        }
+
+        if (await Contexto.Bajas.AnyAsync(baja => baja.CodigoBarras == codigoBarras, cancellationToken).ConfigureAwait(false))
+        {
+            return "Tiene bajas históricas asociadas que deben conservarse.";
+        }
+
+        if (await Contexto.CodigosProveedorProducto.AnyAsync(codigo => codigo.CodigoBarras == codigoBarras, cancellationToken).ConfigureAwait(false))
+        {
+            return "Tiene códigos comerciales asociados.";
+        }
+
+        if (await Contexto.FechasProducto.AnyAsync(fecha => fecha.CodigoBarras == codigoBarras, cancellationToken).ConfigureAwait(false))
+        {
+            return "Tiene fechas de producto asociadas.";
+        }
+
+        if (await Contexto.MedidasProducto.AnyAsync(medida => medida.CodigoBarras == codigoBarras, cancellationToken).ConfigureAwait(false))
+        {
+            return "Tiene una medida asociada.";
+        }
+
+        if (await Contexto.TallasProducto.AnyAsync(talla => talla.CodigoBarras == codigoBarras, cancellationToken).ConfigureAwait(false))
+        {
+            return "Tiene tallas asociadas.";
+        }
+
+        return null;
     }
 }
 

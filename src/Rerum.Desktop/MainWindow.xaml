@@ -273,6 +273,24 @@
                             <DataTemplate DataType="{x:Type prestamos:PrestamosModulo}"><prestamos:PrestamosView /></DataTemplate>
                         </ContentControl.Resources>
                     </ContentControl>
+                    <ContentControl Content="{Binding DataContext.ContenidoBajas, ElementName=VentanaShell}"
+                                    Visibility="{Binding DataContext.EnBajas, ElementName=VentanaShell, Converter={StaticResource VisibleSi}}">
+                        <ContentControl.Resources>
+                            <DataTemplate DataType="{x:Type conexion:ContextoModulo}"><views:BajasView /></DataTemplate>
+                        </ContentControl.Resources>
+                    </ContentControl>
+                    <ContentControl Content="{Binding DataContext.ContenidoAprobaciones, ElementName=VentanaShell}"
+                                    Visibility="{Binding DataContext.EnAprobaciones, ElementName=VentanaShell, Converter={StaticResource VisibleSi}}">
+                        <ContentControl.Resources>
+                            <DataTemplate DataType="{x:Type conexion:ContextoModulo}"><views:AprobacionesView /></DataTemplate>
+                        </ContentControl.Resources>
+                    </ContentControl>
+                    <ContentControl Content="{Binding DataContext.ContenidoImportacion, ElementName=VentanaShell}"
+                                    Visibility="{Binding DataContext.EnImportacion, ElementName=VentanaShell, Converter={StaticResource VisibleSi}}">
+                        <ContentControl.Resources>
+                            <DataTemplate DataType="{x:Type conexion:ContextoModulo}"><views:ImportacionView /></DataTemplate>
+                        </ContentControl.Resources>
+                    </ContentControl>
                     <StackPanel>
                         <StackPanel.Style>
                             <Style TargetType="StackPanel">
@@ -302,6 +320,15 @@
                                         <Setter Property="Visibility" Value="Collapsed" />
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding EnUsuarios}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding EnImportacion}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding EnBajas}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding EnAprobaciones}" Value="True">
                                         <Setter Property="Visibility" Value="Collapsed" />
                                     </DataTrigger>
                                 </Style.Triggers>

@@ -1,0 +1,40 @@
+<UserControl x:Class="Rerum.Desktop.Views.BajasView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Loaded="AlCargar" Unloaded="AlDescargar">
+    <StackPanel>
+        <HeaderedContentControl Header="Bajas" Style="{StaticResource EncabezadoPagina}" />
+        <TextBlock Text="Deshabilite o elimine productos y consulte el historial de bajas."
+                   Style="{StaticResource TextoAuxiliar}" />
+        <WrapPanel Margin="0,12,0,8">
+            <TextBox x:Name="Texto" Width="240" AutomationProperties.Name="Código o producto" ToolTip="Código o producto" />
+            <ComboBox x:Name="Tipo" Width="175" SelectedIndex="0" AutomationProperties.Name="Acción">
+                <ComboBoxItem Content="Todas las acciones" />
+                <ComboBoxItem Content="Deshabilitar" Tag="LOGICA" />
+                <ComboBoxItem Content="Eliminar definitivamente" Tag="FISICA" />
+            </ComboBox>
+            <ComboBox x:Name="FiltroEstado" Width="150" SelectedIndex="0" AutomationProperties.Name="Estado de la solicitud">
+                <ComboBoxItem Content="Todos los estados" />
+                <ComboBoxItem Content="Pendiente" Tag="PENDIENTE" />
+                <ComboBoxItem Content="Aprobada" Tag="APROBADA" />
+                <ComboBoxItem Content="Rechazada" Tag="RECHAZADA" />
+            </ComboBox>
+            <DatePicker x:Name="Desde" AutomationProperties.Name="Desde" ToolTip="Desde" />
+            <DatePicker x:Name="Hasta" AutomationProperties.Name="Hasta" ToolTip="Hasta" />
+            <Button Content="_Buscar" Click="Actualizar" Style="{StaticResource BotonSecundario}" />
+            <Button x:Name="Alta" Content="_Deshabilitar o eliminar producto" Click="Registrar" Style="{StaticResource BotonPrimario}" />
+            <Button Content="_Detalle" Click="Detalle" Style="{StaticResource BotonSecundario}" />
+        </WrapPanel>
+        <TextBlock x:Name="Estado" Style="{StaticResource TextoAuxiliar}" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+        <DataGrid x:Name="Tabla" IsReadOnly="True" AutoGenerateColumns="False" MaxHeight="510"
+                  MouseDoubleClick="Detalle" AutomationProperties.Name="Historial de bajas">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Código" Binding="{Binding Registro.CodigoBarrasSnapshot}" />
+                <DataGridTextColumn Header="Producto" Binding="{Binding Registro.NombreProductoSnapshot}" Width="*" />
+                <DataGridTextColumn Header="Fecha local" Binding="{Binding Fecha}" />
+                <DataGridTextColumn Header="Acción" Binding="{Binding Tipo}" />
+                <DataGridTextColumn Header="Estado" Binding="{Binding Estado}" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </StackPanel>
+</UserControl>

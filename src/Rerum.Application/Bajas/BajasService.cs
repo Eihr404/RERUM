@@ -143,9 +143,10 @@ public sealed class BajasService : IBajasService
             if (tipo == TipoBaja.Fisica)
             {
                 int horas = await ResolverHorasBajaFisicaAsync(cancellationToken).ConfigureAwait(false);
-                bool relaciones = producto.Estado == EstadoProducto.Prestado
-                    || await _unidad.Productos.TieneRelacionesAsync(producto.CodigoBarras, cancellationToken)
-                        .ConfigureAwait(false);
+                string? motivoRelacion = await _unidad.Productos
+                    .ObtenerMotivoRelacionBajaFisicaAsync(producto.CodigoBarras, cancellationToken)
+                    .ConfigureAwait(false);
+                bool relaciones = producto.Estado == EstadoProducto.Prestado || motivoRelacion is not null;
 
                 baja.CodigoBarras = null;
                 try
@@ -154,10 +155,13 @@ public sealed class BajasService : IBajasService
                 }
                 catch (ReglaNegocioException)
                 {
+                    string motivoBloqueo = horas == 0 ? "La eliminación definitiva está desactivada."
+                        : !relaciones ? $"La eliminación definitiva se permite dentro de las {horas} horas desde el registro del producto."
+                        : producto.Estado == EstadoProducto.Prestado ? "El activo figura como prestado."
+                        : motivoRelacion ?? "El producto tiene una relación que debe conservarse.";
                     throw new ConflictoOperacionException(
-                        $"La baja física solo se permite dentro de las {horas} horas desde el registro del "
-                        + "producto y si no tiene compras, movimientos, préstamos ni otras relaciones. "
-                        + "Registre una baja LOGICA.");
+                        motivoBloqueo + " Puede revisar la opción Deshabilitar.",
+                        "baja_fisica_no_permitida");
                 }
 
                 _unidad.Productos.Eliminar(producto);
@@ -165,7 +169,7 @@ public sealed class BajasService : IBajasService
             else
             {
                 baja.CodigoBarras = producto.CodigoBarras;
-                await EfectosInventario.AplicarBajaLogicaAsync(_unidad, producto, cancellationToken)
+                await EfectosInventario.AplicarBajaLogicaAsync(_unidad, producto, usuario.Id, ahora, cancellationToken)
                     .ConfigureAwait(false);
             }
 

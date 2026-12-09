@@ -88,6 +88,10 @@ La base de datos define dos roles: `r_admin` y `r_asistente`. La aplicación usa
 
 **Decisión confirmada:** solo la cuenta marcada como presidente (`ADMINISTRACION.ES_PRESIDENTE`) puede cambiar la hora límite por defecto de los préstamos desde la aplicación. No se crea un rol nuevo para esto.
 
+**Decisión confirmada para F.2:** la presidencia es una facultad adicional de una única cuenta Administrador activa, no un rol. Solo el presidente autenticado puede transferirla a otro administrador activo mediante una acción específica y reautenticación con su contraseña actual. La operación se autoriza y audita en la API, cambia ambas designaciones atómicamente y revoca las sesiones del anterior presidente. La cuenta nueva obtiene la facultad al validar su siguiente solicitud con sesión vigente. La falta temporal de presidente no bloquea la administración ordinaria; la designación inicial o recuperación se realiza por el procedimiento autorizado `scripts/f2-manual/Designar-PresidenteInicial.sql`, fuera de WPF y de la API.
+
+**Jerarquía efectiva de cuentas F.2:** el presidente activo es el único que puede crear o modificar otros administradores, ascender asistentes, degradar administradores, cambiar su estado o restablecer sus contraseñas. Un administrador ordinario administra asistentes y solo cambia los campos de perfil permitidos de su propia cuenta. Ningún flujo CRUD puede editar `ROL_DB` ni la cuenta presidencial; el cambio de rol usa `POST /usuarios/{id}/cambiar-rol`, reautenticación presidencial, bloqueo transaccional, revocación de sesiones y auditoría con rol anterior y nuevo. Si no hay presidente, se conserva la gestión ordinaria de asistentes y se bloquean estas capacidades exclusivas.
+
 ### 4.2 Matriz de permisos
 
 | Acción | Administrador | Asistente |
@@ -110,6 +114,8 @@ La base de datos define dos roles: `r_admin` y `r_asistente`. La aplicación usa
 | Importar Excel | Sí | No |
 | Generar/restaurar respaldos | Sí | No |
 | Ver auditoría | Sí | No |
+
+La gestión de cuentas administrativas se separa dentro de `r_admin`: presidente (sí) y administrador ordinario (no) para altas, edición, activación/desactivación, restablecimiento de contraseña y cambio de rol de otras cuentas administrativas. El administrador ordinario sí puede crear, editar, activar/desactivar y restablecer asistentes. Ambos pueden editar únicamente su perfil propio; nadie cambia su propio rol ni estado administrativo mediante el CRUD.
 
 ### 4.3 Flujo de aprobación
 
@@ -735,7 +741,7 @@ Antes de comenzar el desarrollo paralelo, acordar y registrar estas interfaces. 
 | Script de base no ejecutable desde cero. | Bloqueaba la creación de la BD. | Mitigado: `database/01_schema.sql`, `02_seed.sql` y `03_roles.sql` se probaron desde cero en el Paso 0.3. |
 | Baja física de 48 horas. | Desviación del Alcance y de CA-05. | Documentar la decisión; actualizar el Alcance y dejar el valor configurable. |
 | Hora de préstamo 17:30. | Desviación del Alcance (17:00). | Documentar la decisión; actualizar RF-22; solo el presidente cambia el valor. |
-| Cuenta del presidente. | Si no existe o se desactiva, nadie puede cambiar la hora desde la app. | Crear la cuenta, marcarla con `ES_PRESIDENTE` y evitar que quede sin reemplazo. |
+| Cuenta del presidente. | La ausencia deja inhabilitada la facultad presidencial hasta una designación autorizada. | Crear un administrador activo y designarlo mediante el procedimiento manual; transferir desde la API únicamente si existe un presidente autenticado. |
 | Modo solo lectura de aplicación. | No está impuesto por un rol de base de datos. | La API bloquea escrituras; los usuarios no reciben credenciales de PostgreSQL. Documentar el límite. |
 | Documentos por ruta. | Si la carpeta compartida no está disponible, el archivo se mueve o se elimina. | Usar ruta UNC, botón Verificar, estado `NO_ENCONTRADO` y actualización de ruta; no borrar el registro. |
 | Zona horaria. | Cálculos de fechas y atrasos. | Usar `America/Guayaquil` y `TIMESTAMPTZ`. |

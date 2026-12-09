@@ -104,6 +104,12 @@ public sealed class MovimientosService(IUnidadDeTrabajo unidad, IContextoUsuario
             throw new ArgumentException("Seleccione el tipo y entre uno y 50 productos.");
         }
 
+        if (tipo == TipoMovimiento.Reposicion)
+        {
+            throw new ConflictoOperacionException(
+                "Las reposiciones nuevas deben registrarse desde Compras.", "reposicion_movimientos_retirada");
+        }
+
         if (archivo is not null && !string.IsNullOrWhiteSpace(ruta))
         {
             throw new CampoCatalogoInvalidoException("Documento", "Seleccione un solo modo de adjuntar la evidencia.");
@@ -295,7 +301,7 @@ public sealed class MovimientosService(IUnidadDeTrabajo unidad, IContextoUsuario
                     if (salida || linea.Tallas.Count > 0)
                     {
                         throw new CampoCatalogoInvalidoException("Tallas",
-                            "Las salidas pendientes por talla requieren conservar la talla solicitada. En las reposiciones pendientes indique solo el total.");
+                            "La salida no se registró. El sistema aún no puede conservar las tallas elegidas en una solicitud pendiente. Use la autorización directa si su cuenta la permite.");
                     }
 
                     plan.Add(new(linea, producto, cambios));

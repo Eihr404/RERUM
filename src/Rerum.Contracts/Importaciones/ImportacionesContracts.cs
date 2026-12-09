@@ -1,5 +1,7 @@
 namespace Rerum.Contracts.Importaciones;
 
+public sealed record PlantillaImportacionDto(byte[] Contenido);
+
 public sealed record ErrorImportacionDto
 {
     public int Fila { get; init; }
@@ -34,9 +36,12 @@ public sealed record ImportacionDto
     public IReadOnlyList<ErrorImportacionDto> Errores { get; init; } = [];
 }
 
+public sealed record FilaImportableDto(int Fila, string Codigo, string Descripcion, string Area);
+
 public sealed record ResultadoImportacionDto
 {
     public ImportacionDto Importacion { get; init; } = new();
 
     public IReadOnlyList<string> Advertencias { get; init; } = [];
+    public IReadOnlyList<FilaImportableDto> FilasValidas { get; init; } = [];
 }

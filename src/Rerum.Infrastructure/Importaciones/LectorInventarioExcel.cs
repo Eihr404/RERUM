@@ -20,9 +20,13 @@ public sealed class LectorInventarioExcel : ILectorInventarioExcel
             using var limitado = ValidarPaquete(archivo);
             libro = new XLWorkbook(limitado);
         }
+        catch (InvalidDataException)
+        {
+            throw;
+        }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            throw new ArgumentException("El archivo no es un libro de Excel .xlsx válido.", nameof(archivo), ex);
+            throw new InvalidDataException("El archivo no es un libro de Excel .xlsx válido.", ex);
         }
 
         using (libro)

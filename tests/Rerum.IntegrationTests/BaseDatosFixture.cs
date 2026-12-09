@@ -1,110 +1,220 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using Rerum.Application.Abstractions;
 using Rerum.Infrastructure.Persistence;
 
 namespace Rerum.IntegrationTests;
 
-/// <summary>
-/// Crea una base PostgreSQL temporal por ejecución, aplica la migración y la
-/// elimina al terminar. Requiere la variable RERUM_TEST_CONNECTION apuntando a
-/// un servidor disponible, por ejemplo:
-/// Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres;Password=...
-/// </summary>
 public sealed class BaseDatosFixture : IAsyncLifetime
 {
-    private string? _cadenaMantenimiento;
-    private string? _nombreBase;
+    private readonly string _id = Guid.NewGuid().ToString("N");
+    private NpgsqlConnectionStringBuilder? _mantenimiento;
+    private string Nombre => $"rerum_test_{_id}";
+    private string Marca => $"RERUM F.1:{_id}";
+    private bool _marcada;
+    private DbContextOptions<RerumDbContext> _semillas = null!;
 
     public DbContextOptions<RerumDbContext> Opciones { get; private set; } = null!;
-
-    public string CadenaConexionPrueba { get; private set; } = string.Empty;
-
+    public string CadenaConexionPrueba { get; private set; } = "";
+    public string CadenaMantenimientoPrueba { get; private set; } = "";
     public ContextoAuditoria ContextoAuditoria { get; } = new();
+
+    internal static bool Habilitado =>
+        Environment.GetEnvironmentVariable("RERUM_TEST_AUTORIZAR_TEMPORALES") == "SI";
 
     public async Task InitializeAsync()
     {
-        string? cadena = Environment.GetEnvironmentVariable("RERUM_TEST_CONNECTION");
-
-        if (string.IsNullOrWhiteSpace(cadena))
+        if (!Habilitado)
         {
-            throw new InvalidOperationException(
-                "Defina RERUM_TEST_CONNECTION para ejecutar las pruebas de persistencia.");
+            throw new InvalidOperationException("El aprovisionamiento temporal requiere autorización explícita y ambas conexiones de pruebas.");
         }
 
-        NpgsqlConnectionStringBuilder mantenimiento = new(cadena);
-        mantenimiento.Database = string.IsNullOrWhiteSpace(mantenimiento.Database)
-            ? "postgres"
-            : mantenimiento.Database;
-        _cadenaMantenimiento = mantenimiento.ConnectionString;
-
-        _nombreBase = $"rerum_test_{Guid.NewGuid():N}";
-
-        NpgsqlConnectionStringBuilder prueba = new(cadena)
+        string? cadenaMantenimiento = Environment.GetEnvironmentVariable("RERUM_TEST_CONNECTION");
+        string? cadenaOperativa = Environment.GetEnvironmentVariable("RERUM_TEST_OPERATIVA");
+        if (string.IsNullOrWhiteSpace(cadenaMantenimiento) || string.IsNullOrWhiteSpace(cadenaOperativa))
         {
-            Database = _nombreBase
-        };
-        CadenaConexionPrueba = prueba.ConnectionString;
-
-        await EjecutarSqlAsync(
-            _cadenaMantenimiento,
-            $"CREATE DATABASE \"{_nombreBase}\" ENCODING 'UTF8' TEMPLATE template0")
-            .ConfigureAwait(false);
-
-        Opciones = new DbContextOptionsBuilder<RerumDbContext>()
-            .UseNpgsql(prueba.ConnectionString)
-            .AddInterceptors(new InterceptorAuditoria(ContextoAuditoria))
-            .Options;
-
-        await using RerumDbContext contexto = CrearContexto();
-        await contexto.Database.MigrateAsync().ConfigureAwait(false);
-
-        // El esquema no incluye datos iniciales. Los estados de préstamo son
-        // catálogo y la aplicación los espera desde la instalación.
-        await contexto.Database.ExecuteSqlRawAsync(
-            "INSERT INTO estado_prestamo (es_pres_desc) VALUES ('PENDIENTE'), ('FINALIZADO'), ('ATRASADO') ")
-            .ConfigureAwait(false);
-
-        await contexto.Database.ExecuteSqlRawAsync(
-            "INSERT INTO configuracion (clave, valor, descripcion) " +
-            "VALUES ('HORA_LIMITE_PRESTAMO', '17:30', 'Hora límite de devolución')")
-            .ConfigureAwait(false);
-    }
-
-    public Task DisposeAsync()
-    {
-        if (_nombreBase is null || _cadenaMantenimiento is null)
-        {
-            return Task.CompletedTask;
+            throw new InvalidOperationException("Se requieren las dos conexiones autorizadas de PostgreSQL aislado.");
         }
 
-        NpgsqlConnection.ClearAllPools();
+        var mantenimiento = ValidarConexion(cadenaMantenimiento);
+        var operativa = ValidarConexion(cadenaOperativa);
+        if (!string.Equals(mantenimiento.Host, operativa.Host, StringComparison.OrdinalIgnoreCase)
+            || mantenimiento.Port != operativa.Port || mantenimiento.Username == operativa.Username)
+        {
+            throw new InvalidOperationException("Use el mismo servidor aislado y dos cuentas distintas.");
+        }
 
-        return EjecutarSqlAsync(
-            _cadenaMantenimiento,
-            $"DROP DATABASE IF EXISTS \"{_nombreBase}\" WITH (FORCE)");
+        _mantenimiento = mantenimiento;
+        await using var control = new NpgsqlConnection(mantenimiento.ConnectionString);
+        await control.OpenAsync().ConfigureAwait(false);
+        await using (var validar = new NpgsqlCommand("""
+            SELECT (rolcreatedb OR rolsuper) AND current_database() = 'rerum_test_control'
+            FROM pg_roles WHERE rolname = current_user
+            """, control))
+        {
+            if (await validar.ExecuteScalarAsync().ConfigureAwait(false) is not true)
+            {
+                throw new InvalidOperationException("El mantenedor debe conectarse a la base de control con CREATEDB.");
+            }
+        }
+
+        try
+        {
+            await EjecutarAsync(control, $"CREATE DATABASE \"{Nombre}\" TEMPLATE template0 ENCODING 'UTF8'").ConfigureAwait(false);
+            await EjecutarAsync(control, $"COMMENT ON DATABASE \"{Nombre}\" IS '{Marca}'").ConfigureAwait(false);
+            _marcada = true;
+            await EjecutarAsync(control, $"REVOKE CONNECT ON DATABASE \"{Nombre}\" FROM PUBLIC").ConfigureAwait(false);
+
+            var destino = new NpgsqlConnectionStringBuilder(mantenimiento.ConnectionString) { Database = Nombre };
+            CadenaMantenimientoPrueba = destino.ConnectionString;
+            await using (var aprovisionar = new NpgsqlConnection(destino.ConnectionString))
+            {
+                await aprovisionar.OpenAsync().ConfigureAwait(false);
+                await ExigirMarcaAsync(aprovisionar, exigirDestino: true).ConfigureAwait(false);
+                await using (var rol = new NpgsqlCommand("SELECT set_config('rerum.rol_prueba', @rol, false)", aprovisionar))
+                {
+                    rol.Parameters.AddWithValue("rol", operativa.Username!);
+                    await rol.ExecuteScalarAsync().ConfigureAwait(false);
+                }
+
+                foreach (string archivo in new[] { "01_schema.sql", "SemillasPruebas.sql", "PrivilegiosPruebas.sql" })
+                {
+                    string sql = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, archivo)).ConfigureAwait(false);
+                    await EjecutarAsync(aprovisionar, sql).ConfigureAwait(false);
+                }
+            }
+
+            operativa.Database = Nombre;
+            CadenaConexionPrueba = operativa.ConnectionString;
+            await using (var validar = new NpgsqlConnection(CadenaConexionPrueba))
+            {
+                await validar.OpenAsync().ConfigureAwait(false);
+                await ExigirMarcaAsync(validar, exigirDestino: true).ConfigureAwait(false);
+            }
+
+            _semillas = CrearOpciones(CadenaMantenimientoPrueba);
+            Opciones = CrearOpciones(CadenaConexionPrueba);
+        }
+        catch
+        {
+            if (_marcada)
+            {
+                await DisposeAsync().ConfigureAwait(false);
+            }
+
+            throw;
+        }
     }
 
     public RerumDbContext CrearContexto() => new(Opciones);
+    public RerumDbContext CrearContextoSemillas() => new(_semillas);
 
-    private static async Task EjecutarSqlAsync(string cadena, string sql)
+    private DbContextOptions<RerumDbContext> CrearOpciones(string cadena) =>
+        new DbContextOptionsBuilder<RerumDbContext>().UseNpgsql(cadena)
+            .AddInterceptors(new InterceptorAuditoria(ContextoAuditoria)).Options;
+
+    public async Task DisposeAsync()
     {
-        await using NpgsqlConnection conexion = new(cadena);
-        await conexion.OpenAsync().ConfigureAwait(false);
+        if (!_marcada || _mantenimiento is null)
+        {
+            return;
+        }
 
-        await using NpgsqlCommand comando = new(sql, conexion);
+        await using var conexion = new NpgsqlConnection(_mantenimiento.ConnectionString);
+        await conexion.OpenAsync().ConfigureAwait(false);
+        await ExigirMarcaAsync(conexion, exigirDestino: false).ConfigureAwait(false);
+        await EjecutarAsync(conexion, $"DROP DATABASE \"{Nombre}\"").ConfigureAwait(false);
+        _marcada = false;
+    }
+
+    private async Task ExigirMarcaAsync(NpgsqlConnection conexion, bool exigirDestino)
+    {
+        if (conexion.Database != (exigirDestino ? Nombre : "rerum_test_control"))
+        {
+            throw new InvalidOperationException("Destino distinto del esperado para el fixture.");
+        }
+
+        await using var comando = new NpgsqlCommand("""
+            SELECT shobj_description(oid, 'pg_database')
+            FROM pg_database WHERE datname = @nombre
+                AND (@esDestino OR datdba = (current_user::regrole)::oid)
+            """, conexion);
+        comando.Parameters.AddWithValue("nombre", Nombre);
+        comando.Parameters.AddWithValue("esDestino", exigirDestino);
+        if (!string.Equals(Marca, await comando.ExecuteScalarAsync().ConfigureAwait(false) as string, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("La base no tiene la marca de propiedad de esta ejecución.");
+        }
+    }
+
+    internal static NpgsqlConnectionStringBuilder ValidarConexion(string cadena)
+    {
+        var conexion = new NpgsqlConnectionStringBuilder(cadena);
+        if (conexion.Database != "rerum_test_control"
+            || conexion.Host is not ("localhost" or "127.0.0.1" or "::1")
+            || conexion.Port != 5433
+            || string.IsNullOrWhiteSpace(conexion.Username)
+            || !string.IsNullOrWhiteSpace(conexion.Options))
+        {
+            throw new InvalidOperationException("Use exclusivamente una instancia local aislada y rerum_test_control como conexión de control.");
+        }
+
+        conexion.Pooling = false;
+        conexion.IncludeErrorDetail = false;
+        return conexion;
+    }
+
+    private static async Task EjecutarAsync(NpgsqlConnection conexion, string sql)
+    {
+#pragma warning disable CA2100 // Archivos SQL versionados o identificadores generados por el fixture.
+        await using var comando = new NpgsqlCommand(sql, conexion);
+#pragma warning restore CA2100
+        // La eliminación segura de una base temporal puede esperar a que terminen
+        // conexiones concurrentes de la suite; el timeout predeterminado de 30 s
+        // convertía esa limpieza en un fallo de clase aunque no fallara ninguna prueba.
+        comando.CommandTimeout = 120;
         await comando.ExecuteNonQueryAsync().ConfigureAwait(false);
     }
 }
 
-/// <summary>Omita las pruebas cuando no se configuró una base de datos temporal.</summary>
 public sealed class PruebaPostgresFactAttribute : FactAttribute
 {
     public PruebaPostgresFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("RERUM_TEST_CONNECTION")))
+        if (!BaseDatosFixture.Habilitado)
         {
-            Skip = "Defina RERUM_TEST_CONNECTION para ejecutar las pruebas de persistencia.";
+            Skip = "Requiere autorización y credenciales separadas de PostgreSQL aislado.";
         }
+    }
+}
+
+public sealed class DestinoPruebasPostgresTests
+{
+    [Theory]
+    [InlineData("rerum")]
+    [InlineData("rerum_pruebas_manual")]
+    [InlineData("postgres")]
+    [InlineData("rerum_test_control")]
+    public void RechazaBasesQueNoSonDeControl(string baseDatos)
+    {
+        var cadena = new NpgsqlConnectionStringBuilder
+        {
+            Host = "127.0.0.1",
+            Database = baseDatos,
+            Username = "sintetico"
+        };
+        Assert.Throws<InvalidOperationException>(() => BaseDatosFixture.ValidarConexion(cadena.ConnectionString));
+    }
+
+    [Fact]
+    public void RechazaInstanciasQueNoUsanElPuertoAislado5433()
+    {
+        var cadena = new NpgsqlConnectionStringBuilder
+        {
+            Host = "127.0.0.1",
+            Port = 5432,
+            Database = "rerum_test_control",
+            Username = "sintetico"
+        };
+        Assert.Throws<InvalidOperationException>(() => BaseDatosFixture.ValidarConexion(cadena.ConnectionString));
     }
 }
