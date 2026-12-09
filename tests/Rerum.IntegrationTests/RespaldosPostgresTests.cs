@@ -24,10 +24,12 @@ public sealed class RespaldosPostgresTests : IClassFixture<BaseDatosFixture>
             origen,
             new RespaldosOptions
             {
+                HabilitarEnsayoAislado = true,
+                IdentidadControlRestauracion = IdentidadControl(),
                 RutaPgDump = RutaHerramienta("pg_dump"),
                 RutaPgRestore = RutaHerramienta("pg_restore")
             },
-            _fixture.CadenaMantenimientoPrueba);
+            CadenaControl());
 
         try
         {
@@ -64,8 +66,8 @@ public sealed class RespaldosPostgresTests : IClassFixture<BaseDatosFixture>
         await File.WriteAllBytesAsync(archivo, [1, 2, 3, 4]);
         HerramientasRespaldoPostgres herramientas = new(
             _fixture.CadenaConexionPrueba,
-            new RespaldosOptions { RutaPgRestore = RutaHerramienta("pg_restore") },
-            _fixture.CadenaMantenimientoPrueba);
+            new RespaldosOptions { HabilitarEnsayoAislado = true, IdentidadControlRestauracion = IdentidadControl(), RutaPgRestore = RutaHerramienta("pg_restore") },
+            CadenaControl());
 
         try
         {
@@ -85,9 +87,9 @@ public sealed class RespaldosPostgresTests : IClassFixture<BaseDatosFixture>
         }
     }
 
-    private async Task AfirmarBaseEliminadaAsync(string nombre)
+    private static async Task AfirmarBaseEliminadaAsync(string nombre)
     {
-        NpgsqlConnectionStringBuilder mantenimiento = new(_fixture.CadenaMantenimientoPrueba);
+        NpgsqlConnectionStringBuilder mantenimiento = new(CadenaControl());
         await using NpgsqlConnection conexion = new(mantenimiento.ConnectionString);
         await conexion.OpenAsync();
         await using NpgsqlCommand consultar = new(
@@ -97,11 +99,19 @@ public sealed class RespaldosPostgresTests : IClassFixture<BaseDatosFixture>
         Assert.Equal(0, (int)(await consultar.ExecuteScalarAsync() ?? -1));
     }
 
+    private static string CadenaControl()
+        => Environment.GetEnvironmentVariable("RERUM_TEST_CONNECTION")
+            ?? throw new InvalidOperationException("Falta la conexión de control F.1.");
+
+    private static string IdentidadControl()
+        => Environment.GetEnvironmentVariable("RERUM_TEST_IDENTIDAD_CONTROL")
+            ?? throw new InvalidOperationException("Falta la identidad de control F.4.");
+
     private static string RutaHerramienta(string nombre)
     {
         string ejecutable = OperatingSystem.IsWindows() ? $"{nombre}.exe" : nombre;
         string rutaInstalada = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PostgreSQL", "19", "bin", ejecutable);
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PostgreSQL", "17", "bin", ejecutable);
         return File.Exists(rutaInstalada) ? rutaInstalada : ejecutable;
     }
 }
@@ -110,7 +120,8 @@ internal sealed class RestauracionTemporalFactAttribute : FactAttribute
 {
     public RestauracionTemporalFactAttribute()
     {
-        if (!BaseDatosFixture.Habilitado || Environment.GetEnvironmentVariable("RERUM_TEST_AUTORIZAR_RESTAURACION") != "SI")
+        if (!BaseDatosFixture.Habilitado || Environment.GetEnvironmentVariable("RERUM_TEST_AUTORIZAR_RESTAURACION") != "SI"
+            || string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("RERUM_TEST_IDENTIDAD_CONTROL")))
         {
             Skip = "Requiere autorización separada para restaurar un respaldo sintético en otra base temporal.";
         }

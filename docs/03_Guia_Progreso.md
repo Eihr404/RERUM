@@ -799,3 +799,25 @@ El desarrollador aceptó F.3 y confirmó navegación, gráficos, alertas, detall
 El ajuste posterior muestra el nombre y contador de cada alerta con severidad en ambos temas y titula «Actividad reciente» la tarjeta inferior derecha. La validación de este ajuste compiló la solución con 0 advertencias y 0 errores, verificó formato y aprobó 2 pruebas Desktop focalizadas, con 0 fallidas y 0 omitidas. La regresión completa corresponde a la versión anterior al ajuste visual.
 
 Continúan pendientes la conciliación de diferencias de existencias por talla, el agotamiento completo de tallas, las solicitudes pendientes por talla, la unificación de áreas y la generación automática de prefijos. F.4 sigue pendiente. [Aceptación de F.3](Aceptacion_F3_Dashboard_Indicadores_Reportes.md).
+
+## F.4 — Implementación local de respaldos y recuperación integral — 2026-12-08
+
+Se conserva el historial y volcado PostgreSQL histórico. El nuevo flujo integral genera un ZIP versionado con volcado PostgreSQL 17, imágenes y documentos referenciados, configuración depurada y manifiesto SHA-256. El middleware pausa nuevas escrituras y drena las iniciadas con plazo. Las raíces deben ser locales y estar controladas por una sola instancia. Se rechaza UNC para captura integral hasta disponer de congelación verificable.
+
+La interfaz WPF muestra historial, última copia, tipo, tamaño, comprobación, progreso y ensayo limitado a presidencia reautenticada. El destino de ensayo requiere control F.1 aislado, PostgreSQL 17, identidad, rol separado, marca y propietario. Se conserva el bloqueo de restauración vigente. Se preparó ejecución diaria y simulación de retención, sin registrar tareas ni eliminar copias. Las copias externas, la edición de política desde WPF y la recuperación física quedan pendientes. No se modificaron esquema, migraciones, fixture, bases ni privilegios. F.5 no se inició. [Guía de aceptación F.4](Aceptacion_F4_Respaldos_Y_Recuperacion.md).
+
+### Evidencia focalizada
+
+`20261208-214009-308` registra restore desde caché, compilación con 0 advertencias y 0 errores, formato correcto y 34 pruebas aprobadas (14 unitarias, 1 Desktop WPF y 19 de integración sin PostgreSQL), 0 fallidas y 0 omitidas en el filtro. Se corrigieron bloqueos de salida mediante artefactos separados y los hallazgos de formato de la revisión inicial. Los dos ensayos PostgreSQL quedaron fuera del filtro seguro. Sigue pendiente validar la captura y recuperación integrales con PostgreSQL aislado y la aceptación interactiva del módulo.
+
+Corrección puntual de F.4. La detección de herramientas PostgreSQL conserva la salida estándar de `--version` al terminar con éxito. La compilación y el formato pasaron. Una prueba con un ejecutable sintético aceptó 17, rechazó 19 y una salida con código distinto de cero, y confirmó los mensajes sanitizados. El ensayo PostgreSQL sigue pendiente.
+
+### F.4 — Preparación del ensayo ZIP y aceptación WPF — 2026-12-08
+
+El TRX `20261208-225608-111` confirma los dos ensayos PostgreSQL base aprobados, con restore, build y formato correctos. Se agregó un único ensayo ZIP autorizado por HTTPS Kestrel con autenticación real, semilla sintética, observación de registros, cuatro secuencias y archivos recuperados antes de su limpieza. El filtro `-ZipIntegral` selecciona solamente ese caso. La solución y el proyecto de integración compilaron sin advertencias ni errores. Formato y `git diff --check` verificados. No se ejecutó el caso ZIP ni se inició la API manual en esta intervención. Permanecen pendientes la aceptación WPF, la recuperación física y la exportación cifrada. Automatización preparada sin activación. [Comandos y aceptación F.4](Aceptacion_F4_Respaldos_Y_Recuperacion.md#evidencia-postgresql-aprobada-y-ensayo-zip).
+
+El ensayo ZIP `20261208-231014-352` devolvió éxito de restauración, pero falló al comprobar que el observador hubiera inspeccionado el destino. `Program` registraba `ICapturaIntegral` después del decorador de prueba y la resolución del endpoint usaba la implementación sin observador. El ensayo sustituye ahora ese registro al construir el contenedor. Las comprobaciones del destino, secuencias, archivos, HTTPS y limpieza siguen vigentes. El desarrollador confirmó la ausencia de nuevos residuos. Queda pendiente repetir únicamente el ensayo ZIP autorizado.
+
+### F.4 — Cierre aceptado — 2026-12-09
+
+El desarrollador aceptó el respaldo y recuperación integral en el alcance probado. Regresión completa `20261209-001526-121` con restore, compilación y formato correctos. Pasaron 320 unitarias, 63 Desktop y 135 de integración, para 518 de 522 casos, con 0 fallidas y 4 omisiones justificadas. Los tres ensayos de restauración omitidos en la completa se aprobaron en ejecuciones autorizadas independientes. El cuarto caso requiere el Excel institucional autorizado. Se acreditaron la recuperación ZIP por HTTPS real, la limpieza de destinos temporales y la aceptación del flujo WPF manual con restauración deshabilitada. F.5 queda pendiente. [Aceptación y evidencias de F.4](Aceptacion_F4_Respaldos_Y_Recuperacion.md#cierre-aceptado--2026-12-09).

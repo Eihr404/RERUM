@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Npgsql;
 using Rerum.Application.Configuration;
 using Rerum.Application.Respaldos;
@@ -32,6 +33,48 @@ public sealed class HerramientasRespaldoPostgres : IHerramientasRespaldo
         if (Conexion() is not { } conexion)
         {
             return SinConexion();
+        }
+
+        await using (var origen = new NpgsqlConnection(conexion.ConnectionString))
+        {
+            await origen.OpenAsync(cancellationToken).ConfigureAwait(false);
+            if (origen.PostgreSqlVersion.Major != 17)
+            {
+                return new ResultadoHerramienta(false, "El servidor de origen debe usar PostgreSQL 17.");
+            }
+
+            await using var permisos = new NpgsqlCommand("""
+                SELECT c.relname, c.relkind::text
+                  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                 WHERE n.nspname = 'public' AND (
+                   (c.relkind IN ('r','p','m') AND NOT has_table_privilege(c.oid, 'SELECT'))
+                   OR (c.relkind = 'S' AND NOT has_sequence_privilege(c.oid, 'SELECT')))
+                 ORDER BY c.relname
+                """, origen);
+            await using NpgsqlDataReader faltantes = await permisos.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            var objetos = new List<string>();
+            while (await faltantes.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                string nombre = faltantes.GetString(0);
+                if (Regex.IsMatch(nombre, @"\A[a-z_][a-z0-9_]{0,62}\z"))
+                {
+                    objetos.Add($"public.{nombre}");
+                }
+                else
+                {
+                    objetos.Add("objeto con identificador no estándar");
+                }
+            }
+
+            if (objetos.Count > 0)
+            {
+                return new ResultadoHerramienta(false, $"Falta SELECT en: {string.Join(", ", objetos)}.");
+            }
+        }
+
+        if (!await VersionCompatibleAsync(_opciones.RutaPgDump, cancellationToken).ConfigureAwait(false))
+        {
+            return new ResultadoHerramienta(false, "Seleccione pg_dump de PostgreSQL 17.");
         }
 
         string carpeta = Path.GetDirectoryName(Path.GetFullPath(rutaArchivo))!;
@@ -72,6 +115,11 @@ public sealed class HerramientasRespaldoPostgres : IHerramientasRespaldo
     public async Task<ResultadoHerramienta> VerificarAsync(string rutaArchivo, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(rutaArchivo);
+        if (!await VersionCompatibleAsync(_opciones.RutaPgRestore, cancellationToken).ConfigureAwait(false))
+        {
+            return new ResultadoHerramienta(false, "Seleccione pg_restore de PostgreSQL 17.");
+        }
+
         NpgsqlConnectionStringBuilder conexion = new();
 
         Ejecucion ejecucion = await EjecutarAsync(
@@ -85,70 +133,72 @@ public sealed class HerramientasRespaldoPostgres : IHerramientasRespaldo
             : new ResultadoHerramienta(false, ejecucion.Mensaje);
     }
 
+    public Task<ResultadoRestauracionPrueba> RestaurarEnPruebaAsync(
+        string rutaArchivo, CancellationToken cancellationToken)
+        => RestaurarEnPruebaAsync(rutaArchivo, null, cancellationToken);
+
     public async Task<ResultadoRestauracionPrueba> RestaurarEnPruebaAsync(
-        string rutaArchivo,
-        CancellationToken cancellationToken)
+        string rutaArchivo, Func<NpgsqlConnection, CancellationToken, Task>? validarContenido, CancellationToken ct)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(rutaArchivo);
-        if (!File.Exists(rutaArchivo))
+        if (!_opciones.HabilitarEnsayoAislado || ConexionMantenimiento() is not { } conexion)
         {
-            return new ResultadoRestauracionPrueba(false, string.Empty, 0, "El archivo de respaldo no existe.");
+            return new(false, "", 0, "El ensayo requiere habilitación y el destino aislado autorizado.");
         }
 
-        if (ConexionMantenimiento() is not { } conexion)
+        if (!File.Exists(rutaArchivo) || !await VersionCompatibleAsync(_opciones.RutaPgRestore, ct).ConfigureAwait(false))
         {
-            return new ResultadoRestauracionPrueba(false, string.Empty, 0,
-                "No hay una cuenta de mantenimiento configurada para restauraciones temporales.");
+            return new(false, "", 0, "No hay un archivo accesible y pg_restore 17 disponible.");
         }
 
         string basePrueba = $"rerum_restore_test_{Guid.NewGuid():N}";
+        string marca = $"RERUM F.4:{Guid.NewGuid():N}";
         bool creada = false;
-        bool falloLimpieza = false;
+        bool residuo = false;
         ResultadoRestauracionPrueba resultado;
+        using var limite = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limite.CancelAfter(TiempoMaximo);
         try
         {
-            await using (NpgsqlConnection mantenimiento = new(conexion.ConnectionString))
+            await using (NpgsqlConnection control = new(conexion.ConnectionString))
             {
-                await mantenimiento.OpenAsync(cancellationToken).ConfigureAwait(false);
+                await control.OpenAsync(limite.Token).ConfigureAwait(false);
+                await ValidarControlAsync(control, limite.Token).ConfigureAwait(false);
                 await using NpgsqlCommand crear = new(
-                    $"CREATE DATABASE \"{basePrueba}\" WITH TEMPLATE template0 ENCODING 'UTF8'",
-                    mantenimiento);
-                await crear.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                    $"""CREATE DATABASE "{basePrueba}" WITH TEMPLATE template0 ENCODING 'UTF8'""", control);
+                await crear.ExecuteNonQueryAsync(limite.Token).ConfigureAwait(false);
                 creada = true;
+                await using NpgsqlCommand marcar = new($"""COMMENT ON DATABASE "{basePrueba}" IS '{marca}'""", control);
+                await marcar.ExecuteNonQueryAsync(limite.Token).ConfigureAwait(false);
+                await ComprobarBasePropiaAsync(control, basePrueba, marca, limite.Token).ConfigureAwait(false);
             }
 
             NpgsqlConnectionStringBuilder destino = new(conexion.ConnectionString) { Database = basePrueba };
-            List<string> argumentos = ["--no-owner", "--no-privileges", "--exit-on-error"];
+            List<string> argumentos = ["--no-owner", "--no-privileges", "--exit-on-error", "--single-transaction"];
             argumentos.AddRange(ArgumentosConexion(destino, basePrueba));
             argumentos.Add(rutaArchivo);
-
-            Ejecucion ejecucion = await EjecutarAsync(
-                _opciones.RutaPgRestore, argumentos, destino, cancellationToken).ConfigureAwait(false);
+            Ejecucion ejecucion = await EjecutarAsync(_opciones.RutaPgRestore, argumentos, destino, limite.Token)
+                .ConfigureAwait(false);
             if (ejecucion.Codigo != 0)
             {
-                resultado = new ResultadoRestauracionPrueba(false, basePrueba, 0,
-                    "No se pudo restaurar el respaldo en la base temporal.");
+                resultado = new(false, basePrueba, 0, "pg_restore no completó el ensayo.");
             }
             else
             {
                 await using NpgsqlConnection restaurada = new(destino.ConnectionString);
-                await restaurada.OpenAsync(cancellationToken).ConfigureAwait(false);
-                await using NpgsqlCommand contar = new(
-                    "SELECT COUNT(*)::int FROM information_schema.tables " +
-                    "WHERE table_schema = 'public' AND table_type = 'BASE TABLE'",
-                    restaurada);
-                int tablas = (int)(await contar.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? 0);
-                resultado = tablas > 0
-                    ? new ResultadoRestauracionPrueba(true, basePrueba, tablas,
-                        "El respaldo se restauró en una base temporal y se verificó su catálogo.")
-                    : new ResultadoRestauracionPrueba(false, basePrueba, 0,
-                        "La restauración no produjo tablas en la base temporal.");
+                await restaurada.OpenAsync(limite.Token).ConfigureAwait(false);
+                int tablas = await ValidarRecuperacionAsync(restaurada, limite.Token).ConfigureAwait(false);
+                if (validarContenido is not null)
+                {
+                    await validarContenido(restaurada, limite.Token).ConfigureAwait(false);
+                }
+
+                resultado = new(true, basePrueba, tablas, "Ensayo aislado completado.");
             }
         }
-        catch (Exception ex) when (ex is NpgsqlException or IOException or InvalidOperationException or Win32Exception)
+        catch (Exception ex) when (ex is NpgsqlException or IOException or InvalidDataException or InvalidOperationException
+            or Win32Exception or OperationCanceledException or TimeoutException)
         {
-            resultado = new ResultadoRestauracionPrueba(false, basePrueba, 0,
-                "No se completó la restauración temporal. Verifique permisos, conexión y herramientas PostgreSQL.");
+            resultado = new(false, basePrueba, 0, "El ensayo no completó la verificación de destino, esquema o contenido.");
         }
         finally
         {
@@ -156,19 +206,77 @@ public sealed class HerramientasRespaldoPostgres : IHerramientasRespaldo
             {
                 try
                 {
-                    await EliminarBasePruebaAsync(conexion, basePrueba).ConfigureAwait(false);
+                    using var limpieza = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                    await using NpgsqlConnection control = new(conexion.ConnectionString);
+                    await control.OpenAsync(limpieza.Token).ConfigureAwait(false);
+                    await ValidarControlAsync(control, limpieza.Token).ConfigureAwait(false);
+                    await ComprobarBasePropiaAsync(control, basePrueba, marca, limpieza.Token).ConfigureAwait(false);
+                    await using NpgsqlCommand eliminar = new($"""DROP DATABASE "{basePrueba}" """, control);
+                    await eliminar.ExecuteNonQueryAsync(limpieza.Token).ConfigureAwait(false);
                 }
-                catch (NpgsqlException)
+                catch (Exception ex) when (ex is NpgsqlException or InvalidOperationException
+                    or OperationCanceledException or TimeoutException)
                 {
-                    falloLimpieza = true;
+                    residuo = true;
                 }
             }
         }
 
-        return falloLimpieza
-            ? new ResultadoRestauracionPrueba(false, basePrueba, resultado.TablasRestauradas,
-                "La restauración terminó, pero no se pudo eliminar la base temporal automáticamente.")
+        return residuo
+            ? new(false, basePrueba, resultado.TablasRestauradas, "La limpieza segura se detuvo. Revise la base temporal indicada.")
             : resultado;
+    }
+
+    private async Task ValidarControlAsync(NpgsqlConnection control, CancellationToken ct)
+    {
+        await using var consulta = new NpgsqlCommand("""
+            SELECT COALESCE(inet_server_addr() = '127.0.0.1'::inet AND inet_server_port() = 5433
+               AND current_database() = 'rerum_test_control' AND current_user = 'rerum_test_mantenedor'
+               AND (SELECT rolcreatedb AND NOT rolsuper FROM pg_roles WHERE rolname = current_user)
+               AND shobj_description(oid, 'pg_database') = @marca, false)
+              FROM pg_database WHERE datname = current_database()
+            """, control);
+        consulta.Parameters.AddWithValue("marca", _opciones.IdentidadControlRestauracion);
+        if (control.PostgreSqlVersion.Major != 17 || await consulta.ExecuteScalarAsync(ct).ConfigureAwait(false) is not true)
+        {
+            throw new InvalidOperationException("La identidad del destino aislado no coincide.");
+        }
+    }
+
+    private static async Task ComprobarBasePropiaAsync(NpgsqlConnection control, string nombre, string marca, CancellationToken ct)
+    {
+        await using var consulta = new NpgsqlCommand("""
+            SELECT pg_get_userbyid(datdba) = current_user
+               AND shobj_description(oid, 'pg_database') = @marca
+               AND NOT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = @nombre)
+              FROM pg_database WHERE datname = @nombre
+            """, control);
+        consulta.Parameters.AddWithValue("nombre", nombre);
+        consulta.Parameters.AddWithValue("marca", marca);
+        if (await consulta.ExecuteScalarAsync(ct).ConfigureAwait(false) is not true)
+        {
+            throw new InvalidOperationException("El destino temporal tiene conexiones o no pertenece a la ejecución.");
+        }
+    }
+
+    private static async Task<int> ValidarRecuperacionAsync(NpgsqlConnection destino, CancellationToken ct)
+    {
+        await using var consulta = new NpgsqlCommand("""
+            SELECT (SELECT count(*)::int FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'),
+                   NOT EXISTS (SELECT 1 FROM public.producto WHERE cantidad_actual < 0)
+                   AND NOT EXISTS (SELECT 1 FROM public.documento WHERE (id_movimiento IS NULL) = (id_prestamo IS NULL))
+                   AND (SELECT count(*) FROM public.administracion) >= 0
+                   AND (SELECT count(*) FROM public.compra) >= 0
+                   AND (SELECT count(*) FROM public.movimiento) >= 0
+                   AND (SELECT count(*) FROM public.prestamo) >= 0
+            """, destino);
+        await using var fila = await consulta.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        if (!await fila.ReadAsync(ct).ConfigureAwait(false) || !fila.GetBoolean(1))
+        {
+            throw new InvalidOperationException("Los invariantes de recuperación no coinciden.");
+        }
+
+        return fila.GetInt32(0);
     }
 
     public Task<ResultadoHerramienta> RestaurarSobreVigenteAsync(string rutaArchivo,
@@ -192,20 +300,17 @@ public sealed class HerramientasRespaldoPostgres : IHerramientasRespaldo
 
     private NpgsqlConnectionStringBuilder? ConexionMantenimiento()
     {
-        if (string.IsNullOrWhiteSpace(_cadenaMantenimiento))
+        if (string.IsNullOrWhiteSpace(_cadenaMantenimiento) || string.IsNullOrWhiteSpace(_opciones.IdentidadControlRestauracion))
         {
             return null;
         }
 
         try
         {
-            NpgsqlConnectionStringBuilder conexion = new(_cadenaMantenimiento)
-            {
-                Database = "postgres"
-            };
-            return string.IsNullOrWhiteSpace(conexion.Host) || string.IsNullOrWhiteSpace(conexion.Username)
-                ? null
-                : conexion;
+            var control = new NpgsqlConnectionStringBuilder(_cadenaMantenimiento) { Pooling = false };
+            return control.Host == "127.0.0.1" && control.Port == 5433 && control.Database == "rerum_test_control"
+                && control.Username == "rerum_test_mantenedor" && Conexion() is { } operativa
+                && operativa.Username != control.Username ? control : null;
         }
         catch (ArgumentException)
         {
@@ -216,14 +321,10 @@ public sealed class HerramientasRespaldoPostgres : IHerramientasRespaldo
     private static ResultadoHerramienta SinConexion()
         => new(false, "No hay una cadena de conexión ConnectionStrings:Rerum configurada en el servidor.");
 
-    private static async Task EliminarBasePruebaAsync(
-        NpgsqlConnectionStringBuilder conexion,
-        string nombre)
+    private static async Task<bool> VersionCompatibleAsync(string programa, CancellationToken ct)
     {
-        await using NpgsqlConnection mantenimiento = new(conexion.ConnectionString);
-        await mantenimiento.OpenAsync(CancellationToken.None).ConfigureAwait(false);
-        await using NpgsqlCommand eliminar = new($"DROP DATABASE IF EXISTS \"{nombre}\" WITH (FORCE)", mantenimiento);
-        await eliminar.ExecuteNonQueryAsync(CancellationToken.None).ConfigureAwait(false);
+        Ejecucion version = await EjecutarAsync(programa, ["--version"], new(), ct, leerVersion: true).ConfigureAwait(false);
+        return version.Codigo == 0 && Regex.IsMatch(version.Mensaje, @"\Apg_(dump|restore) \(PostgreSQL\) 17(?:\.|\s|$)");
     }
 
     private static IEnumerable<string> ArgumentosConexion(NpgsqlConnectionStringBuilder conexion, string? baseDatos)
@@ -259,7 +360,7 @@ public sealed class HerramientasRespaldoPostgres : IHerramientasRespaldo
         string programa,
         IEnumerable<string> argumentos,
         NpgsqlConnectionStringBuilder conexion,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool leerVersion = false)
     {
         ProcessStartInfo inicio = new(programa)
         {
@@ -310,11 +411,12 @@ public sealed class HerramientasRespaldoPostgres : IHerramientasRespaldo
                 $"No se encontró {programa}. Configure Respaldos:RutaPgDump y Respaldos:RutaPgRestore en appsettings.");
         }
 
-        Task salida = proceso.StandardOutput.BaseStream.CopyToAsync(Stream.Null, CancellationToken.None);
+        Task<string>? version = leerVersion ? proceso.StandardOutput.ReadToEndAsync() : null;
+        Task salida = version ?? proceso.StandardOutput.BaseStream.CopyToAsync(Stream.Null, CancellationToken.None);
         Task errores = proceso.StandardError.BaseStream.CopyToAsync(Stream.Null, CancellationToken.None);
 
         using CancellationTokenSource limite = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        limite.CancelAfter(TiempoMaximo);
+        limite.CancelAfter(leerVersion ? TimeSpan.FromSeconds(10) : TiempoMaximo);
 
         try
         {
@@ -325,8 +427,10 @@ public sealed class HerramientasRespaldoPostgres : IHerramientasRespaldo
             try
             {
                 proceso.Kill(entireProcessTree: true);
+                using var cierre = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                await proceso.WaitForExitAsync(cierre.Token).ConfigureAwait(false);
             }
-            catch (InvalidOperationException)
+            catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or OperationCanceledException)
             {
             }
 
@@ -334,7 +438,11 @@ public sealed class HerramientasRespaldoPostgres : IHerramientasRespaldo
         }
 
         await Task.WhenAll(salida, errores).ConfigureAwait(false);
-        return new Ejecucion(proceso.ExitCode, "La herramienta PostgreSQL no completó la operación.");
+        int codigo = proceso.ExitCode;
+        string mensaje = codigo == 0 && version is not null
+            ? await version.ConfigureAwait(false)
+            : "La herramienta PostgreSQL no completó la operación.";
+        return new Ejecucion(codigo, mensaje);
     }
 
 

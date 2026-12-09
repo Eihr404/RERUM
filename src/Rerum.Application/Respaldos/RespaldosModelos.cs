@@ -9,7 +9,10 @@ public sealed record RespaldoResultado(
     long TamanoBytes,
     int? IdAdmin,
     string? Admin,
-    bool Verificado);
+    bool Verificado)
+{
+    public bool Disponible { get; init; } = true;
+}
 
 public sealed record VerificacionRespaldoResultado(RespaldoResultado Respaldo, bool Valido, string Mensaje);
 

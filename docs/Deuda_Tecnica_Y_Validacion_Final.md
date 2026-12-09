@@ -108,3 +108,23 @@ La reanudación detectó que esa completa posterior reportó código 1 pese a no
 ### F.3 — Identificación de inventario por talla
 
 El esquema vigente identifica el inventario por talla por sus relaciones actuales. Si se pierden todas, el Dashboard carece de evidencia suficiente para distinguir un consumible que antes usaba tallas de uno que nunca las usó. La alerta requiere al menos una relación actual de talla y excluye consumibles con unidad de medida. Los registros históricos sin modalidad o con relaciones simultáneas requieren revisión autorizada antes de una eventual conciliación.
+
+### F.4 — Evidencia y decisiones pendientes
+
+DT-08, DT-09, DT-10 y DT-16 cuentan con implementación local de paquete, diagnóstico, historial WPF y controles de destino. Quedan por ejecutar las pruebas PostgreSQL expresamente autorizadas y el recorrido integral con roles reales. Para UNC se requiere un mecanismo verificable de congelación o una captura coordinada con la autoridad del recurso compartido. Acordar exportación cifrada y autenticada, provisión de credencial automática, edición de política por el procedimiento presidencial y activación del programador y de retención. La recuperación en otro equipo y la promoción requieren aprobación separada. [Aceptación F.4](Aceptacion_F4_Respaldos_Y_Recuperacion.md).
+
+### Pendientes tras la aceptación de F.4
+
+- Autorizar y activar respaldos automáticos y retención efectiva.
+- Aprobar exportación externa con cifrado autenticado y custodia de claves.
+- Validar congelación de recursos UNC.
+- Ensayar recuperación física, reprovisionar y comprobar permisos efectivos en el servidor recuperado.
+- Cotejar documentación institucional firmada y autorizar la limpieza del residuo anterior de F.1.
+
+### Pendientes para F.6
+
+- Mostrar tamaños en KB, MB o GB, ajustar la distribución de columnas y mejorar la presentación del último respaldo.
+- Usar estados visuales de integridad.
+- Deshabilitar el botón de ensayo cuando el servidor no permite restauraciones y sustituir «No configurado» por un mensaje descriptivo.
+- Diferenciar política propuesta y programación activa.
+- Revisar la conectividad del indicador superior detectada durante F.3.

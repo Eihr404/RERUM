@@ -11,7 +11,7 @@ internal sealed class ClienteModuloApi(
     IAlmacenSesion? sesion = null, IGestorSesionCliente? gestor = null)
 {
     public async Task<T?> EnviarAsync<T>(HttpMethod metodo, Uri origen, string ruta, string token,
-        object? datos, CancellationToken cancellationToken)
+        object? datos, CancellationToken cancellationToken, TimeSpan? plazo = null)
     {
         if (!ConfiguracionServidor.IntentarDesdeHttps(origen.AbsoluteUri, out var destino))
         {
@@ -25,7 +25,7 @@ internal sealed class ClienteModuloApi(
             throw new OperationCanceledException("La sesión ya no corresponde a este servidor.");
         }
 
-        var respuesta = await cliente.EnviarAsync<T>(destino, metodo, ruta, datos, new("Bearer", token), vigencia.Token);
+        var respuesta = await cliente.EnviarAsync<T>(destino, metodo, ruta, datos, new("Bearer", token), plazo, vigencia.Token);
         vigencia.Token.ThrowIfCancellationRequested();
         if (sesion is not null && sesion.Token != token)
         {

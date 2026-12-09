@@ -75,11 +75,14 @@ public static class AutorizacionDependencyInjection
         servicios.AddSingleton(proveedor => proveedor.GetRequiredService<IConfiguration>()
             .GetSection(RespaldosOptions.SectionName)
             .Get<RespaldosOptions>() ?? new RespaldosOptions());
-        servicios.AddSingleton<IHerramientasRespaldo>(proveedor => new HerramientasRespaldoPostgres(
+        servicios.AddSingleton(proveedor => new HerramientasRespaldoPostgres(
             proveedor.GetRequiredService<IConfiguration>().GetConnectionString("Rerum"),
             proveedor.GetRequiredService<RespaldosOptions>(),
             proveedor.GetRequiredService<IConfiguration>().GetConnectionString("RerumMantenimiento")));
-        servicios.AddScoped<IRespaldosService, RespaldosService>();
+        servicios.AddSingleton<IHerramientasRespaldo>(proveedor => proveedor.GetRequiredService<HerramientasRespaldoPostgres>());
+        servicios.AddScoped<ICapturaIntegral, CapturaIntegral>();
+        servicios.AddScoped<RespaldosService>();
+        servicios.AddScoped<IRespaldosService>(proveedor => proveedor.GetRequiredService<RespaldosService>());
         servicios.AddScoped<IIndicadoresService, IndicadoresService>();
         servicios.AddSingleton<IExportadorExcel, ExportadorExcelClosedXml>();
 

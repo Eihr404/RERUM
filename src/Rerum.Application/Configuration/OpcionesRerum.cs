@@ -48,6 +48,17 @@ public sealed class RespaldosOptions
 
     public int RetencionDias { get; set; } = 30;
 
+    public string HoraProgramada { get; set; } = "22:00";
+
+    public string? CarpetaSecundariaProtegida { get; set; }
+
+    // Confirmar sólo en una instancia única con ambas raíces locales bajo control exclusivo.
+    public bool RaicesLocalesExclusivas { get; set; }
+
+    public bool HabilitarEnsayoAislado { get; set; }
+
+    public string IdentidadControlRestauracion { get; set; } = string.Empty;
+
     public string RutaPgDump { get; set; } = "pg_dump";
 
     public string RutaPgRestore { get; set; } = "pg_restore";

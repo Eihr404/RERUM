@@ -76,5 +76,28 @@ BEGIN
             EXECUTE format('GRANT DELETE ON public.%I TO %I', permiso.tabla, operador);
         END IF;
     END LOOP;
+
+    -- pg_dump necesita leer el estado de estas secuencias del fixture.
+    EXECUTE format('GRANT SELECT ON SEQUENCE
+        public.administracion_id_admin_seq,
+        public.area_prov_id_area_prov_seq,
+        public.area_trabajo_id_area_trab_seq,
+        public.auditoria_id_auditoria_seq,
+        public.baja_id_baja_seq,
+        public.categoria_area_id_categoria_seq,
+        public.compra_id_compra_seq,
+        public.detalle_compra_id_detalle_seq,
+        public.documento_id_documento_seq,
+        public.estado_prestamo_id_estado_seq,
+        public.fecha_id_fecha_seq,
+        public.importacion_id_importacion_seq,
+        public.medida_id_unidad_seq,
+        public.movimiento_id_movimiento_seq,
+        public.prestamo_id_prestamo_seq,
+        public.proveedor_id_proveedor_seq,
+        public.respaldo_id_respaldo_seq,
+        public.talla_id_talla_seq,
+        public.trabajadores_id_trabajador_seq
+        TO %I', operador);
 END
 $$;

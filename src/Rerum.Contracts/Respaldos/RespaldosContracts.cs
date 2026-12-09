@@ -19,6 +19,8 @@ public sealed record RespaldoDto
     public string? Admin { get; init; }
 
     public bool Verificado { get; init; }
+
+    public bool Disponible { get; init; } = true;
 }
 
 public sealed record VerificacionRespaldoDto
@@ -47,6 +49,11 @@ public sealed record RestaurarRespaldoRequest
 {
     public string Confirmacion { get; init; } = string.Empty;
 }
+
+public sealed record PoliticaRespaldoDto(
+    string HoraLocal, int RetencionDias, bool SecundariaConfigurada, bool EnsayoHabilitado);
+
+public sealed record DiagnosticoRespaldosDto(string[] SinRegistro, string[] SinArchivo, string[] CandidatosRetencion);
 
 public sealed record RestauracionVigenteDto
 {

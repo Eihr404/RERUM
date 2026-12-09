@@ -40,7 +40,12 @@ public sealed class ClienteApi : IDisposable
         object? datos = null,
         AuthenticationHeaderValue? autorizacion = null,
         CancellationToken cancellationToken = default)
-        => EjecutarAsync<T>(servidor, metodo, ruta, datos, autorizacion, comprobarSalud: false, cancellationToken);
+        => EnviarAsync<T>(servidor, metodo, ruta, datos, autorizacion, null, cancellationToken);
+
+    internal Task<ResultadoApi<T>> EnviarAsync<T>(ConfiguracionServidor servidor, HttpMethod metodo,
+        string ruta, object? datos, AuthenticationHeaderValue? autorizacion, TimeSpan? plazo,
+        CancellationToken cancellationToken)
+        => EjecutarAsync<T>(servidor, metodo, ruta, datos, autorizacion, comprobarSalud: false, cancellationToken, plazo);
 
     public async Task<ResultadoApi<byte[]>> DescargarAsync(ConfiguracionServidor servidor, string ruta,
         AuthenticationHeaderValue autorizacion, CancellationToken cancellationToken = default)
@@ -121,7 +126,8 @@ public sealed class ClienteApi : IDisposable
         object? datos,
         AuthenticationHeaderValue? autorizacion,
         bool comprobarSalud,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        TimeSpan? plazo = null)
     {
         ArgumentNullException.ThrowIfNull(servidor);
         ArgumentNullException.ThrowIfNull(metodo);
@@ -149,7 +155,7 @@ public sealed class ClienteApi : IDisposable
         }
 
         using var tiempo = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        tiempo.CancelAfter(_tiempoMaximo);
+        tiempo.CancelAfter(plazo ?? _tiempoMaximo);
         try
         {
             using HttpResponseMessage respuesta = await _http.SendAsync(solicitud, HttpCompletionOption.ResponseHeadersRead, tiempo.Token)
